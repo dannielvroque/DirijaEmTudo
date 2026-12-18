@@ -1,0 +1,608 @@
+--[[
+    RunManager.luau (ServerScriptService)
+    Corrida: o veículo equipado vira carro físico na largada e o jogador dirige pela
+    estrada (W/S acelera e freia, A/D vira). O servidor cuida de tudo que vale dinheiro:
+
+    - Motor, direção, combustível e estabilidade (suspensão)
+    - Lama: o motor perde força se os pneus forem fracos
+    - Moedas da estrada e checkpoints (posições do TrackLayout)
+    - Distância (com limite de velocidade, para teleporte não render metros)
+    - Fim da corrida, recompensa, recorde e biomas alcançados
+
+    O cliente só mostra o HUD, desenha as moedas e manda "desistir".
+]]
+
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local PhysicsService = game:GetService("PhysicsService")
+local Workspace = game:GetService("Workspace")
+
+local Config = ReplicatedStorage:WaitForChild("Config")
+local BiomesConfig = require(Config:WaitForChild("BiomesConfig"))
+local UpgradesConfig = require(Config:WaitForChild("UpgradesConfig"))
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local CarFactory = require(Shared:WaitForChild("CarFactory"))
+local TrackLayout = require(Shared:WaitForChild("TrackLayout"))
+local GarageManager = require(ServerScriptService:WaitForChild("GarageManager"))
+local DataManager = require(ServerScriptService:WaitForChild("DataManager"))
+
+local RunManager = {}
+
+-- Carros de jogadores diferentes não colidem (jogo sem interação entre jogadores)
+local CAR_GROUP = "Cars"
+
+local RUN = {
+    recordKey = "pista",               -- chave em data.records
+    spawnAfterRun = CFrame.new(0, 4, -18),
+    dropHeight = 2,                    -- o carro nasce um pouco acima do chão e assenta
+    fuelIdleRate = 0.15,               -- consumo parado (em relação ao consumo andando)
+    maxSeconds = 240,
+    fallBelow = -25,                   -- abaixo do chão da pista = caiu
+    progressInterval = 0.2,
+    coinRadius = 4.5,                  -- distância do centro do carro para pegar a moeda
+    motorRadPerSecond = 11,            -- velocidade angular das rodas no speed 1
+    motorTorque = 25000,
+    steerMaxAngle = 30,                -- graus
+    steerSpeed = 4,                    -- rad/s do servo
+    steerTorque = 60000,
+    uprightTorquePerSuspension = 6000, -- força que mantém o carro em pé, por ponto de suspensão
+    mudBaseFactor = 0.25,              -- força do motor na lama com pneus nível 1
+    mudFactorPerGrip = 0.45,           -- quanto cada ponto de aderência acima de 1 recupera
+    speedDisplayFactor = 1.3,          -- studs/s -> "km/h" do HUD
+    impactThreshold = 9,               -- queda de velocidade num quadro (studs/s) que conta como batida
+    impactDamage = 3,                  -- dano por studs/s acima do limite (dividido pela blindagem)
+    turboFuelRate = 1.6,               -- consumo durante o turbo
+}
+
+local TURBO = UpgradesConfig.Turbo
+
+local activeRuns = {} -- userId -> run
+local surfaceY = 0
+
+-- ==================== HELPERS ====================
+
+local function notify(player, errorType, message)
+    Remotes.NotifyError:FireClient(player, errorType, message)
+end
+
+local function getFolder(name)
+    local folder = Workspace:FindFirstChild(name)
+    if not folder then
+        folder = Instance.new("Folder")
+        folder.Name = name
+        folder.Parent = Workspace
+    end
+    return folder
+end
+
+-- Attachment em `part` na posição/orientação do mundo `world`
+local function attachAt(part, world)
+    local attachment = Instance.new("Attachment")
+    attachment.CFrame = part.CFrame:ToObjectSpace(world)
+    attachment.Parent = part
+    return attachment
+end
+
+-- ==================== CARRO ====================
+
+-- Dobradiça com motor: a roda gira em volta do eixo X do attachment (X do mundo = eixo da roda)
+local function driveHinge(base, tire)
+    local axle = CFrame.new(tire.Position)
+    local hinge = Instance.new("HingeConstraint")
+    hinge.Attachment0 = attachAt(base, axle)
+    hinge.Attachment1 = attachAt(tire, axle)
+    hinge.ActuatorType = Enum.ActuatorType.Motor
+    hinge.MotorMaxTorque = RUN.motorTorque
+    hinge.AngularVelocity = 0
+    hinge.Parent = base
+    return hinge
+end
+
+-- Roda dianteira: manga de eixo invisível que vira (servo no eixo vertical) + motor na roda
+local function steeringWheel(chassis, tire)
+    local knuckle = Instance.new("Part")
+    knuckle.Name = "Knuckle"
+    knuckle.Size = Vector3.new(0.4, 0.4, 0.4)
+    knuckle.Transparency = 1
+    knuckle.CanCollide = false
+    knuckle.CanQuery = false
+    knuckle.Massless = true
+    knuckle.CollisionGroup = CAR_GROUP
+    knuckle.CFrame = CFrame.new(tire.Position)
+    knuckle.Parent = tire.Parent
+
+    -- Eixo X do attachment apontando para cima (Y do mundo)
+    local vertical = CFrame.new(tire.Position) * CFrame.Angles(0, 0, math.rad(90))
+    local steer = Instance.new("HingeConstraint")
+    steer.Attachment0 = attachAt(chassis, vertical)
+    steer.Attachment1 = attachAt(knuckle, vertical)
+    steer.ActuatorType = Enum.ActuatorType.Servo
+    steer.AngularSpeed = RUN.steerSpeed
+    steer.ServoMaxTorque = RUN.steerTorque
+    steer.LimitsEnabled = true
+    steer.LowerAngle = -RUN.steerMaxAngle
+    steer.UpperAngle = RUN.steerMaxAngle
+    steer.TargetAngle = 0
+    steer.Parent = chassis
+
+    return driveHinge(knuckle, tire), steer
+end
+
+-- Mantém o carro em pé com força proporcional à suspensão (suspensão fraca = capota mais fácil)
+local function addStability(chassis, suspension)
+    -- No AlignOrientation o eixo principal é o Y do attachment (diferente da dobradiça, que usa o X).
+    -- Sem rotação, esse Y é o "teto" do carro, e a constraint mantém o teto apontando para cima.
+    local up = Instance.new("Attachment")
+    up.Name = "UprightAttachment"
+    up.Parent = chassis
+
+    local align = Instance.new("AlignOrientation")
+    align.Name = "Upright"
+    align.Mode = Enum.OrientationAlignmentMode.OneAttachment
+    align.AlignType = Enum.AlignType.PrimaryAxisParallel
+    align.PrimaryAxis = Vector3.yAxis
+    align.Attachment0 = up
+    align.MaxTorque = RUN.uprightTorquePerSuspension * suspension
+    align.Responsiveness = 8
+    align.Parent = chassis
+end
+
+-- Monta o carro do jogador (o mesmo desenho da garagem) e liga motor, direção e estabilidade
+local function buildCar(player, state)
+    local car, info = CarFactory.Build(state.vehicleId, state.levels, { color = GarageManager.GetPaint(state) })
+    car.Name = "Car_" .. player.UserId
+    car:PivotTo(CFrame.new(TrackLayout.ToWorld(0, 0) + Vector3.new(0, surfaceY + RUN.dropHeight, 0)))
+
+    for _, descendant in ipairs(car:GetDescendants()) do
+        if descendant:IsA("BasePart") then
+            descendant.Anchored = false
+            descendant.CollisionGroup = CAR_GROUP
+        end
+    end
+
+    local chassis = info.chassis
+
+    -- Assento invisível no banco desenhado do motorista
+    local seat = Instance.new("VehicleSeat")
+    seat.Name = "DriverSeat"
+    seat.Size = Vector3.new(1.6, 0.4, 1.6)
+    seat.Transparency = 1
+    seat.CanCollide = false
+    seat.Massless = true
+    seat.HeadsUpDisplay = false
+    seat.CollisionGroup = CAR_GROUP
+    seat.CFrame = chassis:FindFirstChild("SeatSpot").WorldCFrame
+    seat.Parent = car
+
+    local seatWeld = Instance.new("WeldConstraint")
+    seatWeld.Part0 = chassis
+    seatWeld.Part1 = seat
+    seatWeld.Parent = seat
+
+    -- Rodas da frente viram; todas têm motor
+    local driveHinges, steerHinges = {}, {}
+    for _, wheel in ipairs(info.tires) do
+        if wheel.front then
+            local drive, steer = steeringWheel(chassis, wheel.part)
+            table.insert(driveHinges, drive)
+            table.insert(steerHinges, steer)
+        else
+            table.insert(driveHinges, driveHinge(chassis, wheel.part))
+        end
+    end
+
+    addStability(chassis, state.stats.suspension)
+
+    -- Chama do turbo na traseira (acesa só durante a arrancada)
+    local flamePart = Instance.new("Part")
+    flamePart.Name = "TurboFlame"
+    flamePart.Size = Vector3.new(0.5, 0.5, 0.5)
+    flamePart.Transparency = 1
+    flamePart.CanCollide = false
+    flamePart.CanQuery = false
+    flamePart.Massless = true
+    flamePart.CollisionGroup = CAR_GROUP
+    flamePart.CFrame = chassis.CFrame * CFrame.new(1.6, -0.2, -chassis.Size.Z / 2 - 1.2)
+    flamePart.Parent = car
+    local flameWeld = Instance.new("WeldConstraint")
+    flameWeld.Part0 = chassis
+    flameWeld.Part1 = flamePart
+    flameWeld.Parent = flamePart
+    local flame = Instance.new("Fire")
+    flame.Size = 4
+    flame.Heat = 10
+    flame.Color = Color3.fromRGB(80, 170, 255)
+    flame.SecondaryColor = Color3.fromRGB(255, 140, 30)
+    flame.Enabled = false
+    flame.Parent = flamePart
+
+    car.Parent = getFolder("Runs")
+
+    return car, chassis, seat, driveHinges, steerHinges, info.radius, flame
+end
+
+-- ==================== REGRAS DA ESTRADA ====================
+
+-- O carro está em cima de uma poça de lama?
+local function inMud(position)
+    local layout = TrackLayout.Generate()
+    local distance = position.Z - TrackLayout.START.Z
+    local x = position.X - TrackLayout.START.X
+    for _, obstacle in ipairs(layout.obstacles) do
+        if obstacle.type == "mud"
+            and math.abs(distance - obstacle.distance) <= obstacle.length / 2
+            and math.abs(x - obstacle.x) <= obstacle.width / 2 then
+            return true
+        end
+    end
+    return false
+end
+
+-- Força do motor na lama, pela aderência dos pneus
+local function mudFactor(grip)
+    return math.clamp(RUN.mudBaseFactor + RUN.mudFactorPerGrip * (grip - 1), RUN.mudBaseFactor, 1)
+end
+
+-- Pega moedas perto do carro (cada moeda só uma vez por corrida)
+local function collectCoins(run, position)
+    local layout = TrackLayout.Generate()
+    local distance = position.Z - TrackLayout.START.Z
+    local x = position.X - TrackLayout.START.X
+    for _, coin in ipairs(layout.coins) do
+        if not run.collected[coin.id] and math.abs(coin.distance - distance) <= RUN.coinRadius then
+            if math.abs(coin.x - x) <= RUN.coinRadius then
+                run.collected[coin.id] = true
+                local biome = BiomesConfig.Biomes[coin.biome]
+                local value = biome and biome.rewards.coinValue or 1
+                run.coinEarnings += value
+                run.coinCount += 1
+                Remotes.CoinCollected:FireClient(run.player, coin.id, value)
+            end
+        end
+    end
+end
+
+-- Checkpoints alcançados pela distância
+local function reachCheckpoints(run)
+    local layout = TrackLayout.Generate()
+    for _, checkpoint in ipairs(layout.checkpoints) do
+        if run.distance >= checkpoint.distance and not run.checkpoints[checkpoint.index] then
+            run.checkpoints[checkpoint.index] = true
+            local biome = BiomesConfig.Biomes[checkpoint.biome]
+            local bonus = biome and biome.rewards.checkpointCoins or 0
+            run.checkpointEarnings += bonus
+            Remotes.CheckpointReached:FireClient(run.player, checkpoint.index, bonus)
+        end
+    end
+end
+
+-- Próximo checkpoint (ou o fim da estrada)
+local function nextCheckpoint(distance)
+    for _, checkpoint in ipairs(TrackLayout.Generate().checkpoints) do
+        if checkpoint.distance > distance then
+            return checkpoint.distance
+        end
+    end
+    return TrackLayout.GetLength()
+end
+
+-- Moedas pela distância em cada bioma (coinsPerStud de cada um)
+local function distanceCoins(distance)
+    local coins = 0
+    for _, segment in ipairs(BiomesConfig.GetTrackSegments()) do
+        local covered = math.clamp(distance - segment.startDistance, 0, segment.length)
+        coins += covered * (segment.config.rewards.coinsPerStud or 0)
+    end
+    return math.floor(coins)
+end
+
+-- ==================== CORRIDA ====================
+
+-- Encerra a corrida: paga, salva, limpa e manda o resultado pro cliente
+local function finishRun(run, reason)
+    local player = run.player
+    if activeRuns[player.UserId] ~= run then return end
+    activeRuns[player.UserId] = nil
+
+    local distance = math.floor(run.distance)
+
+    -- Biomas alcançados
+    local unlocked = {}
+    for _, segment in ipairs(BiomesConfig.GetTrackSegments()) do
+        if distance >= segment.startDistance and DataManager.UnlockBiome(player, segment.id) then
+            table.insert(unlocked, segment.name)
+        end
+    end
+
+    local fromDistance = distanceCoins(distance)
+    local total = fromDistance + run.coinEarnings + run.checkpointEarnings
+    local credited = total > 0 and DataManager.AddCoins(player, total) or 0
+    local newRecord = DataManager.UpdateRecord(player, RUN.recordKey, distance)
+
+    local data = DataManager.GetData(player)
+    if data then
+        data.stats.totalRuns += 1
+        data.stats.coinsCollected += run.coinCount
+        data.totalDistance += distance
+        Remotes.DataUpdated:FireClient(player, "coins", data.coins)
+        Remotes.DataUpdated:FireClient(player, "record", data.records[RUN.recordKey] or 0)
+    end
+    DataManager.SavePlayerData(player)
+
+    -- Tira o motorista do carro e leva de volta para a garagem
+    local character = player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if humanoid then
+        humanoid.Sit = false
+    end
+    if run.car.Parent then
+        run.car:Destroy()
+    end
+    if character and character.Parent then
+        character:PivotTo(RUN.spawnAfterRun)
+    end
+
+    Remotes.RunResults:FireClient(player, {
+        distance = distance,
+        coins = credited,
+        breakdown = {
+            distance = fromDistance,
+            pickups = run.coinEarnings,
+            pickupCount = run.coinCount,
+            checkpoints = run.checkpointEarnings,
+        },
+        newRecord = newRecord,
+        record = data and math.floor(data.records[RUN.recordKey] or 0) or distance,
+        reason = reason,
+        unlocked = unlocked,
+    })
+end
+
+-- Um quadro da corrida
+local function tickRun(run, dt)
+    if not run.car.Parent or not run.player.Parent then
+        finishRun(run, "carro perdido")
+        return
+    end
+
+    -- Debug*: atributos para testes automatizados. Só o servidor consegue definir
+    -- (atributos mudados no cliente não replicam), então não servem para trapaça.
+    local seat = run.seat
+    local occupied = seat.Occupant ~= nil
+    local throttle = seat:GetAttribute("DebugThrottle") or (occupied and seat.Throttle) or 0
+    local steer = seat:GetAttribute("DebugSteer") or (occupied and seat.Steer) or 0
+
+    local now = os.clock()
+    local boosting = now < run.turboUntil
+    if run.flame.Enabled ~= boosting then
+        run.flame.Enabled = boosting
+    end
+
+    local moving = math.abs(throttle) > 0.1
+    local burn = moving and (boosting and RUN.turboFuelRate or 1) or RUN.fuelIdleRate
+    run.fuel -= dt * burn
+    if run.fuel <= 0 then
+        finishRun(run, "Acabou o combustível")
+        return
+    end
+
+    -- Batidas: queda brusca de velocidade horizontal num quadro tira vida (blindagem reduz)
+    local velocity = run.chassis.AssemblyLinearVelocity
+    local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+    local drop = run.lastSpeed - speed
+    if drop > RUN.impactThreshold then
+        run.hp -= (drop - RUN.impactThreshold) * RUN.impactDamage / run.armor
+        if run.hp <= 0 then
+            finishRun(run, "O jipe quebrou! Melhore a Blindagem")
+            return
+        end
+    end
+    run.lastSpeed = speed
+
+    local position = run.chassis.Position
+    local mud = inMud(position)
+    local power = (mud and mudFactor(run.grip) or 1) * (boosting and run.turboBoost or 1)
+
+    -- Com o eixo em +X, rotação positiva empurra o carro para a frente
+    for _, hinge in ipairs(run.driveHinges) do
+        hinge.AngularVelocity = throttle * run.motorSpeed * power
+    end
+    -- Steer positivo (D) vira para a direita
+    for _, hinge in ipairs(run.steerHinges) do
+        hinge.TargetAngle = -steer * RUN.steerMaxAngle
+    end
+
+    -- Distância só cresce na velocidade que o carro consegue andar (teleporte não conta)
+    local progress = position.Z - TrackLayout.START.Z
+    if progress > run.distance then
+        local maxStep = (run.maxLinearSpeed * 1.6 + 20) * dt + 0.5
+        run.distance = math.min(progress, run.distance + maxStep)
+    end
+
+    collectCoins(run, position)
+    reachCheckpoints(run)
+
+    if run.distance >= run.trackLength then
+        finishRun(run, "Fim da estrada! Deserto em breve")
+        return
+    end
+    if position.Y < surfaceY + RUN.fallBelow then
+        finishRun(run, "Caiu da estrada")
+        return
+    end
+    if os.clock() - run.startedAt > RUN.maxSeconds then
+        finishRun(run, "Tempo esgotado")
+        return
+    end
+
+    if os.clock() - run.lastSent >= RUN.progressInterval then
+        run.lastSent = os.clock()
+        local segment = BiomesConfig.GetSegmentAt(run.distance)
+        Remotes.RunProgress:FireClient(run.player, {
+            distance = math.floor(run.distance),
+            speed = math.floor(run.chassis.AssemblyLinearVelocity.Magnitude * RUN.speedDisplayFactor),
+            fuel = math.max(0, run.fuel),
+            maxFuel = run.maxFuel,
+            biome = segment.name,
+            earned = distanceCoins(run.distance) + run.coinEarnings + run.checkpointEarnings,
+            nextCheckpoint = nextCheckpoint(run.distance),
+            inMud = mud,
+            mudPower = mud and mudFactor(run.grip) or nil,
+            hp = math.max(0, run.hp),
+            maxHp = run.maxHp,
+            turboActive = boosting,
+            turboReadyIn = math.max(0, run.turboReadyAt - now),
+            winchLeft = run.winchLeft,
+        })
+    end
+end
+
+-- ==================== AÇÕES ====================
+
+-- Inicia uma corrida com o veículo equipado
+function RunManager.Start(player)
+    if activeRuns[player.UserId] then
+        notify(player, "RUN", "Você já está na estrada")
+        return false
+    end
+
+    local state = GarageManager.GetVehicleState(player)
+    if not state then
+        notify(player, "RUN", "Dados ainda carregando")
+        return false
+    end
+
+    local character = player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if not humanoid or humanoid.Health <= 0 then
+        notify(player, "RUN", "Personagem indisponível")
+        return false
+    end
+
+    local ok, car, chassis, seat, driveHinges, steerHinges, radius, flame = pcall(buildCar, player, state)
+    if not ok then
+        warn("[RunManager] Falha ao montar o carro: " .. tostring(car))
+        notify(player, "RUN", "Não foi possível montar o carro")
+        return false
+    end
+
+    local motorSpeed = math.max(state.stats.speed, 0.5) * RUN.motorRadPerSecond
+    local turboLevel = state.levels.turbo or 1
+    local turboBoost = 1 + (TURBO.boost - 1) * state.stats.turbo
+    local run = {
+        player = player,
+        car = car,
+        chassis = chassis,
+        seat = seat,
+        driveHinges = driveHinges,
+        steerHinges = steerHinges,
+        flame = flame,
+        motorSpeed = motorSpeed,
+        maxLinearSpeed = motorSpeed * radius * turboBoost,
+        grip = state.stats.grip,
+        armor = state.stats.armor,
+        hp = state.stats.durability,
+        maxHp = state.stats.durability,
+        lastSpeed = 0,
+        turboBoost = turboBoost,
+        turboDuration = TURBO.duration + TURBO.durationPerLevel * (turboLevel - 1),
+        turboUntil = 0,
+        turboReadyAt = 0,
+        winchLeft = state.stats.winchUses,
+        distance = 0,
+        trackLength = TrackLayout.GetLength(),
+        fuel = state.stats.fuel,
+        maxFuel = state.stats.fuel,
+        collected = {},
+        coinEarnings = 0,
+        coinCount = 0,
+        checkpoints = {},
+        checkpointEarnings = 0,
+        startedAt = os.clock(),
+        lastSent = 0,
+    }
+    activeRuns[player.UserId] = run
+
+    -- Leva o personagem até o carro antes de sentar. Sem isso, a solda do assento puxa
+    -- o carro até onde o personagem está (a física do personagem é do cliente).
+    character:PivotTo(seat.CFrame + Vector3.new(0, 3, 0))
+    task.wait(0.1)
+    seat:Sit(humanoid)
+    Remotes.RunStarted:FireClient(player, {
+        maxFuel = run.maxFuel,
+        trackLength = run.trackLength,
+        biome = BiomesConfig.GetSegmentAt(0).name,
+        nextCheckpoint = nextCheckpoint(0),
+    })
+    return true
+end
+
+-- Turbo: arrancada por alguns segundos, depois recarrega
+function RunManager.UseTurbo(player)
+    local run = activeRuns[player.UserId]
+    if not run then return false end
+    local now = os.clock()
+    if now < run.turboReadyAt then return false end
+
+    run.turboUntil = now + run.turboDuration
+    run.turboReadyAt = now + TURBO.cooldown
+    return true
+end
+
+-- Guincho: desatola, desvira ou destrava o carro, levando-o um pouco à frente e de pé
+function RunManager.UseWinch(player)
+    local run = activeRuns[player.UserId]
+    if not run then return false end
+    if run.winchLeft <= 0 then
+        notify(player, "WINCH", "Sem usos de guincho. Melhore o Guincho na garagem")
+        return false
+    end
+
+    local chassis = run.chassis
+    local position = chassis.Position
+    local flipped = chassis.CFrame.UpVector.Y < 0.5
+    local stuck = chassis.AssemblyLinearVelocity.Magnitude < 4
+    if not (flipped or stuck or inMud(position)) then
+        notify(player, "WINCH", "O guincho é para quando o carro está preso ou capotado")
+        return false
+    end
+
+    run.winchLeft -= 1
+    local x = math.clamp(position.X - TrackLayout.START.X, -TrackLayout.LANE_HALF + 3, TrackLayout.LANE_HALF - 3)
+    -- O pivô do carro fica no chão, então o alvo é o ponto da estrada (orientação de pé, para a frente)
+    run.car:PivotTo(CFrame.new(TrackLayout.START.X + x, surfaceY + RUN.dropHeight, position.Z + 8))
+    for _, part in ipairs(run.car:GetDescendants()) do
+        if part:IsA("BasePart") then
+            part.AssemblyLinearVelocity = Vector3.zero
+            part.AssemblyAngularVelocity = Vector3.zero
+        end
+    end
+    run.lastSpeed = 0
+    return true
+end
+
+-- Encerra a corrida a pedido do jogador (desistir) ou ao sair do jogo
+function RunManager.Cancel(player, reason)
+    local run = activeRuns[player.UserId]
+    if run then
+        finishRun(run, reason or "Desistiu")
+    end
+end
+
+-- Liga o loop de corridas. trackSurfaceY = altura do chão da pista (do WorldBuilder)
+function RunManager.Init(trackSurfaceY)
+    surfaceY = trackSurfaceY or 0
+    PhysicsService:RegisterCollisionGroup(CAR_GROUP)
+    PhysicsService:CollisionGroupSetCollidable(CAR_GROUP, CAR_GROUP, false)
+
+    RunService.Heartbeat:Connect(function(dt)
+        for _, run in pairs(activeRuns) do
+            tickRun(run, dt)
+        end
+    end)
+end
+
+return RunManager

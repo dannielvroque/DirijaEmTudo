@@ -31,31 +31,48 @@ BiomesConfig.Biomes = {
         -- Desbloqueio
         unlockRequirement = nil, -- disponível desde o início
 
-        -- Física do terreno
+        -- Terreno da pista: estrada no meio, laterais com grama
         terrain = {
             friction = 0.6,
             gravity = 196.2, -- padrão Roblox
             baseColor = Color3.fromRGB(34, 139, 34),
             material = Enum.Material.LeafyGrass,
+            roadMaterial = Enum.Material.Ground,
+            sideMaterial = Enum.Material.Grass,
             ambientColor = Color3.fromRGB(100, 150, 80),
         },
 
-        -- Geração procedural
+        -- Geração da pista (TrackLayout): distâncias em studs
         generation = {
-            segmentLength = 50, -- studs por segmento
-            width = 30,
-            maxSlope = 15, -- graus
-            obstacleFrequency = 0.3, -- 0 a 1
-            collectibleFrequency = 0.5,
+            obstacleEvery = 40,   -- um obstáculo a cada ~40 studs
+            obstacleStart = 60,   -- trecho livre depois da largada
+            coinEvery = 30,       -- uma fileira de moedas a cada ~30 studs
+            checkpointEvery = 250,
+            decorEvery = 12,      -- cenário dos lados da pista
         },
 
-        -- Obstáculos possíveis
+        -- Obstáculos (weight = chance relativa). Tipos em TrackLayout/WorldBuilder
         obstacles = {
-            { type = "rock", chance = 0.3, damage = 10 },
-            { type = "tree_fallen", chance = 0.25, damage = 15 },
-            { type = "mud_pit", chance = 0.2, slowdown = 0.5 },
-            { type = "river", chance = 0.15, requiresPart = "boia" },
-            { type = "root_bump", chance = 0.1, bounce = true },
+            { type = "mud", weight = 3 },    -- atola sem pneus bons
+            { type = "rock", weight = 3 },   -- desvie ou passe com suspensão boa
+            { type = "log", weight = 2 },    -- tronco atravessado: desvie
+            { type = "puddle", weight = 2 }, -- poça: só respinga
+            { type = "ramp", weight = 1 },   -- rampa: pulo
+        },
+
+        -- Cenário dos lados (weight = chance relativa)
+        decor = {
+            { type = "tree", weight = 5 },
+            { type = "bush", weight = 2 },
+            { type = "fern", weight = 3 },
+            { type = "flower", weight = 2 },
+            { type = "mushroom", weight = 2 },
+            { type = "boulder", weight = 2 },
+        },
+
+        -- Estruturas fixas (distância a partir do início do bioma)
+        features = {
+            { type = "bridge", distance = 700, length = 32 }, -- ponte de madeira sobre o rio
         },
 
         -- Dificuldade progressiva (a cada X studs, aumenta)
@@ -68,6 +85,8 @@ BiomesConfig.Biomes = {
         -- Recompensas
         rewards = {
             coinsPerStud = 0.1,
+            coinValue = 2,          -- cada moeda coletada na estrada
+            checkpointCoins = 25,   -- cada arco neon alcançado
             bonusMilestones = {
                 { distance = 500, coins = 50 },
                 { distance = 1000, coins = 150 },
@@ -307,5 +326,49 @@ BiomesConfig.Events = {
     },
     ]]
 }
+
+-- ==================== PISTA ====================
+-- Uma pista reta que atravessa os biomas em ordem: quanto mais longe você dirige,
+-- mais biomas alcança. length = comprimento do trecho em studs.
+-- Bioma novo na pista = nova linha aqui.
+-- Etapa 1 (validar a diversão): só a Floresta. Deserto e Neve entram na etapa 2.
+BiomesConfig.Track = {
+    { biome = "floresta", length = 1500 },
+}
+
+-- Próximo bioma anunciado no fim da pista ("em breve")
+BiomesConfig.ComingSoon = "deserto"
+
+-- Trechos com distância de início e fim já calculadas
+function BiomesConfig.GetTrackSegments()
+    local segments = {}
+    local distance = 0
+    for index, entry in ipairs(BiomesConfig.Track) do
+        local biome = BiomesConfig.Biomes[entry.biome]
+        table.insert(segments, {
+            index = index,
+            id = entry.biome,
+            name = biome.name,
+            phase = biome.phase,
+            config = biome,
+            startDistance = distance,
+            endDistance = distance + entry.length,
+            length = entry.length,
+        })
+        distance += entry.length
+    end
+    return segments
+end
+
+-- Trecho onde está uma distância (o último se passar do fim)
+function BiomesConfig.GetSegmentAt(distance)
+    local segments = BiomesConfig.GetTrackSegments()
+    for _, segment in ipairs(segments) do
+        if distance < segment.endDistance then
+            return segment, segments[segment.index + 1]
+        end
+    end
+    return segments[#segments], nil
+end
 
 return BiomesConfig

@@ -3,7 +3,11 @@
   "tree": {
     "$className": "DataModel",
     "$ignoreUnknownInstances": true,
-    "Workspace": { "$className": "Workspace", "$ignoreUnknownInstances": true },
+    "Workspace": {
+      "$className": "Workspace",
+      "$path": "src/Workspace",
+      "$ignoreUnknownInstances": true
+    },
     "Lighting": { "$className": "Lighting", "$ignoreUnknownInstances": true },
     "ReplicatedStorage": { "$path": "src/ReplicatedStorage", "$ignoreUnknownInstances": true },
     "ServerScriptService": { "$path": "src/ServerScriptService", "$ignoreUnknownInstances": true },

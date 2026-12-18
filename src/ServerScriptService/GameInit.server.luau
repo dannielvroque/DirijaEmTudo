@@ -1,50 +1,46 @@
 --[[
-    GameInit.lua (ServerScriptService)
-    Script principal — ponto de entrada do jogo.
+    GameInit.server.luau (ServerScriptService)
+    Script principal. Ponto de entrada do servidor.
 
     Responsabilidades:
-    1. Inicializar todos os módulos do servidor
-    2. Conectar eventos de jogadores (join/leave)
-    3. Conectar RemoteEvents aos handlers
+    1. Montar o mundo (WorldBuilder) e ligar as corridas (RunManager)
+    2. Conectar eventos de jogadores (entrada e saída)
+    3. Conectar os RemoteEvents/RemoteFunctions aos handlers
     4. Iniciar auto-save
 
-    Este é o ÚNICO script que roda no ServerScriptService.
-    Todo o resto são ModuleScripts chamados por ele.
+    Este é o ÚNICO Script do ServerScriptService. O resto são ModuleScripts.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 local MarketplaceService = game:GetService("MarketplaceService")
 
 -- ==================== CARREGAR MÓDULOS ====================
 
--- Configs (ReplicatedStorage/Config)
 local Config = ReplicatedStorage:WaitForChild("Config")
-local BiomesConfig = require(Config:WaitForChild("BiomesConfig"))
-local PartsConfig = require(Config:WaitForChild("PartsConfig"))
 local ShopConfig = require(Config:WaitForChild("ShopConfig"))
 local EventsConfig = require(Config:WaitForChild("EventsConfig"))
 
--- Shared (ReplicatedStorage/Shared)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
-local Utils = require(Shared:WaitForChild("Utils"))
 
--- Server modules (ServerScriptService)
-local ServerStorage = game:GetService("ServerScriptService")
-local DataManager = require(ServerStorage:WaitForChild("DataManager"))
-local GarageManager = require(ServerStorage:WaitForChild("GarageManager"))
+local DataManager = require(ServerScriptService:WaitForChild("DataManager"))
+local GarageManager = require(ServerScriptService:WaitForChild("GarageManager"))
+local RunManager = require(ServerScriptService:WaitForChild("RunManager"))
+local WorldBuilder = require(ServerScriptService:WaitForChild("WorldBuilder"))
+
+-- ==================== MUNDO ====================
+
+local surfaceY = WorldBuilder.Build()
+RunManager.Init(surfaceY)
 
 -- ==================== JOGADOR ENTROU ====================
 
 local function onPlayerAdded(player)
-    -- 1. Carregar dados salvos
     local data = DataManager.LoadPlayerData(player)
 
-    -- 2. Inicializar garagem
-    GarageManager.InitPlayer(player)
-
-    -- 3. Verificar Game Passes comprados
+    -- Game Passes comprados (verificados pelo servidor)
     for passKey, passConfig in pairs(ShopConfig.GamePasses) do
         if passConfig.gamePassId > 0 then
             local ownsPass = false
@@ -57,113 +53,79 @@ local function onPlayerAdded(player)
         end
     end
 
-    -- 4. Verificar eventos ativos
-    local activeEvents = EventsConfig.GetActiveEvents()
-    if #activeEvents > 0 then
-        for _, event in ipairs(activeEvents) do
-            Remotes.DataUpdated:FireClient(player, "activeEvent", event.data)
-        end
+    for _, event in ipairs(EventsConfig.GetActiveEvents()) do
+        Remotes.DataUpdated:FireClient(player, "activeEvent", event.data)
     end
 
+    GarageManager.SendState(player)
     print("[GameInit] Jogador conectado: " .. player.Name .. " | Moedas: " .. data.coins)
 end
 
 -- ==================== JOGADOR SAIU ====================
 
 local function onPlayerRemoving(player)
-    -- Salvar dados
+    -- Antes de salvar: a corrida em andamento entra no resultado
+    RunManager.Cancel(player, "Saiu do jogo")
     DataManager.OnPlayerLeaving(player)
-
-    -- Limpar garagem
-    GarageManager.OnPlayerLeaving(player)
-
     print("[GameInit] Jogador desconectou: " .. player.Name)
 end
 
--- ==================== CONECTAR REMOTES ====================
+-- ==================== GARAGEM ====================
 
--- GARAGEM
-Remotes.PlacePart.OnServerEvent:Connect(function(player, partId, category, gridPosition, rotation)
-    -- Sanitizar inputs
-    if type(partId) ~= "string" then return end
-    if type(category) ~= "string" then return end
-    if gridPosition and typeof(gridPosition) ~= "Vector3" then return end
-    if rotation and typeof(rotation) ~= "Vector3" then return end
-
-    GarageManager.PlacePart(player, partId, category, gridPosition, rotation, DataManager)
+Remotes.UpgradeVehicle.OnServerEvent:Connect(function(player, upgradeId)
+    if type(upgradeId) ~= "string" then return end
+    GarageManager.Upgrade(player, upgradeId)
 end)
 
-Remotes.RemovePart.OnServerEvent:Connect(function(player, slotIndex)
-    if type(slotIndex) ~= "number" then return end
-    GarageManager.RemovePart(player, slotIndex)
+Remotes.BuyVehicle.OnServerEvent:Connect(function(player, vehicleId)
+    if type(vehicleId) ~= "string" then return end
+    GarageManager.BuyVehicle(player, vehicleId)
 end)
 
-Remotes.ClearVehicle.OnServerEvent:Connect(function(player)
-    GarageManager.ClearVehicle(player)
+Remotes.EquipVehicle.OnServerEvent:Connect(function(player, vehicleId)
+    if type(vehicleId) ~= "string" then return end
+    GarageManager.EquipVehicle(player, vehicleId)
 end)
 
--- DADOS
+Remotes.SetVehicleColor.OnServerEvent:Connect(function(player, colorId)
+    if type(colorId) ~= "string" then return end
+    GarageManager.SetColor(player, colorId)
+end)
+
+-- ==================== CORRIDA ====================
+
+Remotes.StartRun.OnServerEvent:Connect(function(player)
+    RunManager.Start(player)
+end)
+
+Remotes.EndRun.OnServerEvent:Connect(function(player)
+    RunManager.Cancel(player, "Desistiu")
+end)
+
+Remotes.UseTurbo.OnServerEvent:Connect(function(player)
+    RunManager.UseTurbo(player)
+end)
+
+Remotes.UseWinch.OnServerEvent:Connect(function(player)
+    RunManager.UseWinch(player)
+end)
+
+-- ==================== DADOS ====================
+
 Remotes.GetPlayerData.OnServerInvoke = function(player)
     local data = DataManager.GetData(player)
     if not data then return nil end
 
-    -- Retornar cópia segura (sem dados sensíveis)
+    -- Só o que a UI precisa; nada de dados internos
     return {
         coins = data.coins,
-        unlockedParts = data.unlockedParts,
+        vehicle = GarageManager.GetVehicleState(player),
+        record = data.records.pista or 0,
         unlockedBiomes = data.unlockedBiomes,
-        records = data.records,
-        totalDistance = data.totalDistance,
-        gamePasses = data.gamePasses,
-        stats = data.stats,
         dailyStreak = data.dailyStreak,
+        dailyReady = os.time() - (data.lastDailyReward or 0) >= 86400,
     }
 end
-
--- LOJA: Comprar peça com moedas
-Remotes.BuyPart.OnServerEvent:Connect(function(player, partId, category)
-    if type(partId) ~= "string" then return end
-    if type(category) ~= "string" then return end
-
-    -- Buscar config da peça
-    local categoryTable = PartsConfig[category]
-    if not categoryTable or not categoryTable[partId] then
-        Remotes.NotifyError:FireClient(player, "SHOP", "Peça não encontrada")
-        return
-    end
-
-    local config = categoryTable[partId]
-    local price = config.price or 0
-
-    -- Verificar se já tem
-    local data = DataManager.GetData(player)
-    if data then
-        for _, id in ipairs(data.unlockedParts) do
-            if id == partId then
-                Remotes.NotifyError:FireClient(player, "SHOP", "Você já possui esta peça")
-                return
-            end
-        end
-    end
-
-    -- Cobrar moedas
-    if price > 0 then
-        if not DataManager.SpendCoins(player, price) then
-            Remotes.NotifyError:FireClient(player, "SHOP", "Moedas insuficientes")
-            return
-        end
-    end
-
-    -- Desbloquear peça
-    DataManager.UnlockPart(player, partId)
-
-    -- Confirmar
-    local newData = DataManager.GetData(player)
-    Remotes.PurchaseConfirmed:FireClient(player, partId, newData and newData.coins or 0)
-    Remotes.DataUpdated:FireClient(player, "coins", newData and newData.coins or 0)
-
-    print("[Shop] " .. player.Name .. " comprou: " .. partId .. " por " .. price .. " moedas")
-end)
 
 -- DAILY REWARD
 Remotes.ClaimDailyReward.OnServerEvent:Connect(function(player)
@@ -171,48 +133,39 @@ Remotes.ClaimDailyReward.OnServerEvent:Connect(function(player)
     if not data then return end
 
     local now = os.time()
-    local lastClaim = data.lastDailyReward or 0
-    local daysSinceLastClaim = math.floor((now - lastClaim) / 86400)
+    local daysSinceLastClaim = math.floor((now - (data.lastDailyReward or 0)) / 86400)
 
     if daysSinceLastClaim < 1 then
         Remotes.NotifyError:FireClient(player, "DAILY", "Já coletou hoje! Volte amanhã.")
         return
     end
 
-    -- Atualizar streak
     if daysSinceLastClaim > 2 then
-        data.dailyStreak = 0 -- resetou
+        data.dailyStreak = 0 -- quebrou a sequência
     end
-    data.dailyStreak = data.dailyStreak + 1
+    data.dailyStreak += 1
     data.lastDailyReward = now
 
-    -- Calcular recompensa
     local dayIndex = ((data.dailyStreak - 1) % #ShopConfig.DailyRewards) + 1
-    local rewardConfig = ShopConfig.DailyRewards[dayIndex]
+    local reward = table.clone(ShopConfig.DailyRewards[dayIndex].reward)
 
-    if rewardConfig and rewardConfig.reward then
-        local reward = rewardConfig.reward
-        if reward.type == "coins" then
-            -- Bônus por streak > 7 dias
-            local streakBonus = data.dailyStreak > 7 and 1.5 or 1
-            local amount = math.floor(reward.amount * streakBonus)
-            DataManager.AddCoins(player, amount)
-        elseif reward.type == "random_part" then
-            -- Dar peça aleatória (implementar depois)
-        end
-
-        Remotes.DailyRewardClaimed:FireClient(player, rewardConfig.reward, data.dailyStreak)
+    if reward.type == "coins" then
+        local streakBonus = data.dailyStreak > 7 and 1.5 or 1
+        reward.amount = DataManager.AddCoins(player, math.floor(reward.amount * streakBonus))
+        Remotes.DataUpdated:FireClient(player, "coins", data.coins)
     end
+
+    DataManager.SavePlayerData(player)
+    Remotes.DailyRewardClaimed:FireClient(player, reward, data.dailyStreak)
 end)
 
--- GAME PASS: Processar compra
+-- GAME PASS: processar compra
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, gamePassId, wasPurchased)
     if not wasPurchased then return end
 
     local data = DataManager.GetData(player)
     if not data then return end
 
-    -- Encontrar qual pass foi comprado
     for passKey, passConfig in pairs(ShopConfig.GamePasses) do
         if passConfig.gamePassId == gamePassId then
             data.gamePasses[passKey] = true
@@ -223,7 +176,8 @@ MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, gameP
     end
 end)
 
--- DEV PRODUCTS: Processar compra
+-- DEV PRODUCTS: processar compra
+-- Só confirma a compra depois de gravar. Se não gravar, desfaz o crédito e o Roblox tenta de novo.
 MarketplaceService.ProcessReceipt = function(receiptInfo)
     local player = Players:GetPlayerByUserId(receiptInfo.PlayerId)
     if not player then return Enum.ProductPurchaseDecision.NotProcessedYet end
@@ -231,18 +185,26 @@ MarketplaceService.ProcessReceipt = function(receiptInfo)
     local data = DataManager.GetData(player)
     if not data then return Enum.ProductPurchaseDecision.NotProcessedYet end
 
-    -- Encontrar qual produto foi comprado
     for productKey, productConfig in pairs(ShopConfig.DevProducts) do
         if productConfig.productId == receiptInfo.ProductId then
             local reward = productConfig.reward
+            local credited = 0
+
             if reward.type == "coins" then
-                DataManager.AddCoins(player, reward.amount)
-                Remotes.DataUpdated:FireClient(player, "coins", data.coins)
-            elseif reward.type == "revive" then
-                Remotes.DataUpdated:FireClient(player, "revive", true)
+                credited = DataManager.AddCoins(player, reward.amount)
             end
 
-            DataManager.SavePlayerData(player)
+            if not DataManager.SavePlayerData(player) then
+                if credited > 0 then
+                    DataManager.SpendCoins(player, credited)
+                end
+                return Enum.ProductPurchaseDecision.NotProcessedYet
+            end
+
+            if reward.type == "coins" then
+                Remotes.DataUpdated:FireClient(player, "coins", data.coins)
+            end
+
             print("[Shop] " .. player.Name .. " comprou produto: " .. productKey)
             return Enum.ProductPurchaseDecision.PurchaseGranted
         end
@@ -253,11 +215,10 @@ end
 
 -- ==================== INICIALIZAR ====================
 
--- Conectar eventos de jogadores
 Players.PlayerAdded:Connect(onPlayerAdded)
 Players.PlayerRemoving:Connect(onPlayerRemoving)
 
--- Jogadores já conectados (caso o script carregue depois)
+-- Jogadores que já estavam no servidor (script carregou depois)
 for _, player in ipairs(Players:GetPlayers()) do
     task.spawn(onPlayerAdded, player)
 end
@@ -273,6 +234,4 @@ game:BindToClose(function()
     task.wait(3)
 end)
 
-print("[GameInit] Dirija em Tudo v1.0 inicializado!")
-print("[GameInit] Biomas carregados: " .. tostring(#BiomesConfig.Phases) .. " fases")
-print("[GameInit] Eventos ativos: " .. tostring(#EventsConfig.GetActiveEvents()))
+print("[GameInit] Dirija em Tudo: Road Trip Simulator inicializado")

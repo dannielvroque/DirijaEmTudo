@@ -1,39 +1,62 @@
 --[[
-    DataManager.lua (ServerScriptService)
-    Gerencia dados do jogador: moedas, peças, recordes, progresso
+    DataManager.luau (ServerScriptService)
+    Dados do jogador: dinheiro, veículos, upgrades, recordes e progresso.
 
-    USA DataStoreService para persistência
-    Toda lógica de moedas/dados roda NO SERVIDOR (segurança)
+    USA DataStoreService para persistência.
+    Toda lógica de moedas/dados roda NO SERVIDOR (segurança).
+
+    PROTEÇÃO: se o carregamento do DataStore falhar, o jogador joga com dados
+    padrão MAS não salva por cima dos dados reais (evita apagar progresso).
 ]]
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Utils = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Utils"))
+local Config = ReplicatedStorage:WaitForChild("Config")
+local VehiclesConfig = require(Config:WaitForChild("VehiclesConfig"))
+local CustomizationConfig = require(Config:WaitForChild("CustomizationConfig"))
 
 local DataManager = {}
-DataManager.__index = DataManager
 
-local playerDataStore = DataStoreService:GetDataStore("DirijaEmTudo_PlayerData_v1")
+-- Prefixo + UserId: exigido pela exclusão automática de dados (RTBF)
+local KEY_PREFIX = "User_"
+local LOAD_ATTEMPTS = 3
+local SCHEMA_VERSION = 2
+
+-- GetDataStore falha em lugares não publicados no Studio
+local playerDataStore = nil
+local storeOk, storeResult = pcall(function()
+    return DataStoreService:GetDataStore("DirijaEmTudo_PlayerData_v2")
+end)
+if storeOk then
+    playerDataStore = storeResult
+else
+    warn("[DataManager] DataStore indisponível (publique o lugar na web): " .. tostring(storeResult))
+end
 
 -- Template de dados de um jogador novo
 local DEFAULT_DATA = {
+    schemaVersion = SCHEMA_VERSION,
     coins = 100, -- moedas iniciais
     totalDistance = 0,
 
-    -- Peças desbloqueadas (por ID)
-    unlockedParts = {
-        "bloco_madeira", "roda_basica", "motor_basico", "tanque_p", "placa_fina"
+    -- Veículos: possuídos, equipado e nível de cada upgrade por veículo
+    vehicles = {
+        owned = { VehiclesConfig.DefaultVehicle },
+        equipped = VehiclesConfig.DefaultVehicle,
     },
+    upgrades = {}, -- [vehicleId] = { motor = 2, pneus = 1, ... }
 
-    -- Veículos salvos (slots limitados)
-    savedVehicles = {},
-    maxVehicleSlots = 3,
+    -- Personalização: cores compradas e cor de cada veículo
+    ownedColors = { CustomizationConfig.DefaultColor },
+    vehicleColors = {}, -- [vehicleId] = colorId
 
-    -- Recordes por bioma
-    records = {
-        -- floresta = 0, deserto = 0, neve = 0, etc
-    },
+    -- Recordes (records.pista = maior distância na estrada)
+    records = {},
 
-    -- Biomas desbloqueados
+    -- Biomas alcançados
     unlockedBiomes = { "floresta" },
 
     -- Game Passes comprados (verificados pelo servidor)
@@ -43,16 +66,12 @@ local DEFAULT_DATA = {
     lastDailyReward = 0,
     dailyStreak = 0,
 
-    -- Missões diárias
-    dailyMissions = {},
-    lastMissionReset = 0,
-
     -- Estatísticas
     stats = {
         totalRuns = 0,
         totalCoinsEarned = 0,
         longestRun = 0,
-        partsCollected = 0,
+        coinsCollected = 0,
     },
 
     -- Timestamp
@@ -61,42 +80,71 @@ local DEFAULT_DATA = {
 
 -- Cache de dados em memória (por jogador)
 local playerCache = {}
+-- Só salva dados de jogadores que carregaram do DataStore com sucesso
+local saveAllowed = {}
+
+-- Lê do DataStore com algumas tentativas. Retorna (ok, dadosOuNil)
+local function readFromStore(userId)
+    if not playerDataStore then
+        return false, nil
+    end
+
+    for attempt = 1, LOAD_ATTEMPTS do
+        local ok, result = pcall(function()
+            return playerDataStore:GetAsync(KEY_PREFIX .. userId)
+        end)
+        if ok then
+            return true, result
+        end
+        warn("[DataManager] Tentativa " .. attempt .. " de carregar " .. userId .. " falhou: " .. tostring(result))
+        task.wait(attempt)
+    end
+
+    return false, nil
+end
+
+-- Completa campos novos do template em dados antigos (sem compartilhar tabelas)
+local function mergeDefaults(data)
+    for key, defaultValue in pairs(DEFAULT_DATA) do
+        if data[key] == nil then
+            data[key] = Utils.DeepClone(defaultValue)
+        end
+    end
+    data.schemaVersion = SCHEMA_VERSION
+    return data
+end
 
 -- Carregar dados do jogador
 function DataManager.LoadPlayerData(player)
     local userId = player.UserId
-    local success, data = pcall(function()
-        return playerDataStore:GetAsync("Player_" .. userId)
-    end)
+    local ok, stored = readFromStore(userId)
 
-    if success and data then
-        -- Merge com template (para campos novos adicionados depois)
-        for key, defaultValue in pairs(DEFAULT_DATA) do
-            if data[key] == nil then
-                data[key] = defaultValue
-            end
-        end
-        playerCache[userId] = data
+    if ok and stored then
+        playerCache[userId] = mergeDefaults(stored)
     else
-        -- Jogador novo — usa dados padrão
-        playerCache[userId] = table.clone(DEFAULT_DATA)
-        playerCache[userId].records = {}
-        playerCache[userId].unlockedBiomes = { "floresta" }
+        playerCache[userId] = Utils.DeepClone(DEFAULT_DATA)
     end
 
+    -- Jogador novo (ok e sem dados) pode salvar; falha de leitura não pode
+    saveAllowed[userId] = ok
     return playerCache[userId]
 end
 
--- Salvar dados do jogador
+-- Salvar dados do jogador. Retorna true se gravou no DataStore
 function DataManager.SavePlayerData(player)
     local userId = player.UserId
     local data = playerCache[userId]
     if not data then return false end
 
+    if not saveAllowed[userId] then
+        warn("[DataManager] Save bloqueado para " .. player.Name .. " (dados não carregaram do DataStore)")
+        return false
+    end
+
     data.lastSave = os.time()
 
     local success, err = pcall(function()
-        playerDataStore:SetAsync("Player_" .. userId, data)
+        playerDataStore:SetAsync(KEY_PREFIX .. userId, data, { userId })
     end)
 
     if not success then
@@ -111,20 +159,17 @@ function DataManager.GetData(player)
     return playerCache[player.UserId]
 end
 
--- Adicionar moedas (com verificação de multiplicador)
+-- ==================== MOEDAS ====================
+
+-- Adicionar moedas (com verificação de multiplicador). Retorna o valor creditado
 function DataManager.AddCoins(player, amount)
     local data = playerCache[player.UserId]
     if not data then return 0 end
 
-    -- Verificar game pass 2x moedas
-    local multiplier = 1
-    if data.gamePasses["coins_2x"] then
-        multiplier = 2
-    end
-
+    local multiplier = data.gamePasses["coins_2x"] and 2 or 1
     local finalAmount = math.floor(amount * multiplier)
-    data.coins = data.coins + finalAmount
-    data.stats.totalCoinsEarned = data.stats.totalCoinsEarned + finalAmount
+    data.coins += finalAmount
+    data.stats.totalCoinsEarned += finalAmount
 
     return finalAmount
 end
@@ -135,71 +180,114 @@ function DataManager.SpendCoins(player, amount)
     if not data then return false end
     if data.coins < amount then return false end
 
-    data.coins = data.coins - amount
+    data.coins -= amount
     return true
 end
 
--- Registrar recorde de distância
-function DataManager.UpdateRecord(player, biomeId, distance)
+-- ==================== VEÍCULOS ====================
+
+function DataManager.OwnsVehicle(player, vehicleId)
+    local data = playerCache[player.UserId]
+    return data ~= nil and table.find(data.vehicles.owned, vehicleId) ~= nil
+end
+
+function DataManager.AddVehicle(player, vehicleId)
+    local data = playerCache[player.UserId]
+    if not data or DataManager.OwnsVehicle(player, vehicleId) then return false end
+    table.insert(data.vehicles.owned, vehicleId)
+    return true
+end
+
+function DataManager.GetEquippedVehicle(player)
+    local data = playerCache[player.UserId]
+    return data and data.vehicles.equipped or nil
+end
+
+function DataManager.SetEquippedVehicle(player, vehicleId)
+    local data = playerCache[player.UserId]
+    if not data then return false end
+    data.vehicles.equipped = vehicleId
+    return true
+end
+
+-- Níveis de upgrade de um veículo (tabela viva do cache)
+function DataManager.GetUpgradeLevels(player, vehicleId)
+    local data = playerCache[player.UserId]
+    if not data then return nil end
+    data.upgrades[vehicleId] = data.upgrades[vehicleId] or {}
+    return data.upgrades[vehicleId]
+end
+
+function DataManager.SetUpgradeLevel(player, vehicleId, upgradeId, level)
+    local levels = DataManager.GetUpgradeLevels(player, vehicleId)
+    if not levels then return false end
+    levels[upgradeId] = level
+    return true
+end
+
+-- ==================== PERSONALIZAÇÃO ====================
+
+function DataManager.OwnsColor(player, colorId)
+    local data = playerCache[player.UserId]
+    return data ~= nil and table.find(data.ownedColors, colorId) ~= nil
+end
+
+function DataManager.AddColor(player, colorId)
+    local data = playerCache[player.UserId]
+    if not data or DataManager.OwnsColor(player, colorId) then return false end
+    table.insert(data.ownedColors, colorId)
+    return true
+end
+
+-- Cor de um veículo (a padrão se nunca escolheu)
+function DataManager.GetVehicleColor(player, vehicleId)
+    local data = playerCache[player.UserId]
+    return data and data.vehicleColors[vehicleId] or CustomizationConfig.DefaultColor
+end
+
+function DataManager.SetVehicleColor(player, vehicleId, colorId)
+    local data = playerCache[player.UserId]
+    if not data then return false end
+    data.vehicleColors[vehicleId] = colorId
+    return true
+end
+
+-- ==================== PROGRESSO ====================
+
+-- Registrar recorde de distância. Retorna true se foi recorde
+function DataManager.UpdateRecord(player, key, distance)
     local data = playerCache[player.UserId]
     if not data then return false end
 
-    local currentRecord = data.records[biomeId] or 0
-    if distance > currentRecord then
-        data.records[biomeId] = distance
-        data.totalDistance = 0
-        for _, d in pairs(data.records) do
-            data.totalDistance = data.totalDistance + d
-        end
-        if distance > data.stats.longestRun then
-            data.stats.longestRun = distance
-        end
-        return true -- novo recorde!
+    if distance > (data.records[key] or 0) then
+        data.records[key] = distance
+        data.stats.longestRun = math.max(data.stats.longestRun, distance)
+        return true
     end
     return false
 end
 
--- Desbloquear peça
-function DataManager.UnlockPart(player, partId)
-    local data = playerCache[player.UserId]
-    if not data then return false end
-
-    -- Verificar se já tem
-    for _, id in ipairs(data.unlockedParts) do
-        if id == partId then return false end
-    end
-
-    table.insert(data.unlockedParts, partId)
-    data.stats.partsCollected = data.stats.partsCollected + 1
-    return true
-end
-
--- Verificar se bioma está desbloqueado
 function DataManager.IsBiomeUnlocked(player, biomeId)
     local data = playerCache[player.UserId]
-    if not data then return false end
-
-    for _, id in ipairs(data.unlockedBiomes) do
-        if id == biomeId then return true end
-    end
-    return false
+    return data ~= nil and table.find(data.unlockedBiomes, biomeId) ~= nil
 end
 
--- Desbloquear bioma
+-- Desbloquear bioma. Retorna true se era novo
 function DataManager.UnlockBiome(player, biomeId)
     local data = playerCache[player.UserId]
-    if not data then return false end
-
-    if DataManager.IsBiomeUnlocked(player, biomeId) then return false end
+    if not data or DataManager.IsBiomeUnlocked(player, biomeId) then return false end
 
     table.insert(data.unlockedBiomes, biomeId)
     return true
 end
 
+-- ==================== CICLO DE VIDA ====================
+
 -- Limpar cache ao sair
 function DataManager.OnPlayerLeaving(player)
     DataManager.SavePlayerData(player)
     playerCache[player.UserId] = nil
+    saveAllowed[player.UserId] = nil
 end
 
 -- Auto-save periódico

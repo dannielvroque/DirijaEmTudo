@@ -127,10 +127,10 @@ ShopConfig.DailyRewards = {
     { day = 1, reward = { type = "coins", amount = 50 } },
     { day = 2, reward = { type = "coins", amount = 75 } },
     { day = 3, reward = { type = "coins", amount = 100 } },
-    { day = 4, reward = { type = "random_part", minRarity = "uncommon" } },
+    { day = 4, reward = { type = "coins", amount = 120 } },
     { day = 5, reward = { type = "coins", amount = 150 } },
     { day = 6, reward = { type = "coins", amount = 200 } },
-    { day = 7, reward = { type = "random_part", minRarity = "rare" } },
+    { day = 7, reward = { type = "coins", amount = 300 } },
     -- após dia 7, reinicia com bônus +50%
 }
 

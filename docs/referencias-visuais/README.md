@@ -1,0 +1,70 @@
+# Referências visuais — Dirija em Tudo: Road Trip Simulator
+
+Imagens **conceituais** do estilo que o jogo deve seguir. Não são assets do Roblox nem telas prontas:
+tudo é reproduzido no Studio com peças, terreno, fontes e efeitos do próprio Roblox.
+
+| Arquivo | O que mostra | O que reproduzir |
+|---|---|---|
+| `01-identidade-visual-telas.png` | **Referência principal de identidade.** Menu, garagem, upgrades, mapa de biomas e HUD de corrida | Paleta, painéis e botões de todas as interfaces |
+| `02-garagem-plataforma-giratoria.png` | Garagem como centro do jogo: carro numa plataforma giratória com anel luminoso, peças em pedestais, portão aberto para a estrada | Cena da garagem e câmera |
+| `03-garagem-estacoes-de-upgrade.png` | Estações de upgrade com ícones neon (motor, pneus, suspensão, tanque), elevador com faixas amarelas e pretas | Estações de upgrade no mundo |
+| `04-quadro-jornada-de-biomas.png` | Estrada com arcos neon, placa "Próximos biomas", painel de upgrades com barras, HUD de distância e combustível | Pista, placa e HUD |
+| `05-jipe-floresta.png` | Jipe vermelho na estrada de terra da Floresta, cercas de madeira, árvores blocadas, cogumelos, poças | Jipe e bioma Floresta |
+| `06-jipe-deserto.png` | Jipe no Deserto: estrada de areia, cactos, arcos de pedra, pirâmide, moedas na pista | Bioma Deserto (etapa 2) |
+| `07-floresta-traseira-ponte-lampioes.png` | Traseira do jipe (estepe, lanternas quadradas), ponte de madeira, postes com lampião, poças, cachoeira | Traseira do jipe, ponte, lampiões |
+| `08-floresta-obstaculos-troncos-pedras.png` | Troncos atravessados, pedras, poças de lama, arco de chegada quadriculado | Obstáculos da Floresta |
+| `09-floresta-ponte-rio-moedas.png` | Ponte de madeira com corrimão de corda sobre um rio, moedas douradas com estrela, arcos neon | Ponte sobre o rio, moedas |
+| `11-plano-melhoria-visual.png` | **Referência de chegada da reformulação visual.** Floresta densa, cachoeiras, montanhas, torre de vigia, estrada de lama com poças, 5 jipes, configurações recomendadas de Lighting | Iluminação, terreno, vegetação, profundidade, detalhes |
+| `antes-depois/` | Fotos do mesmo ponto da estrada antes e depois de cada etapa visual (câmera em x=0, y=9, z=440 olhando para z=490) | Comparação |
+| `10-upgrades-evolucao-personalizacao.png` | **Referência de upgrades.** Lista com nível e seta verde, peças apontadas no jipe, 5 estágios de evolução, personalização de cor e pintura | Tela de upgrades, evolução visual e personalização |
+
+## Upgrades do jipe (da referência 10)
+
+| Upgrade | Níveis | Benefício | Aparece no jipe |
+|---|---|---|---|
+| Motor | 10 | Velocidade e aceleração | Entrada de ar e escapamentos no capô |
+| Pneus | 10 | Tração na lama, areia e neve | Pneus maiores, cravos, aro mais nobre |
+| Suspensão | 10 | Altura e estabilidade em obstáculos | Carroceria mais alta |
+| Tanque | 10 | Autonomia | Galões e tambor no bagageiro |
+| Blindagem | 10 | Resistência a impactos | Para-choque reforçado, protetores laterais |
+| Turbo | 10 | Arrancada temporária | Turbina, chama no escapamento ao usar |
+| Guincho | 5 | Sair da lama e remover obstáculos | Guincho e ganchos vermelhos no para-choque |
+| Iluminação | 5 | Visibilidade à noite e em cavernas | Barra de luzes no teto e faroletes |
+
+Também na referência: **Bagageiro** (capacidade de carga) e **Snorkel** (atravessar áreas alagadas), como acessórios.
+
+**Evolução do jipe (5 estágios):** Básico → Exploração → Off-Road → Expedição → Máximo.
+
+**Personalização:** cores sólidas (vermelho, azul, verde, amarelo, roxo, branco) e pinturas (camuflado, chamas, listras, montanha, caveira, galáxia).
+
+## Guia de estilo extraído
+
+**Interface**
+- Painéis azul-marinho escuros com borda fina clara e cantos arredondados
+- Destaque em amarelo/dourado (item selecionado, botão "Equipado")
+- Botão de ação principal verde ("Jogar", "Melhorar"); voltar com seta num quadrado
+- Texto branco em negrito, fonte arredondada (FredokaOne), com contorno escuro
+- Barras de nível segmentadas em verde; tag de raridade colorida (ex.: roxo = Épico)
+- Ícone ao lado de cada item de menu e de cada stat
+
+**HUD de corrida**
+- Bioma atual numa pílula no topo central, com ícone
+- Distância numa caixa no canto superior direito
+- Velocímetro em arco no canto inferior direito
+- Barra de combustível com ícone e porcentagem no canto inferior esquerdo
+
+**Mundo**
+- Low-poly / blocado, cores muito saturadas, céu azul com nuvens
+- Estrada reta com arcos neon (checkpoints) e cercas de madeira
+- Garagem iluminada: luminárias no teto, faixas amarelas e pretas no piso, ferramentas e pneus
+- Floresta: árvores grossas com copas em cubos e cipós, samambaias, flores vermelhas, pedras grandes,
+  cachoeiras e paredões ao fundo, poças d'água na lama, ponte de madeira com corda sobre rio
+- Moedas: douradas, grandes, com estrela, flutuando em fileira na pista
+
+**Jipe**
+- Vermelho, para-lamas e para-choques pretos, pneus grandes com cravos
+- Frente: faróis redondos, 2 faroletes quadrados no para-choque, guincho com gancho vermelho
+- Teto: bagageiro preto com barra de luzes, mala amarela e galão vermelho
+- Traseira: estepe na porta e lanternas quadradas vermelhas
+
+**Fora do escopo da regra "sem social" (não reproduzir):** lista de outros jogadores na corrida.

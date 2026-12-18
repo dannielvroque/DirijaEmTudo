@@ -1,58 +1,30 @@
-# Dirija em Tudo 🚗🌋🌊🚀
+# Dirija em Tudo: Road Trip Simulator 🚙🌲
 
-Jogo Roblox onde você monta um veículo peça por peça e tenta ir o mais longe possível em biomas cada vez mais absurdos — da floresta ao buraco negro.
+Jogo Roblox de progressão: saia da garagem com um jipe off-road, dirija o mais longe possível por uma
+estrada que atravessa biomas, ganhe dinheiro e melhore o veículo. Cada upgrade aparece no jipe.
 
-## Estrutura do Projeto
+- **Design:** [`docs/GDD.md`](docs/GDD.md)
+- **Referências visuais:** [`docs/referencias-visuais/`](docs/referencias-visuais/README.md)
+- **Histórico:** [`docs/CHANGELOG.md`](docs/CHANGELOG.md)
+- **Setup do Studio:** [`docs/SETUP_ROBLOX_STUDIO.md`](docs/SETUP_ROBLOX_STUDIO.md)
 
-```
-DirijaEmTudo/
-├── docs/
-│   ├── GDD.md              ← Game Design Document completo
-│   └── PDV_4_Ideias.md     ← Visão das 4 ideias de jogo
-├── src/
-│   ├── config/              ← CONFIGS (mudar sem recodificar)
-│   │   ├── BiomesConfig.lua   ← Biomas, terrenos, obstáculos
-│   │   ├── PartsConfig.lua    ← Peças, stats, preços
-│   │   ├── ShopConfig.lua     ← Game Passes, produtos, missões
-│   │   └── EventsConfig.lua   ← Eventos temporários por data
-│   ├── server/              ← Scripts do SERVIDOR (segurança)
-│   │   └── DataManager.lua    ← Salvar/carregar dados jogador
-│   ├── client/              ← Scripts do CLIENTE (UI, controles)
-│   └── shared/              ← Módulos COMPARTILHADOS
-│       ├── VehicleBuilder.lua ← Montagem e validação de veículos
-│       └── Utils.lua          ← Funções auxiliares
-├── assets/                  ← Assets organizados por tipo
-│   ├── ui/
-│   ├── sounds/
-│   └── textures/
-├── skills/                  ← Skills do Claude para dev
-└── tools/                   ← Scripts auxiliares
+## Estado
+
+Etapa 1 (fatia vertical na Floresta): garagem com upgrades, evolução visual e personalização; estrada
+com obstáculos, moedas e checkpoints; HUD de corrida. Próximo: reformulação visual da Floresta e playtest.
+
+## Como rodar
+
+```bash
+rokit install                      # ferramentas (Rojo, luau-analyze, Lune)
+rojo serve                         # sincroniza src/ com o Studio (plugin Rojo → Connect)
+# ou
+rojo build -o DirijaEmTudo.rbxl    # gera o lugar e abre no Studio
 ```
 
-## Como Usar
+No Studio, aperte Play. O DataStore só salva progresso com o lugar publicado.
 
-### 1. Abrir no Roblox Studio
-1. Abra o Roblox Studio e crie um novo Baseplate
-2. Copie os scripts de `src/` para os locais corretos no Explorer:
-   - `config/` → ReplicatedStorage/Config/
-   - `server/` → ServerScriptService/
-   - `shared/` → ReplicatedStorage/Shared/
-   - `client/` → StarterPlayerScripts/
+## Estrutura
 
-### 2. Alterar Configurações (sem código!)
-- **Novo bioma**: Adicione entrada em `BiomesConfig.lua`
-- **Nova peça**: Adicione entrada em `PartsConfig.lua`
-- **Novo evento**: Adicione entrada em `EventsConfig.lua`
-- **Ajustar preços**: Mude valores em `ShopConfig.lua`
-
-### 3. Publicar
-1. Configure Game Passes no Roblox Creator Dashboard
-2. Substitua os IDs `0` em ShopConfig pelos IDs reais
-3. Publique o jogo
-
-## Princípios
-- **Data-driven**: Tudo configurável via tabelas Lua
-- **Performance**: Streaming, LOD, cleanup automático
-- **Segurança**: Moedas e compras processadas no servidor
-- **Cross-platform**: PC, Mobile, Xbox, PS
-- **Sem chat/voz**: Zero moderação necessária
+Código em `src/` (espelha o Studio). Conteúdo é data-driven: biomas, veículos, upgrades e cores ficam
+em `src/ReplicatedStorage/Config/`. Detalhes em [`CLAUDE.md`](CLAUDE.md).

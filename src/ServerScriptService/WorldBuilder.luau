@@ -1,0 +1,448 @@
+--[[
+    WorldBuilder.luau (ServerScriptService)
+    Monta o mundo uma vez, quando o servidor inicia:
+    - Iluminação (dia ensolarado, cores saturadas)
+    - Garagem (oficina com elevador onde o carro fica em exibição)
+    - Pista: estrada de terra, cercas, arcos neon nos checkpoints, cenário e obstáculos
+
+    Tudo vem do TrackLayout (que lê o BiomesConfig). Só peças e terreno do Roblox.
+    Terrain não é salvo no lugar, então é refeito a cada servidor.
+]]
+
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Config = ReplicatedStorage:WaitForChild("Config")
+local BiomesConfig = require(Config:WaitForChild("BiomesConfig"))
+local GarageConfig = require(Config:WaitForChild("GarageConfig"))
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local TrackLayout = require(Shared:WaitForChild("TrackLayout"))
+
+local WorldBuilder = {}
+
+local C = {
+    Wood = Color3.fromRGB(150, 98, 52),
+    WoodDark = Color3.fromRGB(105, 66, 34),
+    Leaf = { Color3.fromRGB(70, 175, 55), Color3.fromRGB(95, 200, 60), Color3.fromRGB(55, 150, 50) },
+    Rock = Color3.fromRGB(135, 138, 148),
+    Neon = Color3.fromRGB(60, 230, 255),
+    Yellow = Color3.fromRGB(255, 200, 30),
+    Dark = Color3.fromRGB(40, 42, 50),
+    White = Color3.fromRGB(245, 245, 250),
+    Red = Color3.fromRGB(225, 50, 45),
+    SignGreen = Color3.fromRGB(30, 110, 60),
+    Water = Color3.fromRGB(80, 150, 220),
+}
+
+local VERTICAL = CFrame.Angles(0, 0, math.rad(90))
+
+-- ==================== PRIMITIVAS ====================
+
+local function part(parent, name, size, cframe, color, material, props)
+    local p = Instance.new(props and props.class or "Part")
+    p.Name = name
+    p.Size = size
+    p.CFrame = cframe
+    p.Color = color
+    p.Material = material or Enum.Material.SmoothPlastic
+    p.TopSurface = Enum.SurfaceType.Smooth
+    p.BottomSurface = Enum.SurfaceType.Smooth
+    p.Anchored = true
+    p.CanCollide = props and props.collide or false
+    p.CanTouch = false
+    p.CanQuery = props and props.query or false
+    p.CastShadow = not (props and props.noShadow)
+    if props and props.shape then
+        p.Shape = props.shape
+    end
+    p.Parent = parent
+    return p
+end
+
+local function folder(parent, name)
+    local f = parent:FindFirstChild(name)
+    if f then f:Destroy() end
+    f = Instance.new("Folder")
+    f.Name = name
+    f.Parent = parent
+    return f
+end
+
+-- Texto cartoon numa face de uma peça
+local function surfaceText(target, face, lines, color)
+    local gui = Instance.new("SurfaceGui")
+    gui.Face = face
+    gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+    gui.PixelsPerStud = 30
+    gui.LightInfluence = 0
+    gui.Parent = target
+
+    local layout = Instance.new("UIListLayout")
+    layout.VerticalAlignment = Enum.VerticalAlignment.Center
+    layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    layout.Parent = gui
+
+    for _, line in ipairs(lines) do
+        local label = Instance.new("TextLabel")
+        label.BackgroundTransparency = 1
+        label.Size = UDim2.new(1, -20, line.height or 0.4, 0)
+        label.Text = line.text
+        label.TextScaled = true
+        label.Font = Enum.Font.FredokaOne
+        label.TextColor3 = line.color or color or C.White
+        label.TextXAlignment = line.align or Enum.TextXAlignment.Center
+        label.Parent = gui
+        local stroke = Instance.new("UIStroke")
+        stroke.Thickness = 3
+        stroke.Parent = label
+    end
+    return gui
+end
+
+-- ==================== ILUMINAÇÃO ====================
+
+local function buildLighting()
+    Lighting.ClockTime = 13.5
+    Lighting.Brightness = 2.6
+    Lighting.Ambient = Color3.fromRGB(110, 112, 125)
+    Lighting.OutdoorAmbient = Color3.fromRGB(150, 152, 165)
+    Lighting.EnvironmentDiffuseScale = 1
+    Lighting.EnvironmentSpecularScale = 0.6
+    Lighting.GlobalShadows = true
+
+    -- Efeitos que vieram do arquivo do lugar duplicam os nossos (bloom em dobro estoura o neon)
+    for _, child in ipairs(Lighting:GetChildren()) do
+        if child:IsA("PostEffect") and not child.Name:match("^Game") then
+            child:Destroy()
+        end
+    end
+
+    local function effect(className, name)
+        local existing = Lighting:FindFirstChild(name)
+        if existing then existing:Destroy() end
+        local instance = Instance.new(className)
+        instance.Name = name
+        instance.Parent = Lighting
+        return instance
+    end
+
+    local atmosphere = effect("Atmosphere", "GameAtmosphere")
+    atmosphere.Density = 0.25
+    atmosphere.Offset = 0.15
+    atmosphere.Color = Color3.fromRGB(200, 228, 255)
+    atmosphere.Decay = Color3.fromRGB(110, 150, 200)
+    atmosphere.Glare = 0.15
+    atmosphere.Haze = 1
+
+    local color = effect("ColorCorrectionEffect", "GameColor")
+    color.Saturation = 0.3
+    color.Contrast = 0.08
+    color.Brightness = 0.02
+    color.TintColor = Color3.fromRGB(255, 251, 242)
+
+    local bloom = effect("BloomEffect", "GameBloom")
+    bloom.Intensity = 0.6
+    bloom.Size = 24
+    bloom.Threshold = 1.5
+
+    local rays = effect("SunRaysEffect", "GameSunRays")
+    rays.Intensity = 0.05
+    rays.Spread = 0.6
+
+    if not Lighting:FindFirstChildOfClass("Sky") then
+        Instance.new("Sky").Parent = Lighting
+    end
+end
+
+-- ==================== GARAGEM ====================
+
+local function buildGarage()
+    local root = folder(Workspace, "GarageRoom")
+    local floorY = 1
+    local center = GarageConfig.displayPosition
+    local wallHeight, halfWidth, backZ, frontZ = 16, 20, -24, 24
+    local wallColor = Color3.fromRGB(70, 78, 98)
+
+    -- Paredes, teto e portão aberto na frente
+    part(root, "BackWall", Vector3.new(halfWidth * 2, wallHeight, 1), CFrame.new(0, floorY + wallHeight / 2, backZ), wallColor, nil, { collide = true })
+    for _, side in ipairs({ -1, 1 }) do
+        part(root, "SideWall", Vector3.new(1, wallHeight, frontZ - backZ), CFrame.new(side * halfWidth, floorY + wallHeight / 2, 0), wallColor, nil, { collide = true })
+        part(root, "WallStripe", Vector3.new(1.1, 1, frontZ - backZ), CFrame.new(side * halfWidth, floorY + 3, 0), C.Yellow)
+    end
+    part(root, "BackStripe", Vector3.new(halfWidth * 2, 1, 1.1), CFrame.new(0, floorY + 3, backZ), C.Yellow)
+    part(root, "Ceiling", Vector3.new(halfWidth * 2, 1, frontZ - backZ), CFrame.new(0, floorY + wallHeight, 0), Color3.fromRGB(50, 55, 70))
+    part(root, "DoorFrame", Vector3.new(halfWidth * 2, 3, 1), CFrame.new(0, floorY + wallHeight - 1.5, frontZ), C.Dark)
+
+    -- Luminárias no teto
+    for _, x in ipairs({ -8, 0, 8 }) do
+        for _, z in ipairs({ -12, 0, 12 }) do
+            local lamp = part(root, "Lamp", Vector3.new(4, 0.3, 1), CFrame.new(x, floorY + wallHeight - 0.65, z), C.White, Enum.Material.Neon, { noShadow = true })
+            local light = Instance.new("PointLight")
+            light.Brightness = 1.2
+            light.Range = 22
+            light.Color = Color3.fromRGB(255, 248, 235)
+            light.Parent = lamp
+        end
+    end
+
+    -- Elevador: base metálica com faixas amarelas e pretas
+    local liftSize = Vector3.new(12, 0.6, 16)
+    part(root, "Lift", liftSize, CFrame.new(center.X, floorY + 0.3, center.Z), Color3.fromRGB(90, 95, 110), Enum.Material.DiamondPlate, { collide = true })
+    for i = 0, 15 do
+        local stripeColor = i % 2 == 0 and C.Yellow or C.Dark
+        local z = center.Z - liftSize.Z / 2 + 0.5 + i
+        for _, side in ipairs({ -1, 1 }) do
+            part(root, "LiftStripe", Vector3.new(0.8, 0.62, 1), CFrame.new(center.X + side * (liftSize.X / 2 - 0.4), floorY + 0.31, z), stripeColor)
+        end
+    end
+    for _, side in ipairs({ -1, 1 }) do
+        part(root, "LiftPost", Vector3.new(1, 9, 1), CFrame.new(center.X + side * 7.5, floorY + 4.5, center.Z), C.Yellow, nil, { collide = true })
+    end
+
+    -- Oficina: armários, bancada, pilha de pneus e tambores
+    for i = 0, 3 do
+        local x = -15 + i * 3.2
+        part(root, "Cabinet", Vector3.new(3, 5, 2), CFrame.new(x, floorY + 2.5, backZ + 1.6), C.Red, nil, { collide = true })
+        for d = 0, 2 do
+            part(root, "Drawer", Vector3.new(2.6, 0.08, 0.1), CFrame.new(x, floorY + 1.2 + d * 1.4, backZ + 2.62), C.Dark)
+        end
+    end
+    part(root, "Workbench", Vector3.new(8, 0.5, 3), CFrame.new(10, floorY + 3, backZ + 2), C.Wood, Enum.Material.WoodPlanks, { collide = true })
+    for i = 0, 4 do
+        part(root, "TireStack", Vector3.new(1.1, 2.6, 2.6), CFrame.new(16, floorY + 0.6 + i * 1.1, -14) * VERTICAL, Color3.fromRGB(30, 30, 34), nil, { shape = Enum.PartType.Cylinder, collide = true })
+    end
+    for _, z in ipairs({ -8, -5 }) do
+        part(root, "Barrel", Vector3.new(3, 2, 2), CFrame.new(-16.5, floorY + 1.5, z) * VERTICAL, Color3.fromRGB(40, 110, 220), nil, { shape = Enum.PartType.Cylinder, collide = true })
+    end
+
+    local sign = part(root, "GarageSign", Vector3.new(16, 3, 0.5), CFrame.new(0, floorY + 10, backZ + 0.8), C.Dark)
+    surfaceText(sign, Enum.NormalId.Front, { { text = "GARAGEM", height = 0.9, color = C.Yellow } })
+end
+
+-- ==================== PISTA ====================
+
+local function fillRoad(startZ, length, roadMaterial, sideMaterial)
+    local terrain = Workspace.Terrain
+    local centerZ = startZ + length / 2
+    local road, side = TrackLayout.ROAD_WIDTH, TrackLayout.SIDE_WIDTH
+    terrain:FillBlock(CFrame.new(0, -2, centerZ), Vector3.new(road, 4, length), roadMaterial)
+    for _, s in ipairs({ -1, 1 }) do
+        terrain:FillBlock(CFrame.new(s * (road / 2 + side / 2), -2, centerZ), Vector3.new(side, 4, length), sideMaterial)
+    end
+end
+
+-- Altura real do chão da pista (o terreno arredonda a altura pedida).
+-- O terreno recém-criado demora alguns quadros para responder a raycast, então tenta de novo.
+local SURFACE_FALLBACK = 2
+
+local function measureSurface()
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Include
+    params.FilterDescendantsInstances = { Workspace.Terrain }
+    local origin = TrackLayout.ToWorld(5, 0) + Vector3.new(0, 50, 0)
+    for _ = 1, 60 do
+        local hit = Workspace:Raycast(origin, Vector3.new(0, -100, 0), params)
+        if hit then
+            return hit.Position.Y
+        end
+        RunService.Heartbeat:Wait()
+    end
+    warn("[WorldBuilder] Não achei o chão da pista; usando altura padrão")
+    return SURFACE_FALLBACK
+end
+
+-- Cerca de madeira dos dois lados da estrada (segura o carro na pista)
+local function buildFences(root, fromDistance, toDistance, surfaceY)
+    local x = TrackLayout.ROAD_WIDTH / 2 + 0.8
+    local railLength = 30
+    for _, side in ipairs({ -1, 1 }) do
+        for d = fromDistance, toDistance, 6 do
+            local pos = TrackLayout.ToWorld(d, side * x)
+            part(root, "FencePost", Vector3.new(0.7, 2.6, 0.7), CFrame.new(pos.X, surfaceY + 1.3, pos.Z), C.Wood, Enum.Material.WoodPlanks, { collide = true })
+        end
+        for d = fromDistance, toDistance - 1, railLength do
+            local length = math.min(railLength, toDistance - d)
+            local pos = TrackLayout.ToWorld(d + length / 2, side * x)
+            for _, y in ipairs({ 0.9, 1.9 }) do
+                part(root, "FenceRail", Vector3.new(0.3, 0.35, length), CFrame.new(pos.X, surfaceY + y, pos.Z), C.WoodDark, Enum.Material.WoodPlanks, { collide = true })
+            end
+        end
+    end
+end
+
+-- Arco neon atravessando a estrada
+local function buildArch(root, distance, surfaceY, color, lines)
+    local half = TrackLayout.ROAD_WIDTH / 2 - 0.5
+    local height = 10
+    local pos = TrackLayout.ToWorld(distance, 0)
+    for _, side in ipairs({ -1, 1 }) do
+        part(root, "ArchPillar", Vector3.new(1, height, 1), CFrame.new(side * half, surfaceY + height / 2, pos.Z), color, Enum.Material.Neon, { noShadow = true })
+    end
+    local top = part(root, "ArchTop", Vector3.new(half * 2 + 1, 1.4, 1), CFrame.new(0, surfaceY + height, pos.Z), color, Enum.Material.Neon, { noShadow = true })
+    if lines then
+        local board = part(root, "ArchBoard", Vector3.new(14, 3, 0.4), CFrame.new(0, surfaceY + height + 2.2, pos.Z), C.Dark)
+        surfaceText(board, Enum.NormalId.Front, lines)
+    end
+    return top
+end
+
+-- Cenário: árvores blocadas, arbustos, cogumelos e pedras
+local DECOR = {}
+
+function DECOR.tree(root, pos, scale, rng)
+    local trunkHeight = 7 * scale
+    part(root, "Trunk", Vector3.new(1.8, trunkHeight, 1.8) * Vector3.new(scale, 1, scale), CFrame.new(pos + Vector3.new(0, trunkHeight / 2, 0)), C.Wood, Enum.Material.Wood)
+    local leafY = trunkHeight
+    for i, size in ipairs({ 7, 5.2, 3.4 }) do
+        local s = size * scale
+        local offset = Vector3.new(rng:NextNumber(-0.6, 0.6), leafY + s / 2 - 0.5, rng:NextNumber(-0.6, 0.6))
+        part(root, "Leaves", Vector3.new(s, s * 0.8, s), CFrame.new(pos + offset), C.Leaf[(i % #C.Leaf) + 1], Enum.Material.Grass)
+        leafY += s * 0.6
+    end
+end
+
+function DECOR.bush(root, pos, scale)
+    part(root, "Bush", Vector3.new(3, 2.2, 3) * scale, CFrame.new(pos + Vector3.new(0, 1.1 * scale, 0)), C.Leaf[2], Enum.Material.Grass)
+    part(root, "BushTop", Vector3.new(2, 1.4, 2) * scale, CFrame.new(pos + Vector3.new(0.5, 2.4 * scale, 0.3)), C.Leaf[1], Enum.Material.Grass)
+end
+
+function DECOR.mushroom(root, pos, scale)
+    part(root, "Stem", Vector3.new(1.6, 0.7, 0.7) * scale, CFrame.new(pos + Vector3.new(0, 0.8 * scale, 0)) * VERTICAL, C.White, nil, { shape = Enum.PartType.Cylinder })
+    part(root, "Cap", Vector3.new(0.7, 2.2, 2.2) * scale, CFrame.new(pos + Vector3.new(0, 1.8 * scale, 0)) * VERTICAL, C.Red, nil, { shape = Enum.PartType.Cylinder })
+    for _, offset in ipairs({ Vector3.new(0.5, 2.2, 0.2), Vector3.new(-0.4, 2.2, -0.4) }) do
+        part(root, "Dot", Vector3.new(0.35, 0.1, 0.35) * scale, CFrame.new(pos + offset * scale), C.White)
+    end
+end
+
+function DECOR.boulder(root, pos, scale, rng)
+    local size = Vector3.new(rng:NextNumber(3, 5), rng:NextNumber(2, 3.5), rng:NextNumber(3, 5)) * scale
+    part(root, "Boulder", size, CFrame.new(pos + Vector3.new(0, size.Y / 2 - 0.3, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6), rng:NextNumber(-0.2, 0.2)), C.Rock, Enum.Material.Slate)
+end
+
+-- Obstáculos na estrada (os que colidem ficam CanCollide)
+local OBSTACLES = {}
+
+function OBSTACLES.mud(root, item, surfaceY)
+    local pos = TrackLayout.ToWorld(item.distance, item.x)
+    Workspace.Terrain:FillBlock(CFrame.new(pos.X, surfaceY - 0.9, pos.Z), Vector3.new(item.width, 2, item.length), Enum.Material.Mud)
+    local sign = part(root, "MudSign", Vector3.new(2.4, 2.4, 0.2), CFrame.new(TrackLayout.ROAD_WIDTH / 2 - 1.5, surfaceY + 3.2, pos.Z - item.length / 2 - 3) * CFrame.Angles(0, 0, math.rad(45)), C.Yellow)
+    surfaceText(sign, Enum.NormalId.Front, { { text = "!", height = 0.9, color = C.Dark } })
+end
+
+function OBSTACLES.rock(root, item, surfaceY)
+    local rng = Random.new(item.seed)
+    for i = 1, item.count do
+        local size = Vector3.new(rng:NextNumber(2, 3.4), rng:NextNumber(1.4, 2.4), rng:NextNumber(2, 3.4))
+        local pos = TrackLayout.ToWorld(item.distance + rng:NextNumber(-2, 2), item.x + (i - 1) * rng:NextNumber(-3, 3))
+        part(root, "Rock", size, CFrame.new(pos.X, surfaceY + size.Y / 2 - 0.4, pos.Z) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 6), rng:NextNumber(-0.3, 0.3)),
+            C.Rock, Enum.Material.Slate, { collide = true })
+    end
+end
+
+function OBSTACLES.log(root, item, surfaceY)
+    local pos = TrackLayout.ToWorld(item.distance, item.x)
+    local cf = CFrame.new(pos.X, surfaceY + item.diameter / 2 - 0.2, pos.Z) * CFrame.Angles(0, math.rad(8), 0)
+    part(root, "Log", Vector3.new(item.length, item.diameter, item.diameter), cf, C.Wood, Enum.Material.Wood, { shape = Enum.PartType.Cylinder, collide = true })
+    for _, side in ipairs({ -1, 1 }) do
+        part(root, "LogEnd", Vector3.new(0.1, item.diameter * 0.85, item.diameter * 0.85), cf * CFrame.new(side * item.length / 2, 0, 0), Color3.fromRGB(215, 175, 115), Enum.Material.Wood, { shape = Enum.PartType.Cylinder })
+    end
+end
+
+function OBSTACLES.ramp(root, item, surfaceY)
+    local pos = TrackLayout.ToWorld(item.distance, item.x)
+    -- Cunha sobe em direção a +Z (sentido da corrida)
+    part(root, "Ramp", Vector3.new(item.width, item.height, item.length), CFrame.new(pos.X, surfaceY + item.height / 2 - 0.05, pos.Z),
+        Color3.fromRGB(240, 170, 40), Enum.Material.WoodPlanks, { class = "WedgePart", collide = true })
+    for i = -1, 1 do
+        part(root, "RampStripe", Vector3.new(0.6, 0.1, item.length * 0.9), CFrame.new(pos.X + i * 3, surfaceY + item.height / 2, pos.Z) * CFrame.Angles(-math.atan(item.height / item.length), 0, 0),
+            C.Red, nil, { noShadow = true })
+    end
+end
+
+function OBSTACLES.puddle(root, item, surfaceY)
+    local pos = TrackLayout.ToWorld(item.distance, item.x)
+    local puddle = part(root, "Puddle", Vector3.new(0.1, item.radius * 2, item.radius * 1.4 * 2), CFrame.new(pos.X, surfaceY + 0.05, pos.Z) * VERTICAL,
+        C.Water, Enum.Material.Glass, { shape = Enum.PartType.Cylinder, noShadow = true })
+    puddle.Transparency = 0.25
+    puddle.Reflectance = 0.2
+end
+
+local function buildTrack()
+    local root = folder(Workspace, "Track")
+    local layout = TrackLayout.Generate()
+    local total = TrackLayout.GetLength()
+    local first = layout.segments[1].config
+
+    -- Chão: estrada no meio e grama dos lados, por bioma
+    fillRoad(TrackLayout.START.Z - TrackLayout.BACK_LENGTH, TrackLayout.BACK_LENGTH, first.terrain.roadMaterial or Enum.Material.Ground, first.terrain.sideMaterial or Enum.Material.Grass)
+    for _, segment in ipairs(layout.segments) do
+        local terrain = segment.config.terrain
+        fillRoad(TrackLayout.START.Z + segment.startDistance, segment.length, terrain.roadMaterial or terrain.material, terrain.sideMaterial or terrain.material)
+    end
+    -- Um pouco de chão depois do fim, para a barreira não ficar no vazio
+    fillRoad(TrackLayout.START.Z + total, 40, first.terrain.sideMaterial or Enum.Material.Grass, first.terrain.sideMaterial or Enum.Material.Grass)
+
+    local surfaceY = measureSurface()
+    Workspace:SetAttribute("TrackSurfaceY", surfaceY)
+
+    buildFences(root, -TrackLayout.BACK_LENGTH, total, surfaceY)
+
+    -- Largada, checkpoints e fim
+    buildArch(root, 0, surfaceY, Color3.fromRGB(80, 230, 90), { { text = "LARGADA", height = 0.9, color = C.Yellow } })
+    for _, checkpoint in ipairs(layout.checkpoints) do
+        buildArch(root, checkpoint.distance, surfaceY, C.Neon, { { text = checkpoint.distance .. " m", height = 0.9 } })
+    end
+    local comingSoon = BiomesConfig.Biomes[BiomesConfig.ComingSoon]
+    local endPos = TrackLayout.ToWorld(total, 0)
+    local barrier = part(root, "EndBarrier", Vector3.new(TrackLayout.ROAD_WIDTH + 2, 6, 2), CFrame.new(0, surfaceY + 3, endPos.Z + 4), C.Yellow, nil, { collide = true })
+    surfaceText(barrier, Enum.NormalId.Front, { { text = "EM BREVE: " .. string.upper(comingSoon and comingSoon.name or "?"), height = 0.8, color = C.Dark } })
+    buildArch(root, total, surfaceY, Color3.fromRGB(255, 160, 40), { { text = "FIM DA ESTRADA", height = 0.9, color = C.Yellow } })
+
+    -- Placa "PRÓXIMOS BIOMAS" perto da largada
+    local signPos = TrackLayout.ToWorld(18, TrackLayout.ROAD_WIDTH / 2 + 6)
+    part(root, "SignPost", Vector3.new(0.6, 9, 0.6), CFrame.new(signPos.X, surfaceY + 4.5, signPos.Z), C.Dark, nil, { collide = true })
+    local board = part(root, "BiomeSign", Vector3.new(0.4, 6, 9), CFrame.new(signPos.X - 0.3, surfaceY + 8, signPos.Z), C.SignGreen)
+    local lines = { { text = "PRÓXIMOS BIOMAS", height = 0.2, color = C.White } }
+    for _, entry in ipairs({ "floresta", "deserto", "neve", "vulcao" }) do
+        local biome = BiomesConfig.Biomes[entry]
+        if biome then
+            table.insert(lines, { text = biome.name, height = 0.17, color = C.Yellow })
+        end
+    end
+    table.insert(lines, { text = "E outros!", height = 0.15, color = C.White })
+    surfaceText(board, Enum.NormalId.Left, lines)
+
+    -- Cenário (posições do TrackLayout, detalhes sorteados com semente fixa)
+    local decorRoot = folder(root, "Decor")
+    local rng = Random.new(TrackLayout.SEED + 1)
+    for _, item in ipairs(layout.decor) do
+        local builder = DECOR[item.type]
+        if builder then
+            builder(decorRoot, TrackLayout.ToWorld(item.distance, item.x) + Vector3.new(0, surfaceY, 0), item.scale, rng)
+        end
+    end
+
+    local obstacleRoot = folder(root, "Obstacles")
+    for _, item in ipairs(layout.obstacles) do
+        local builder = OBSTACLES[item.type]
+        if builder then
+            builder(obstacleRoot, item, surfaceY)
+        end
+    end
+
+    return surfaceY
+end
+
+-- ==================== API ====================
+
+-- Monta tudo. Retorna a altura do chão da pista
+function WorldBuilder.Build()
+    buildLighting()
+    buildGarage()
+    return buildTrack()
+end
+
+return WorldBuilder

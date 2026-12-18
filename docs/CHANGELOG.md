@@ -5,6 +5,67 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/).
 
 ---
 
+## [0.3.0] - 2026-12-18 — Road Trip Simulator: etapas 0 e 1 (Floresta)
+Branch: `mvp_garagem`
+
+Projeto reorientado pelo GDD "Road Trip Simulator" (ver `docs/GDD.md`). A montagem livre por peças
+no grid foi substituída por **veículos + upgrades** e uma **estrada reta por biomas**.
+
+### Adicionado
+- Jipe off-road desenhado só com peças do Roblox (`CarFactory`), que evolui em 5 estágios
+  (Básico → Exploração → Off-Road → Expedição → Máximo) e mostra cada upgrade no carro
+- 8 upgrades: Motor, Pneus, Suspensão, Tanque, Blindagem, Turbo, Guincho, Iluminação (`UpgradesConfig`)
+- Personalização de cor (`CustomizationConfig`)
+- Estrada da Floresta gerada da config (`TrackLayout` + `WorldBuilder`): terra, cercas, arcos neon,
+  placa "Próximos biomas", árvores, cogumelos, pedras; obstáculos (lama, pedras, troncos, rampas, poças)
+- Corrida (`RunManager`): direção nas rodas da frente, motor, combustível, suspensão (estabilidade),
+  lama que pede pneus, turbo, guincho, dano com blindagem, moedas na estrada, checkpoints,
+  anti-teleporte, resultado detalhado, biomas alcançados
+- Interface no estilo das referências (`UIStyle`, `GarageUI`, `GarageView`, `RunUI`): garagem com menu,
+  cartão do veículo, painel de upgrades, personalização, evolução; HUD de corrida e resultado
+- Iluminação ensolarada (Atmosphere, cor, bloom, raios) e garagem com elevador
+- Referências visuais em `docs/referencias-visuais/`
+
+### Removido
+- Grid de montagem (`VehicleBuilder`, `GarageGrid`, `PartFactory`, `BuildController`, `PartsConfig`, `Loadout`)
+
+### Pendente
+- Reformulação visual da Floresta (fases 2 a 7, aguardando aprovação de cada fase)
+- Deserto e Neve (etapa 2, depois do playtest)
+- `Lighting.Technology = Future` (só o dono pode ligar no Studio)
+- Persistência real: publicar o lugar para o DataStore funcionar
+
+---
+
+## [0.2.1] - 2026-12-17 — Revisão da garagem
+Branch: `mvp_garagem`
+
+### Corrigido
+- Servidor não quebra mais quando o lugar não está publicado (DataStore indisponível)
+- Dados não são sobrescritos quando o carregamento do DataStore falha
+- `unlockedParts` não é mais compartilhado entre jogadores
+- Garagem não estava ligada no cliente: agora `GarageUI.client` cria a UI e entra no modo de montagem
+- Prévia (ghost) agora usa o mesmo posicionamento do servidor
+- `SpawnLocation` estava dentro do chão
+- Peças giradas ocupavam células erradas (o bounding box era orientado, não alinhado ao mundo)
+- Câmera da garagem era sobrescrita pela câmera padrão do Roblox (agora usa `BindToRenderStep`)
+
+### Adicionado
+- Placa translúcida mostrando a área de montagem
+- Ocupação por células: peças ocupam o espaço real do modelo, com rotação em 90°
+- Validação de conexão: todas as peças precisam estar encaixadas
+- Salvar e carregar veículo em 3 slots (com `DataStore`, chave `User_<UserId>`)
+- Compra de peça com confirmação em dois cliques
+- Stats do veículo vindos do servidor
+- `GarageConfig` (regras e área da garagem) e `GarageGrid` (grid compartilhado)
+
+### Pendente
+- Input Action System (precisa ativar `Workspace.PlayerScriptsUseInputActionSystem`)
+- Ícones e sons do Creator Store
+- Corrida, loja completa e recompensa diária com peça
+
+---
+
 ## [0.2.0] - 2026-12-17 — MVP Garagem
 Branch: `mvp_garagem`
 

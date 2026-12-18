@@ -1,174 +1,187 @@
-# Dirija em Tudo — Game Design Document
+# Dirija em Tudo: Road Trip Simulator — Game Design Document
 
-## Visão Geral
-**Nome:** Dirija em Tudo
-**Plataforma:** Roblox (PC, Mobile, Xbox, PS — cross-platform)
-**Gênero:** Vehicle Builder + Endless Runner por biomas
-**Público-alvo:** Crianças 7-14 anos
-**Estilo visual:** Blocos coloridos estilo LEGO, peças de encaixe, mapas low-poly quadradinhos
-**Interação social:** Nenhuma (sem chat, sem voz — jogo de tema livre)
-**Monetização:** Game Passes + Developer Products (Robux)
+> Documento vivo. Tudo que foi decidido com o dono do projeto fica aqui.
+> Referências visuais: [`docs/referencias-visuais/`](referencias-visuais/README.md).
+> Última atualização: 2026-12-18.
 
----
+## Visão geral
 
-## Conceito Central
-Monte um veículo peça por peça. Escolha um bioma. Dirija o mais longe possível.
-Cada bioma tem física, obstáculos e desafios diferentes.
-O mesmo veículo NÃO serve para tudo — adapte com peças específicas.
+| | |
+|---|---|
+| **Nome** | Dirija em Tudo: Road Trip Simulator |
+| **Plataforma** | Roblox (PC, celular, tablet, console) |
+| **Engine** | Roblox Studio + Rojo (código em `src/`) |
+| **Gênero** | Simulator + progressão + exploração (elementos de tycoon) |
+| **Estilo visual** | Roblox 3D, low-poly/blocado, cores vivas, cartunesco |
+| **Interação social** | Nenhuma: sem chat, sem voz, carros não colidem entre si |
 
-**Core Loop:**
-1. GARAGEM → Montar veículo com peças (blocos, rodas, motores, especiais)
-2. BIOMA → Escolher terreno para correr
-3. CORRIDA → Ir o mais longe possível, coletando moedas
-4. RESULTADO → Ganhar moedas + XP + desbloquear peças/biomas
-5. UPGRADE → Comprar peças melhores, adaptar veículo
-6. REPETIR
+O jogador começa com um **jipe** simples numa **garagem** e dirige por uma **estrada reta** que atravessa
+biomas cada vez mais difíceis. Cada região tem obstáculos e condições que pedem melhorias específicas.
+Quanto mais longe vai, mais dinheiro ganha, mais melhora o veículo e mais biomas descobre.
 
----
+**O veículo é o protagonista.** Não é só um simulador de direção: é um jogo de progressão e exploração.
 
-## Biomas (13 total, 4 fases)
+## Loop principal
 
-### Fase 1 — Terra (Inicial)
-| Bioma | Desafio | Peças-chave | Desbloqueio |
-|---|---|---|---|
-| Floresta | Lama, raízes, rios | Rodas off-road, para-choque | Início |
-| Deserto | Areia fofa, calor, dunas | Pneus largos, radiador | 1,500 studs Floresta |
-| Neve | Gelo, derrapagem, avalanche | Esteiras, correntes, limpa-neve | 1,500 studs Deserto |
+1. **Garagem** (centro do jogo): comprar veículos, instalar melhorias, personalizar, preparar a viagem
+2. **Estrada**: dirigir o mais longe possível, desviando de obstáculos e coletando moedas
+3. **Resultado**: dinheiro (distância + moedas + checkpoints), recorde, biomas novos
+4. **Melhorar** o veículo e voltar para ir mais longe
 
-### Fase 2 — Extremo
-| Bioma | Desafio | Peças-chave | Desbloqueio |
-|---|---|---|---|
-| Vulcão | Lava, rochas caindo, calor | Blindagem térmica, molas | 2,000 studs Neve |
-| Mar | Ondas, correnteza, ilhas | Casco de barco, hélice | 2,000 studs em qualquer Fase 1 |
-| Pântano | Lama profunda, vegetação | Esteiras grandes, guincho | 2,500 studs Vulcão |
+Regra de ouro: um obstáculo que o jogador **sente** ("atolei!") deve apontar para uma melhoria que resolve
+("Pneus nível 2"). A garagem é a resposta para um problema vivido na estrada.
 
-### Fase 3 — Profundo
-| Bioma | Desafio | Peças-chave | Desbloqueio |
-|---|---|---|---|
-| Fundo do Mar | Pressão, escuridão, correntes | Casco submarino, farol, propulsor | Mestre do Mar |
-| Dentro da Lava | Tudo derrete, bolhas | Cápsula térmica, escudo | Mestre do Vulcão |
-| Fossa Abisal | Sem luz, monstros | Sonar, armadura, turbo | Complete Fundo+Lava |
+## Biomas e mundos
 
-### Fase 4 — Espaço
-| Bioma | Desafio | Peças-chave | Desbloqueio |
-|---|---|---|---|
-| Lua | Baixa gravidade, crateras | Propulsor, pneus magnéticos | Complete Fase 3 |
-| Marte | Tempestades de areia, frio | Escudo, aquecedor | 3,000 studs Lua |
-| Asteroide | Sem gravidade, fragmentos | Jato lateral, gancho | 3,000 studs Marte |
-| Buraco Negro | Gravidade invertida, distorção | ??? Secretas | Complete tudo |
+A estrada é uma linha reta contínua; cada bioma é um trecho, com portal neon e placa "Próximos biomas".
+Ordem: **Floresta → Deserto → Neve → Vulcão → Oceano → Espaço** (e mundos futuros: planeta de gelo,
+planeta de lava, Lua, cidade futurista, mundo radioativo, mundo de cristal, dimensão espacial).
 
----
-
-## Sistema de Peças (Estilo LEGO)
-
-### Categorias
-1. **Estrutura** — Blocos, placas, barras (base do veículo)
-2. **Rodas** — Normal, off-road, esteiras, ski, magnéticas
-3. **Motores** — Básico, turbo, V4, foguete, propulsor
-4. **Combustível** — Tanque P/M/G, solar, nuclear
-5. **Especial** — Blindagem, boia, casco, escudo, farol, gancho
-6. **Frontal** — Para-choque, limpa-neve, broca, lâmina
-
-### Raridades
-- **Comum** (cinza) — Grátis ou barato
-- **Incomum** (verde) — Moedas
-- **Raro** (azul) — Muitas moedas ou missão
-- **Épico** (roxo) — Boss ou evento
-- **Lendário** (dourado) — Desafio extremo
-
----
-
-## Monetização (Game Passes e Dev Products)
-
-### Game Passes (compra única)
-| Pass | Preço (R$) | Efeito |
+| Mundo | Características | Exigências |
 |---|---|---|
-| 2x Velocidade | 9,90 | Veículo anda 2x mais rápido sempre |
-| 2x Combustível | 9,90 | Tanque dura o dobro |
-| 2x Moedas | 14,90 | Ganha o dobro de moedas por run |
-| VIP | 24,90 | Peças VIP exclusivas + badge |
-| Modo Noturno | 4,90 | Biomas com visual noturno |
+| Floresta (fácil) | Estrada de terra, árvores grandes, pedras, lama, poças, pontes, troncos | Pneus de lama, guincho |
+| Deserto (média) | Dunas, areia fofa, cactos, rochas, tempestade de areia, pouca aderência | Pneus de areia, motor, combustível, radiador |
+| Neve (média/alta) | Estrada congelada, nevasca, lagos congelados, deslizamentos | Pneus de inverno, suspensão, aquecimento |
+| Vulcão (alta) | Estrada perto da lava, rochas vulcânicas, erupções, fendas | Proteção térmica, blindagem |
+| Fundo do mar | Recifes, ruínas, cavernas, correntes; oxigênio, pressão, profundidade | Snorkel, veículo anfíbio, submarino |
+| Planeta alienígena | Cristais, meteoros, gravidade diferente, estradas futuristas | Propulsor, proteção espacial, nave |
 
-### Developer Products (compra repetível)
-| Produto | Preço (R$) | Efeito |
-|---|---|---|
-| +500 Moedas | 4,90 | Crédito instantâneo |
-| +2000 Moedas | 14,90 | Crédito com bônus |
-| Reviver (1x) | 2,90 | Continua de onde parou naquela run |
-| Caixa Rara | 9,90 | 1 peça aleatória rara+ |
+**Upgrades por bioma** (dão motivo para continuar melhorando mesmo depois de trocar de carro):
+Floresta: pneus de lama e guincho · Deserto: pneus de areia e radiador reforçado · Neve: pneus de inverno e
+aquecimento · Vulcão: proteção térmica · Oceano: snorkel e conversão anfíbia · Espaço: propulsor e proteção espacial.
 
-### Recompensas Gratuitas
-- Daily reward (moedas crescentes por sequência)
-- Missões diárias (ex: "ande 3,000 studs no deserto")
-- Conquistas por bioma (badges)
+## Veículos
 
----
+Progressão: **Carros → Off-road → Veículos especiais → Submarinos → Naves**.
+Garagem da referência: Jipe Off-Road, Caminhonete, Buggy, Monster Truck, Veículo Anfíbio, Submarino, Nave Espacial.
+Cada veículo tem atributos reais (velocidade, aceleração, resistência, tração, combustível, obstáculos),
+não só aparência. Todo veículo tem um tipo de terreno (`land`, `water`, `space`) para biomas futuros exigirem.
 
-## Arquitetura Técnica
+**Veículo inicial: Jipe off-road vermelho.** Para-lamas e para-choques pretos, pneus grandes com cravos,
+faróis redondos, faroletes quadrados, guincho com ganchos vermelhos, bagageiro com barra de luzes, mala amarela
+e galão vermelho, estepe na traseira, lanternas quadradas.
 
-### Princípios
-1. **Data-driven** — Biomas, peças e preços em tabelas de config (mudar sem recodificar)
-2. **Cross-platform** — UI responsiva, controles touch + teclado + gamepad
-3. **Performance** — Streaming de terreno, LOD, cleanup de objetos distantes
-4. **Segurança** — Toda lógica de moedas/compras no servidor
-5. **Sem chat/voz** — Zero moderação necessária
+## Upgrades
 
-### Estrutura Roblox Studio
-```
-game
-├── ServerScriptService/
-│   ├── GameManager.lua        -- Loop principal do jogo
-│   ├── DataManager.lua        -- Salvar/carregar dados do jogador
-│   ├── ShopManager.lua        -- Compras e monetização
-│   └── BiomeManager.lua       -- Gerar terreno dos biomas
-├── ReplicatedStorage/
-│   ├── Config/
-│   │   ├── BiomesConfig.lua   -- Tabela de todos os biomas
-│   │   ├── PartsConfig.lua    -- Tabela de todas as peças
-│   │   ├── ShopConfig.lua     -- Preços e game passes
-│   │   └── EventsConfig.lua   -- Eventos temporários
-│   ├── Shared/
-│   │   ├── VehicleBuilder.lua -- Lógica de montagem
-│   │   └── Utils.lua          -- Funções auxiliares
-│   └── Remotes/               -- RemoteEvents/Functions
-├── StarterGui/
-│   ├── MainMenu.lua           -- Tela inicial
-│   ├── GarageUI.lua           -- Interface da garagem
-│   ├── BiomeSelectUI.lua      -- Seleção de bioma
-│   ├── HUD.lua                -- HUD durante corrida
-│   └── ShopUI.lua             -- Loja
-├── StarterPlayerScripts/
-│   ├── VehicleController.lua  -- Controle do veículo
-│   └── CameraController.lua   -- Câmera follow
-└── Workspace/
-    ├── Garage/                -- Área de montagem
-    └── Biomes/                -- Templates de bioma
-```
+Cada melhoria **aparece fisicamente no jipe**. Comprou pneus, os pneus mudam; suspensão, o carro sobe;
+iluminação, aparecem luzes novas. O jogador olha o carro e sente que evoluiu.
 
-### Sistema de Eventos (Ponto 7)
-Eventos temporários são controlados por `EventsConfig.lua`:
-- Ativar/desativar evento mudando UMA linha na config
-- Eventos podem: dobrar moedas, adicionar bioma temporário, peça exclusiva
-- Suporte a datas (Natal, Páscoa, Férias)
-- Sem mudança de código — só config
-
----
-
-## Controles Cross-Platform
-
-| Ação | PC | Mobile | Xbox/PS |
+| Upgrade | Níveis | Benefício | Visual no jipe |
 |---|---|---|---|
-| Acelerar | W | Botão direita | RT |
-| Frear/Ré | S | Botão esquerda | LT |
-| Virar | A/D | Tilt ou botões | Analógico |
-| Turbo | Shift | Botão turbo | A/X |
-| Câmera | Mouse | Touch drag | Analógico dir |
+| Motor | 10 | Velocidade e aceleração | Entrada de ar e escapamentos no capô |
+| Pneus | 10 | Tração na lama, areia e neve | Pneus maiores, cravos, aro mais nobre |
+| Suspensão | 10 | Altura e estabilidade em obstáculos | Carroceria mais alta |
+| Tanque | 10 | Autonomia | Galões e tambor no bagageiro |
+| Blindagem | 10 | Resistência a impactos | Para-choque reforçado, protetores |
+| Turbo | 10 | Arrancada temporária | Turbina; chama no escapamento ao usar |
+| Guincho | 5 | Sair da lama, remover obstáculos | Guincho e ganchos no para-choque |
+| Iluminação | 5 | Visibilidade à noite e em cavernas | Barra de luzes e faroletes |
 
----
+Acessórios especiais: **Bagageiro** (capacidade de carga), **Snorkel** (atravessar áreas alagadas).
 
-## KPIs Alvo
-- D1 Retention: >40%
-- D7 Retention: >20%
-- Session Length: 15-25 min
-- ARPDAU: R$0.05-0.15
-- Like Ratio: >85%
+**Evolução do jipe em 5 estágios** (pelo nível total dos upgrades):
+1. **Básico**: pneus comuns, motor fraco, pouca autonomia
+2. **Exploração**: bagageiro, pneus melhores, iluminação
+3. **Off-Road**: suspensão elevada, guincho, blindagem
+4. **Expedição**: pneus gigantes, motor potente, acessórios avançados
+5. **Máximo/Extremo**: visual futurista, motor especial, tecnologia avançada
+
+**Personalização:** cores sólidas (vermelho, azul, verde, amarelo, roxo, branco) e pinturas
+(camuflado, chamas, listras, montanha, caveira, galáxia).
+
+## Economia
+
+Ganha dinheiro por: distância percorrida, moedas na estrada, checkpoints, descoberta de biomas,
+missões, desafios e conquistas. Gasta em: veículos, upgrades, regiões, equipamentos e personalização.
+A economia deve sempre empurrar o jogador a tentar ir mais longe. Dinheiro, compras e desbloqueios
+são validados **só no servidor**.
+
+## Mapa
+
+- Estrada principal contínua atravessando os biomas, com transição visual entre regiões
+- Arcos neon nos checkpoints, portal de largada, placa "Próximos biomas", fim com "Em breve"
+- Obstáculos posicionados ao longo do percurso
+- Construída por trechos a partir da config (`BiomesConfig.Track`), gerada com semente fixa
+  (`TrackLayout`): permite expandir sem montar um mapa gigante de uma vez
+- Mundos infinitos só depois de validar a jogabilidade
+
+## Interface (identidade visual: referências 01 e 10)
+
+- Painéis azul-marinho com borda clara, destaque amarelo-dourado no selecionado, botão de ação verde
+- Fonte arredondada (FredokaOne) branca com contorno escuro, ícone em cada item, barras de nível em segmentos verdes
+- **Menu principal** (coluna à esquerda): Jogar, Garagem, Upgrades, Loja, Pets, Conquistas, Configurações
+- **Topo**: moedas e gemas com botão "+", VIP
+- **Garagem**: veículo atual, lista de veículos, atributos, melhorias, preços, comprar e equipar
+- **Upgrades**: lista com ícone, nível e seta verde; painel com a peça, "Nível 4 → 5", descrição, preço e "Melhorar"
+- **Mapa de biomas**: ilhas ligadas por caminho, com cadeado nos bloqueados
+- **HUD da corrida**: bioma atual no topo (pílula), distância no canto superior direito, velocímetro em arco
+  no canto inferior direito, combustível com ícone e % no canto inferior esquerdo, dinheiro, progresso até o checkpoint
+
+Fora do jogo por causa da regra "sem social": lista de outros jogadores na corrida.
+
+## Multiplayer
+
+Vários jogadores no mesmo servidor, cada um com seu veículo e suas moedas (desenhadas só para ele).
+Carros não colidem entre si (grupo de colisão `Cars`). Ranking global por `OrderedDataStore` pode entrar
+depois (não exige interação entre jogadores).
+
+## Monetização (futuro, não é prioridade)
+
+Veículos exclusivos, skins, personalização, multiplicadores, passe de progressão, VIP, cosméticos.
+**Evitar pay-to-win.** Itens pagos aleatórios exigem mostrar as chances e checar `PolicyService`.
+
+## Escopo e etapas
+
+| Etapa | Conteúdo | Status |
+|---|---|---|
+| 0 | Estabilizar: voltar a ter o jogo jogável depois da troca do modelo de garagem | ✅ concluída (2026-12-18) |
+| 1 | **Fatia vertical na Floresta**: garagem, jipe com upgrades e evolução visual, estrada com obstáculos, moedas, checkpoints, HUD. **Playtest com o dono** | ✅ aprovada, em andamento |
+| 2 | Deserto e Neve com obstáculos próprios e upgrades por bioma | aguardando playtest |
+| 3 | 5 veículos com diferenças reais; lista de veículos | |
+| 4 | Polimento: efeitos (lama, poeira), sons, UI animada, tutorial | |
+| 5 | Economia, missões diárias, conquistas, ranking, monetização | |
+| 6 | Expansão: Vulcão, Oceano/submarino, Espaço/naves | |
+
+MVP do GDD (meta das etapas 1 a 3): garagem, veículo básico, estrada funcional, 3 biomas terrestres,
+distância, dinheiro, obstáculos, upgrades, 5 veículos, checkpoints e desbloqueio, interface básica, salvamento.
+
+## Arquitetura
+
+| Sistema (GDD) | Módulo |
+|---|---|
+| PlayerDataService | `ServerScriptService/DataManager` |
+| VehicleService + VehicleUpgradeService | `ServerScriptService/GarageManager`, `Config/VehiclesConfig`, `Config/UpgradesConfig`, `Shared/VehicleStats` |
+| BiomeService + RoadGenerationService | `Config/BiomesConfig`, `Shared/TrackLayout`, `ServerScriptService/WorldBuilder` |
+| ObstacleService | `WorldBuilder` (constrói) + `RunManager` (efeitos: lama) |
+| EconomyService + ProgressionService | `RunManager` (recompensas da corrida), `GarageManager` (compras) |
+| Visual do veículo | `Shared/CarFactory` (só peças do Roblox, mostra os upgrades) |
+| UIController | `StarterPlayerScripts/GarageUI.client`, `RunUI`, `UIStyle` |
+
+Conteúdo novo = entrada nova de config (bioma, veículo, obstáculo, upgrade), sem mudar código.
+
+## Decisões registradas
+
+- **2026-12-17**: montagem livre peça por peça no grid foi abandonada (física imprevisível, difícil no celular,
+  difícil de balancear).
+- **2026-12-18**: adotado o GDD "Road Trip Simulator": veículos + upgrades, estrada reta por biomas.
+  Nome: **Dirija em Tudo: Road Trip Simulator**. Etapas 0 e 1 aprovadas; foco só em Floresta, garagem e customização.
+- **2026-12-18**: garagem é o ponto central do jogo; a referência 01 é a identidade visual de todas as telas.
+- **2026-12-18**: cada upgrade aparece no jipe; 5 estágios de evolução; personalização de cor e pintura;
+  upgrades por bioma.
+- **2026-12-18**: pedida a **reformulação visual da Floresta** (referência 11), só visual e ambiental: não mexer em
+  física, controles, progressão, distância, economia, compras, salvamento nem multiplayer. Em 7 fases (diagnóstico,
+  iluminação, terreno, vegetação, ambiente, acabamento dos jipes, otimização), com foto antes/depois do mesmo ponto
+  a cada fase e aprovação antes de modificar. Prioridade alta: iluminação, estrada/terreno, vegetação, profundidade;
+  média: jipes. Regra: poucos modelos bem feitos e reutilizáveis, não centenas de peças.
+
+## Notas técnicas (aprendidas na implementação)
+
+- `HingeConstraint` gira em volta do eixo **X** do attachment; `AlignOrientation` usa o eixo **Y** como principal.
+- `WedgePart` desce em direção a −Z; o carro anda em +Z, então capô e bico usam cunha girada 180°.
+- `Model:GetBoundingBox()` devolve caixa orientada; para ocupar espaço no mundo, converter para caixa alinhada.
+- Sentar com `Seat:Sit()` solda o personagem ao assento; leve o personagem até o carro antes, senão o carro
+  é puxado até o personagem (a física do personagem é do cliente).
+- `VehicleSeat.Throttle/Steer` vêm do cliente do motorista; o servidor só lê. Para testes automáticos,
+  `RunManager` aceita os atributos `DebugThrottle`/`DebugSteer` no assento (só o servidor define).
+- Rojo 7.7.1 pode cair ("arquivo não encontrado"); se o plugin não reconectar, `rojo build -o DirijaEmTudo.rbxl`
+  e reabrir o lugar no Studio funciona sem clicar em Connect.
