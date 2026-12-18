@@ -174,11 +174,14 @@ function UIStyle.LevelBar(parent, segments, props)
     layout.Padding = UDim.new(0, 3)
     layout.Parent = bar
 
+    -- Segmento vazio mais escuro que a linha (PanelLight): senão some e não dá para ver
+    -- quantos níveis faltam
+    local emptyColor = UIStyle.Colors.Panel
     local cells = {}
     for i = 1, segments do
         local cell = Instance.new("Frame")
         cell.Size = UDim2.new(1 / segments, -3, 1, 0)
-        cell.BackgroundColor3 = UIStyle.Colors.PanelLight
+        cell.BackgroundColor3 = emptyColor
         cell.Parent = bar
         UIStyle.Corner(cell, 3)
         cells[i] = cell
@@ -186,7 +189,7 @@ function UIStyle.LevelBar(parent, segments, props)
 
     local function set(level)
         for i, cell in ipairs(cells) do
-            cell.BackgroundColor3 = i <= level and UIStyle.Colors.Green or UIStyle.Colors.PanelLight
+            cell.BackgroundColor3 = i <= level and UIStyle.Colors.Green or emptyColor
         end
     end
     return bar, set
