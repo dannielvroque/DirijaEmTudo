@@ -13,6 +13,7 @@
     Não decide nada: mostra o que o servidor manda (RunProgress, CoinCollected, CheckpointReached, RunResults).
 ]]
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -241,8 +242,10 @@ local function applyHudLayout(touch)
     local camera = workspace.CurrentCamera
     local height = camera and camera.ViewportSize.Y or 720
     if touch then
-        ui.hudScale.Scale = math.clamp(height / 480, 0.65, 1)
-        ui.gauges.Position = UDim2.new(0, 14, 0, 12)
+        local scale = math.clamp(height / 480, 0.65, 1)
+        ui.hudScale.Scale = scale
+        -- Abaixo dos botões do Roblox (menu, chat), que ficam no canto superior esquerdo
+        ui.gauges.Position = UDim2.new(0, 14, 0, (GuiService.TopbarInset.Max.Y + 6) / scale)
         ui.gauges.AnchorPoint = Vector2.new(0, 0)
         ui.gauges.Size = UDim2.new(0, 240, 0, 92)
         ui.speedo.Size = UDim2.new(0, 110, 0, 110)
@@ -253,6 +256,8 @@ local function applyHudLayout(touch)
         ui.cameraButton.Size = UDim2.new(0, 110, 0, 44)
         ui.cameraButton.Position = UDim2.new(1, -150, 1, -142)
         ui.cameraButton.AnchorPoint = Vector2.new(1, 1)
+        -- A dica encostava no Guincho em telas estreitas; no celular os botões já dizem o que fazem
+        ui.hint.Visible = false
     else
         ui.hudScale.Scale = 1
         ui.gauges.Position = UDim2.new(0, 14, 1, -14)
@@ -266,6 +271,7 @@ local function applyHudLayout(touch)
         ui.cameraButton.Size = UDim2.new(0, 170, 0, 34)
         ui.cameraButton.Position = UDim2.new(0.5, 70, 1, -14)
         ui.cameraButton.AnchorPoint = Vector2.new(0, 1)
+        ui.hint.Visible = true
     end
 end
 
@@ -327,6 +333,8 @@ function RunUI.Create(newCallbacks)
     screenGui.Name = "RunUI"
     screenGui.ResetOnSpawn = false
     screenGui.IgnoreGuiInset = true
+    -- Fora do entalhe (notch) do iPhone deitado; a barra do Roblox é tratada no layout
+    screenGui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
     screenGui.Parent = localPlayer:WaitForChild("PlayerGui")
     RunUI._gui = screenGui
     ui.hudScale = Instance.new("UIScale")
@@ -341,6 +349,7 @@ function RunUI.Create(newCallbacks)
     createResults(screenGui)
     applyPreferredInput()
     UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(applyPreferredInput)
+    GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(applyPreferredInput)
 
     refreshCameraButton()
     CarCamera.OnChanged(refreshCameraButton)

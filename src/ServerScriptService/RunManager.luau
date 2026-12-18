@@ -243,6 +243,9 @@ local function buildCar(player, state)
     seat.Massless = true
     seat.HeadsUpDisplay = false
     seat.CollisionGroup = CAR_GROUP
+    -- Sem sentar ao encostar: a solda do assento puxava o jipe até o personagem em pé e afundava as
+    -- rodas no chão. Entrar de novo é pelo prompt "Entrar", que sobe o personagem antes (ver sitDriver)
+    seat.CanTouch = false
     -- A frente do jipe fica no +Z do chassi, mas o "olhar" de uma peça é o -Z: gira o assento 180°
     -- para o motorista olhar para a estrada (a câmera do Roblox fica atrás do assento)
     seat.CFrame = chassis:FindFirstChild("SeatSpot").WorldCFrame * CFrame.Angles(0, math.pi, 0)
@@ -569,6 +572,17 @@ end
 
 -- ==================== AÇÕES ====================
 
+-- Leva o personagem até o carro antes de sentar. Sem isso, a solda do assento puxa
+-- o carro até onde o personagem está (a física do personagem é do cliente) e afunda as rodas.
+local function sitDriver(run, humanoid)
+    local character = humanoid.Parent
+    character:PivotTo(run.seat.CFrame + Vector3.new(0, 3, 0))
+    task.wait(0.1)
+    if run.seat.Parent and not run.seat.Occupant then
+        run.seat:Sit(humanoid)
+    end
+end
+
 -- Inicia uma corrida com o veículo equipado
 function RunManager.Start(player)
     if activeRuns[player.UserId] then
@@ -637,11 +651,29 @@ function RunManager.Start(player)
     }
     activeRuns[player.UserId] = run
 
-    -- Leva o personagem até o carro antes de sentar. Sem isso, a solda do assento puxa
-    -- o carro até onde o personagem está (a física do personagem é do cliente).
-    character:PivotTo(seat.CFrame + Vector3.new(0, 3, 0))
-    task.wait(0.1)
-    seat:Sit(humanoid)
+    sitDriver(run, humanoid)
+
+    -- Quem desceu do jipe volta pelo prompt (toque no celular, E no teclado, botão no controle)
+    local prompt = Instance.new("ProximityPrompt")
+    prompt.ActionText = "Entrar"
+    prompt.ObjectText = "Jipe"
+    prompt.KeyboardKeyCode = Enum.KeyCode.E
+    prompt.HoldDuration = 0
+    prompt.MaxActivationDistance = 12
+    prompt.RequiresLineOfSight = false
+    prompt.Enabled = false
+    prompt.Parent = seat
+    run.enterPrompt = prompt
+    prompt.Triggered:Connect(function(who)
+        local hum = who == player and player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+        if hum and hum.Health > 0 and not seat.Occupant and activeRuns[player.UserId] == run then
+            sitDriver(run, hum)
+        end
+    end)
+    seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+        prompt.Enabled = seat.Occupant == nil
+    end)
+
     Remotes.RunStarted:FireClient(player, {
         maxFuel = run.maxFuel,
         trackLength = run.trackLength,
