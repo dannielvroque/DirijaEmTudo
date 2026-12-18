@@ -1,12 +1,13 @@
-# Dirija por Tudo e Pegue Animais — Roblox Game
+# Dirija por Tudo e Capture Monstros — Roblox Game
 
 ## Projeto
-Jogo Roblox de progressão: o jogador sai da **própria base** (5 bases por servidor, em fila, viradas para um
+Jogo Roblox de progressão: o jogador sai da **própria base** (6 bases por servidor, em fila, viradas para um
 funil que leva à largada) com um **jipe off-road**, dirige por uma estrada que atravessa biomas (Floresta → Deserto
 → Neve → Vulcão → Oceano → Espaço), ganha dinheiro e melhora o veículo pelo botão **Loja**. Cada upgrade aparece
-no jipe estacionado na base (5 estágios de evolução). No caminho, **pega animais** (raridade + variante + tamanho,
-sorte que cresce com a distância) que rendem dinheiro por segundo no cercadinho da base, também com o jogo
-fechado (até 2 h a 50%). A garagem saiu em 2026-12-18. Nunca vender sorte com Robux.
+no jipe estacionado na base (5 estágios de evolução). No caminho, desce e **captura monstros** originais com o
+Lançador de Bolhas (raridade + variante + tamanho, sorte que cresce com a distância), que rendem dinheiro por
+segundo no cercadinho da base, também com o jogo fechado (até 2 h a 25%). Por dentro os dados dos monstros ainda
+se chamam `animals` (saves). A garagem saiu em 2026-12-18. Nunca vender sorte com Robux.
 
 **Fonte da verdade do design:** `docs/GDD.md` (decisões com data) e `docs/referencias-visuais/README.md`
 (imagem 01 = identidade das telas, 10 = upgrades/evolução, 11 = reformulação visual).
