@@ -64,11 +64,12 @@ car, jeep, drive, road trip, monsters, catch, rare, golden, rainbow, upgrade, bi
 - **Classificação de conteúdo:** responder o questionário de maturidade (o jogo não tem violência, chat nem
   voz, então deve ficar na faixa mínima, o que amplia o público)
 - **Dispositivos:** PC, celular, tablet e console marcados
-- **Ícone e miniaturas:** o jipe vermelho em destaque com um monstro arco-íris (ex.: Raposa-Lume) ao lado e um bioma ao fundo;
+- **Ícone e miniaturas:** o jipe vermelho em destaque com um monstro feroz arco-íris (ex.: Lobo Cristal rosnando) ao lado e um bioma ao fundo;
   pouco texto (lê-se mal em tela pequena)
 
-## Monstros da Floresta (2026-12-18)
+## Monstros da Floresta (2026-12-18, versão feroz)
 
-Brotinho e Cogumelito (Comuns), Corujão Sombrio e Musgão (Incomuns), Javacacto e Raposa-Lume (Raros), Lobo Cristal
-(Épico) e Golem Ancião (Lendário). Bons para a miniatura: Raposa-Lume (cauda de vaga-lumes), Lobo Cristal e Golem
-Ancião (partes que brilham). Fotos em `docs/referencias-visuais/monstros/`.
+Espinhoto e Cogumelo Tóxico (Comuns), Corujão Sombrio e Rochamusgo (Incomuns), Javacacto e Raposa-Lume (Raros), Lobo
+Cristal (Épico) e Titã da Floresta (Lendário). Monstros ferozes de desenho animado (presas, olhos que brilham, sem
+sangue). Bons para a miniatura: Titã da Floresta (runa e olhos de fogo), Lobo Cristal rosnando e Raposa-Lume (cauda
+de vaga-lumes). Fotos em `docs/referencias-visuais/monstros/`.

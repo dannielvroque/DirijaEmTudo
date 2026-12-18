@@ -695,7 +695,7 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
     "cow deer and fox", packs de fazenda. Fotos em `referencias-visuais/bichos-realistas/`.
 
 - **2026-12-18**: **8 monstros originais da Floresta** (decisão do dono: "Dirija por Tudo e Capture Monstros").
-  Worktree a partir de `base_jogador`; aguarda o reteste e o ok do dono. Fotos em `referencias-visuais/monstros/`.
+  **Rejeitados pelo dono (fofos demais) e refeitos como ferozes (entrada seguinte)**; o sistema abaixo continua.
   - **Os 8** (mesmas raridades e ids internos dos animais, para não quebrar os saves):
 
     | Id interno | Monstro | Raridade | Como é | Mexe |
@@ -731,6 +731,33 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
     em segundo plano. Nenhuma luz nova; partículas só o brilho de sempre dos Dourado/Arco-íris.
   - **Para o jogo publicado**: ligar **"Allow Mesh / Image APIs"** (Game Settings > Security). Sem isso, os monstros
     caem no desenho antigo de peças (os animais de bolinha) e o jogo segue funcionando.
+
+- **2026-12-18**: **monstros FEROZES** (dono: "Os monstros são meio ruins, não parecem monstros furiosos e tal,
+  capricha mais"). Os 8 foram refeitos com a direção de arte de criatura feroz de desenho animado (sem sangue, nada de
+  outro jogo). Substituem os monstros fofos da entrada anterior. Worktree a partir de `base_jogador`; aguarda o
+  reteste e o ok do dono. Fotos (frente e 3/4 de cada um) em `referencias-visuais/monstros/`.
+
+    | Id interno | Monstro | Raridade | Como é | Brilho (Neon) |
+    |---|---|---|---|---|
+    | coelho | **Espinhoto** | Comum | broto bravo, folhas-espinho como chifres, sorriso de dentes pontudos, garras | olhos vermelhos |
+    | esquilo | **Cogumelo Tóxico** | Comum | chapéu roxo, presas, braços com garras, esporos no ar | olhos, pintas e esporos verde-tóxico |
+    | coruja | **Corujão Sombrio** | Incomum | tufos-chifre, bico afiado, asas abertas com penas-ponta, garras | olhos amarelos enormes, joia no peito |
+    | javali | **Rochamusgo** | Incomum | brutamontes de pedra e musgo, queixo saliente com presas, punhos com garras | olhos e rachaduras verdes |
+    | veado | **Javacacto** | Raro | javali em investida, presas curvas enormes, cabeça baixa | olhos vermelhos, espinhos laranja |
+    | raposa | **Raposa-Lume** | Raro | raposa de sorriso afiado, orelhas grandes, garras | olhos de fenda âmbar, cauda de chama de vaga-lumes |
+    | lobo | **Lobo Cristal** | Épico | lobo curvado rosnando, dentes à mostra, garras | olhos e cristais pontudos (costas, ombros, testa) |
+    | urso | **Titã da Floresta** | Lendário | colosso de pedra e árvore (saiu o Golem Ancião), galhos-chifre, punhos enormes, braços de tronco, musgo | olhos de fogo, runa grande pulsando no peito, rachaduras, brotos nos galhos |
+
+  - **Cara brava em todos**: sobrancelhas grossas em V, olhos estreitos com pupila de fenda (Neon), boca aberta com
+    presas brancas triangulares e uma **mandíbula que mexe** (peça própria). Corpo inclinado para a frente.
+  - **Animação** (só no cliente, até 6 peças com `BulkMoveTo`, só perto da câmera): respiração pesada, **rosnado** de
+    4 a 9 s (a boca abre, o corpo dá um tranco e treme), brilho pulsando (mais forte no rosnado), olhos piscando,
+    pulo/trote/flutuar/asas como antes. **Quando o jogador chega perto, o monstro rosna e dá o tranco antes de
+    fugir** (o servidor decide a fuga; o cliente toca o rosnado na hora).
+  - **Peças e triângulos**: 4 a 6 peças e 1.068 a 1.594 triângulos (Titã: 2.556), dentro do teto de ~3 mil e 6 peças.
+  - **Desempenho** (Studio, PC, 6 bases cheias): 60 FPS, pior quadro 18,8–19,6 ms, p99 18,3 ms (antes: 60 / 18,7 ms),
+    render CPU 4,7–5,4 ms e GPU 0,8–1,7 ms; 329 MeshParts dos monstros nas bases; memória gráfica de peças 4,1 MB e de
+    malhas 2,8 MB.
 
 - **2026-12-18**: **galões e bandeiras de recorde implementados** (ideias 1 e 3 da referência "Subida de Colina";
   worktree a partir de `base_jogador`; aguarda o reteste do coordenador e o ok do dono). Valores em
