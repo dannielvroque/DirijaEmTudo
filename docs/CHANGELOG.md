@@ -32,7 +32,8 @@ no grid foi substituída por **veículos + upgrades** e uma **estrada reta por b
 ### Pendente
 - Reformulação visual da Floresta (fases 2 a 7, aguardando aprovação de cada fase)
 - Deserto e Neve (etapa 2, depois do playtest)
-- `Lighting.Technology = Future` (só o dono pode ligar no Studio)
+- Iluminação avançada: `Lighting.Technology`/Future foi descontinuado pelo Roblox; o equivalente atual é
+  `LightingStyle = Realistic` + `PrioritizeLightingQuality = true` (configurável pelo Rojo ou por script)
 - Persistência real: publicar o lugar para o DataStore funcionar
 
 ---

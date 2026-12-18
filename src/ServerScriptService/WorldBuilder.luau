@@ -105,7 +105,10 @@ end
 -- ==================== ILUMINAÇÃO ====================
 
 local function buildLighting()
-    Lighting.ClockTime = 13.5
+    -- LightingStyle = Realistic e PrioritizeLightingQuality ficam no default.project.json:
+    -- scripts do jogo não têm permissão para mudar essas duas (só plugin/Studio).
+    Lighting.ShadowSoftness = 0.3
+    Lighting.ClockTime = 14.75 -- sol um pouco inclinado: sombras visíveis nas cercas e no jipe
     Lighting.Brightness = 2.6
     Lighting.Ambient = Color3.fromRGB(110, 112, 125)
     Lighting.OutdoorAmbient = Color3.fromRGB(150, 152, 165)

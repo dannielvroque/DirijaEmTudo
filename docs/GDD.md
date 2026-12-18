@@ -176,6 +176,14 @@ Conteúdo novo = entrada nova de config (bioma, veículo, obstáculo, upgrade), 
 
 ## Notas técnicas (aprendidas na implementação)
 
+- `Lighting.Technology` (Future/ShadowMap/Voxel) foi **descontinuado** e some do Studio. O equivalente ao Future é
+  `Lighting.LightingStyle = Realistic` ("a iluminação e as sombras mais avançadas") com
+  `Lighting.PrioritizeLightingQuality = true`. `Soft` é o visual plano/retrô. **Scripts do jogo não podem mudar
+  essas duas** (erro "lacking capability PluginOrOpenCloud"), então elas ficam no `default.project.json`
+  (`$properties`). É preciso gravar também `"Technology": "Future"`: sem ele, o Studio converte o arquivo de
+  volta para Soft ao abrir. Testado com o Rojo 7.7.1. Na comparação, o Realistic faz as lâmpadas da garagem
+  iluminarem de verdade; ao ar livre os dois estilos ficam parecidos.
+
 - `HingeConstraint` gira em volta do eixo **X** do attachment; `AlignOrientation` usa o eixo **Y** como principal.
 - `WedgePart` desce em direção a −Z; o carro anda em +Z, então capô e bico usam cunha girada 180°.
 - `Model:GetBoundingBox()` devolve caixa orientada; para ocupar espaço no mundo, converter para caixa alinhada.
