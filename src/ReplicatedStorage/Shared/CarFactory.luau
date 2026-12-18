@@ -575,6 +575,10 @@ function BODIES.jipe(ctx, dims, config, opts)
     local topY = opts.hasRack and rackY + 0.1 or roofY + 0.15
     return {
         engine = CFrame.new(0, beltLine - 0.45, hoodMid),
+        -- Escapamento alto de jipe (para atravessar água): sobe pela coluna direita do para-brisa,
+        -- espelhando o snorkel da esquerda. A direita do motorista é o -X (a frente é o +Z).
+        exhaust = CFrame.new(-(WIDTH / 2 + 0.25), beltLine - 0.4, cabinFront - 0.1),
+        exhaustLength = cabinHeight - 0.2,
         rear = CFrame.new(0, topY, cabinBack + 1.3),
         -- Galão/barris no teto, atrás (no bagageiro quando houver). Na traseira o galão
         -- atravessava o estepe e cobria a lanterna.
@@ -857,7 +861,7 @@ local WIDTH_PER_TIRE_LEVEL = 0.1
 local LOOK_GOLD = JeepLookConfig.Colors.Gold
 
 -- Motor do jipe pelo JeepLookConfig.motor
-local function buildJeepEngine(ctx, mount, look)
+local function buildJeepEngine(ctx, mount, look, exhaustMount, exhaustLength)
     local size = look.block == "big" and Vector3.new(2.2, 1.2, 2.0) or Vector3.new(1.8, 1.0, 1.6)
     local gold = look.gold
     local block = mount * CFrame.new(0, size.Y / 2, 0)
@@ -871,12 +875,18 @@ local function buildJeepEngine(ctx, mount, look)
     local stacks = look.stacks or 1
     local height = look.stackHeight or 0.9
     local tipColor = look.tip == "blue" and JeepLookConfig.Colors.Blue or JeepLookConfig.Colors.Amber
+    -- Escapamentos em fila, subindo pela coluna do para-brisa (não tapam a estrada na câmera
+    -- interna). O nível do motor deixa os canos mais altos acima do teto e com mais bocas.
+    -- Sem ponto na coluna (outro estilo de carroceria): canos curtos atrás do motor, como antes
+    local base = exhaustMount or block * CFrame.new(0, size.Y / 2 + 0.1, -size.Z / 2 + 0.25)
     for i = 1, stacks do
-        local x = (i - (stacks + 1) / 2) * 0.5
-        local stack = block * CFrame.new(x, size.Y / 2 + 0.1 + height / 2, -size.Z / 2 + 0.25)
-        cylinder(ctx, "Exhaust", height, 0.32, stack * VERTICAL, gold and LOOK_GOLD or C.Chrome, Enum.Material.Metal)
+        local pipeLength = exhaustMount and (exhaustLength + height * 0.5) or height
+        local offset = exhaustMount and CFrame.new(0, pipeLength / 2, -(i - 1) * 0.42)
+            or CFrame.new((i - (stacks + 1) / 2) * 0.5, pipeLength / 2, 0)
+        local stack = base * offset
+        cylinder(ctx, "Exhaust", pipeLength, 0.32, stack * VERTICAL, gold and LOOK_GOLD or C.Chrome, Enum.Material.Metal)
         if look.tip then
-            cylinder(ctx, "ExhaustTip", 0.12, 0.36, stack * CFrame.new(0, height / 2 + 0.05, 0) * VERTICAL, tipColor, Enum.Material.Neon)
+            cylinder(ctx, "ExhaustTip", 0.12, 0.36, stack * CFrame.new(0, pipeLength / 2 + 0.05, 0) * VERTICAL, tipColor, Enum.Material.Neon)
         end
     end
 end
@@ -1013,7 +1023,7 @@ function CarFactory.Build(vehicleId, levels, options)
     seatSpot.Parent = chassis
 
     if isJeep then
-        buildJeepEngine(ctx, mounts.engine, JeepLookConfig.Get("motor", VehicleStats.GetLevel(levels, "motor")))
+        buildJeepEngine(ctx, mounts.engine, JeepLookConfig.Get("motor", VehicleStats.GetLevel(levels, "motor")), mounts.exhaust, mounts.exhaustLength)
         buildJeepCargo(ctx, mounts, JeepLookConfig.Get("tanque", VehicleStats.GetLevel(levels, "tanque")), bodyOptions.hasRack)
         buildJeepLights(ctx, mounts, JeepLookConfig.Get("iluminacao", lightsLevel))
     else
