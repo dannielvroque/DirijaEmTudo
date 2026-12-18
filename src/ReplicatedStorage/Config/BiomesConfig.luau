@@ -56,7 +56,7 @@ BiomesConfig.Biomes = {
                 grassDark = { material = Enum.Material.LeafyGrass, color = Color3.fromRGB(70, 128, 46) },
                 cliff = { material = Enum.Material.Sandstone, color = Color3.fromRGB(124, 102, 78) }, -- barrancos
                 rock = { material = Enum.Material.Limestone, color = Color3.fromRGB(128, 116, 100) }, -- paredões e topos (Rock refletia o céu e saía lilás)
-                mud = { material = Enum.Material.Mud, color = Color3.fromRGB(72, 47, 28) },           -- lama (obstáculo)
+                mud = { material = Enum.Material.Mud, color = Color3.fromRGB(86, 56, 32) },           -- lama (obstáculo)
             },
 
             -- Colinas e montanhas fora da pista, até o horizonte (alturas em studs)
@@ -99,6 +99,32 @@ BiomesConfig.Biomes = {
             { type = "flower", weight = 2 },
             { type = "mushroom", weight = 2 },
             { type = "boulder", weight = 2 },
+        },
+
+        -- Cenário em faixas com regra (substitui "decor" quando existe). x = distância do meio da estrada
+        -- (a cerca fica em 14,8). every = studs entre grupos, group = itens por grupo, spread = espalhamento
+        -- do grupo. Perto da estrada só coisas baixas: o jogador precisa enxergar os obstáculos.
+        decorZones = {
+            { -- perto: miudezas fora da cerca
+                from = 17, to = 25, every = 34, group = { 2, 3 }, spread = 3, scale = { 1.2, 1.6 },
+                types = {
+                    { type = "bush", weight = 3 }, { type = "fern", weight = 3 },
+                    { type = "flower", weight = 2 }, { type = "mushroom", weight = 1 }, { type = "rock_small", weight = 1 },
+                },
+            },
+            { -- meio: grupos de árvores
+                from = 28, to = 48, every = 46, group = { 1, 3 }, spread = 7, scale = { 0.9, 1.25 },
+                types = {
+                    { type = "tree_oak", weight = 3 }, { type = "tree_wide", weight = 2 },
+                    { type = "tree_young", weight = 2 }, { type = "boulder", weight = 1 },
+                },
+            },
+            { -- fundo: árvores grandes nas colinas (profundidade)
+                from = 60, to = 150, every = 62, group = { 2, 3 }, spread = 12, scale = { 1.1, 1.6 },
+                types = {
+                    { type = "tree_giant", weight = 3 }, { type = "tree_pine", weight = 3 }, { type = "tree_oak", weight = 1 },
+                },
+            },
         },
 
         -- Estruturas fixas (distância a partir do início do bioma)

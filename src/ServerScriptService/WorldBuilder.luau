@@ -13,6 +13,7 @@
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = ReplicatedStorage:WaitForChild("Config")
@@ -585,37 +586,147 @@ local function buildArch(root, distance, surfaceY, color, lines)
     return top
 end
 
--- Cenário: árvores blocadas, arbustos, cogumelos e pedras
+-- ==================== VEGETAÇÃO ====================
+-- Poucos modelos bem feitos, montados UMA vez (em ServerStorage) e clonados: 5 árvores e 4 miudezas.
+-- Cada modelo é montado em volta da origem, com o pé no chão (y = 0). Clonar + PivotTo + ScaleTo.
+-- Miudezas e troncos sem sombra; só as copas das árvores do meio fazem sombra.
+
+local LEAF = {
+    bright = Color3.fromRGB(96, 196, 64),
+    mid = Color3.fromRGB(70, 168, 52),
+    dark = Color3.fromRGB(46, 128, 44),
+    pine = Color3.fromRGB(38, 110, 52),
+    young = Color3.fromRGB(128, 206, 72),
+}
+local TRUNK = Color3.fromRGB(122, 78, 44)
+local TRUNK_DARK = Color3.fromRGB(92, 58, 34)
+
+local templates = nil
+
+local function templatePart(model, name, size, cframe, color, material, shadow)
+    return part(model, name, size, cframe, color, material, { noShadow = not shadow })
+end
+
+local function newTemplate(parent, name, build)
+    local model = Instance.new("Model")
+    model.Name = name
+    build(model)
+    model.PrimaryPart = model:FindFirstChild("Base") or model:FindFirstChildWhichIsA("BasePart")
+    model.Parent = parent
+    return model
+end
+
+local function buildTemplates()
+    if templates then return templates end
+    local storage = folder(ServerStorage, "DecorTemplates")
+    templates = {}
+    local G = Enum.Material.Grass
+
+    -- Carvalho: tronco grosso e três cubos de copa empilhados
+    templates.tree_oak = newTemplate(storage, "TreeOak", function(m)
+        templatePart(m, "Base", Vector3.new(2, 8, 2), CFrame.new(0, 4, 0), TRUNK, Enum.Material.Wood)
+        templatePart(m, "Leaves", Vector3.new(8, 5.5, 8), CFrame.new(0, 9.5, 0), LEAF.mid, G, true)
+        templatePart(m, "Leaves", Vector3.new(6, 4, 6), CFrame.new(0.6, 13.2, -0.4), LEAF.bright, G, true)
+        templatePart(m, "Leaves", Vector3.new(3.4, 2.6, 3.4), CFrame.new(-0.4, 16.2, 0.5), LEAF.mid, G, true)
+    end)
+    -- Copa larga com cipós pendurados (referência 09)
+    templates.tree_wide = newTemplate(storage, "TreeWide", function(m)
+        templatePart(m, "Base", Vector3.new(2.6, 7.5, 2.6), CFrame.new(0, 3.75, 0), TRUNK_DARK, Enum.Material.Wood)
+        templatePart(m, "Leaves", Vector3.new(13, 4, 11), CFrame.new(0, 9, 0), LEAF.dark, G, true)
+        templatePart(m, "Leaves", Vector3.new(8, 3, 7), CFrame.new(1, 12.4, 0.5), LEAF.mid, G, true)
+        templatePart(m, "Vine", Vector3.new(0.4, 4.5, 0.4), CFrame.new(5.6, 5.2, 3.6), LEAF.dark, Enum.Material.LeafyGrass)
+        templatePart(m, "Vine", Vector3.new(0.4, 3.2, 0.4), CFrame.new(-5.2, 5.8, -3.8), LEAF.dark, Enum.Material.LeafyGrass)
+    end)
+    -- Pinheiro: três degraus de copa escura
+    templates.tree_pine = newTemplate(storage, "TreePine", function(m)
+        templatePart(m, "Base", Vector3.new(1.6, 6, 1.6), CFrame.new(0, 3, 0), TRUNK_DARK, Enum.Material.Wood)
+        templatePart(m, "Leaves", Vector3.new(8, 3.4, 8), CFrame.new(0, 6.5, 0), LEAF.pine, G)
+        templatePart(m, "Leaves", Vector3.new(5.6, 3.4, 5.6), CFrame.new(0, 9.6, 0), LEAF.pine, G)
+        templatePart(m, "Leaves", Vector3.new(3, 3.4, 3), CFrame.new(0, 12.7, 0), LEAF.dark, G)
+    end)
+    -- Árvore jovem: tronco fino, copa clara
+    templates.tree_young = newTemplate(storage, "TreeYoung", function(m)
+        templatePart(m, "Base", Vector3.new(1, 6, 1), CFrame.new(0, 3, 0), TRUNK, Enum.Material.Wood)
+        templatePart(m, "Leaves", Vector3.new(4.4, 4, 4.4), CFrame.new(0, 7.5, 0), LEAF.young, G, true)
+        templatePart(m, "Leaves", Vector3.new(2.6, 2, 2.6), CFrame.new(0.5, 10.2, -0.3), LEAF.bright, G, true)
+    end)
+    -- Gigante de fundo: poucas peças grandes (é visto de longe)
+    templates.tree_giant = newTemplate(storage, "TreeGiant", function(m)
+        templatePart(m, "Base", Vector3.new(3.2, 15, 3.2), CFrame.new(0, 7.5, 0), TRUNK_DARK, Enum.Material.Wood)
+        templatePart(m, "Leaves", Vector3.new(15, 7, 15), CFrame.new(0, 17, 0), LEAF.dark, G)
+        templatePart(m, "Leaves", Vector3.new(9, 5, 9), CFrame.new(1, 22.5, -1), LEAF.mid, G)
+    end)
+    -- Arbusto
+    templates.bush = newTemplate(storage, "Bush", function(m)
+        templatePart(m, "Base", Vector3.new(3, 2.2, 3), CFrame.new(0, 1.1, 0), LEAF.mid, G)
+        templatePart(m, "Leaves", Vector3.new(2, 1.4, 2), CFrame.new(0.5, 2.4, 0.3), LEAF.bright, G)
+    end)
+    -- Samambaia: três folhas inclinadas para fora
+    templates.fern = newTemplate(storage, "Fern", function(m)
+        for i = 0, 2 do
+            local angle = math.rad(i * 120)
+            local cf = CFrame.Angles(0, angle, 0) * CFrame.new(0, 0.9, 0.7) * CFrame.Angles(math.rad(35), 0, 0)
+            templatePart(m, i == 0 and "Base" or "Leaf", Vector3.new(1.2, 0.2, 2.6), cf, i == 1 and LEAF.bright or LEAF.mid, Enum.Material.LeafyGrass)
+        end
+    end)
+    -- Flores vermelhas sobre folhagem (referências 08 e 09)
+    templates.flower = newTemplate(storage, "Flower", function(m)
+        templatePart(m, "Base", Vector3.new(1.8, 0.6, 1.8), CFrame.new(0, 0.3, 0), LEAF.dark, Enum.Material.LeafyGrass)
+        templatePart(m, "Bloom", Vector3.new(0.9, 0.5, 0.9), CFrame.new(0.3, 0.9, 0.2) * CFrame.Angles(0, math.rad(45), 0), C.Red, Enum.Material.SmoothPlastic)
+        templatePart(m, "Bloom", Vector3.new(0.7, 0.4, 0.7), CFrame.new(-0.5, 0.75, -0.4) * CFrame.Angles(0, math.rad(20), 0), Color3.fromRGB(255, 196, 40), Enum.Material.SmoothPlastic)
+    end)
+    -- Cogumelo vermelho com bolinha branca
+    templates.mushroom = newTemplate(storage, "Mushroom", function(m)
+        local stem = templatePart(m, "Base", Vector3.new(1.6, 0.7, 0.7), CFrame.new(0, 0.8, 0) * VERTICAL, C.White, nil)
+        stem.Shape = Enum.PartType.Cylinder
+        local cap = templatePart(m, "Cap", Vector3.new(0.7, 2.2, 2.2), CFrame.new(0, 1.8, 0) * VERTICAL, C.Red, nil)
+        cap.Shape = Enum.PartType.Cylinder
+        templatePart(m, "Dot", Vector3.new(0.45, 0.1, 0.45), CFrame.new(0.4, 2.17, 0.2), C.White, nil)
+    end)
+    return templates
+end
+
+-- Coloca uma cópia de um modelo no chão (pivô do modelo = pé, na origem do molde)
+local function placeTemplate(root, template, pos, scale, rotation)
+    local clone = template:Clone()
+    clone.WorldPivot = CFrame.new()
+    clone:PivotTo(CFrame.new(pos) * CFrame.Angles(0, math.rad(rotation or 0), 0))
+    if scale and math.abs(scale - 1) > 0.01 then
+        clone:ScaleTo(scale)
+    end
+    clone.Parent = root
+    return clone
+end
+
 local DECOR = {}
 
-function DECOR.tree(root, pos, scale, rng)
-    local trunkHeight = 7 * scale
-    part(root, "Trunk", Vector3.new(1.8, trunkHeight, 1.8) * Vector3.new(scale, 1, scale), CFrame.new(pos + Vector3.new(0, trunkHeight / 2, 0)), C.Wood, Enum.Material.Wood)
-    local leafY = trunkHeight
-    for i, size in ipairs({ 7, 5.2, 3.4 }) do
-        local s = size * scale
-        local offset = Vector3.new(rng:NextNumber(-0.6, 0.6), leafY + s / 2 - 0.5, rng:NextNumber(-0.6, 0.6))
-        part(root, "Leaves", Vector3.new(s, s * 0.8, s), CFrame.new(pos + offset), C.Leaf[(i % #C.Leaf) + 1], Enum.Material.Grass)
-        leafY += s * 0.6
-    end
-end
-
-function DECOR.bush(root, pos, scale)
-    part(root, "Bush", Vector3.new(3, 2.2, 3) * scale, CFrame.new(pos + Vector3.new(0, 1.1 * scale, 0)), C.Leaf[2], Enum.Material.Grass)
-    part(root, "BushTop", Vector3.new(2, 1.4, 2) * scale, CFrame.new(pos + Vector3.new(0.5, 2.4 * scale, 0.3)), C.Leaf[1], Enum.Material.Grass)
-end
-
-function DECOR.mushroom(root, pos, scale)
-    part(root, "Stem", Vector3.new(1.6, 0.7, 0.7) * scale, CFrame.new(pos + Vector3.new(0, 0.8 * scale, 0)) * VERTICAL, C.White, nil, { shape = Enum.PartType.Cylinder })
-    part(root, "Cap", Vector3.new(0.7, 2.2, 2.2) * scale, CFrame.new(pos + Vector3.new(0, 1.8 * scale, 0)) * VERTICAL, C.Red, nil, { shape = Enum.PartType.Cylinder })
-    for _, offset in ipairs({ Vector3.new(0.5, 2.2, 0.2), Vector3.new(-0.4, 2.2, -0.4) }) do
-        part(root, "Dot", Vector3.new(0.35, 0.1, 0.35) * scale, CFrame.new(pos + offset * scale), C.White)
-    end
-end
-
-function DECOR.boulder(root, pos, scale, rng)
+-- Pedra grande (1 peça, forma sorteada)
+function DECOR.boulder(root, pos, scale, rotation, rng)
     local size = Vector3.new(rng:NextNumber(3, 5), rng:NextNumber(2, 3.5), rng:NextNumber(3, 5)) * scale
-    part(root, "Boulder", size, CFrame.new(pos + Vector3.new(0, size.Y / 2 - 0.3, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6), rng:NextNumber(-0.2, 0.2)), C.Rock, Enum.Material.Slate)
+    part(root, "Boulder", size, CFrame.new(pos + Vector3.new(0, size.Y / 2 - 0.4, 0)) * CFrame.Angles(0, math.rad(rotation), rng:NextNumber(-0.2, 0.2)),
+        Color3.fromRGB(132, 128, 122), Enum.Material.Slate)
+end
+
+-- Pedrinha baixa perto da cerca (1 peça, sem sombra)
+function DECOR.rock_small(root, pos, scale, rotation, rng)
+    local size = Vector3.new(rng:NextNumber(1.2, 2), rng:NextNumber(0.8, 1.3), rng:NextNumber(1.2, 2)) * scale
+    part(root, "SmallRock", size, CFrame.new(pos + Vector3.new(0, size.Y / 2 - 0.3, 0)) * CFrame.Angles(0, math.rad(rotation), 0),
+        Color3.fromRGB(140, 136, 128), Enum.Material.Slate, { noShadow = true })
+end
+
+-- Tipos antigos do BiomesConfig.decor continuam funcionando
+local DECOR_ALIAS = { tree = "tree_oak" }
+
+local function placeDecor(root, item, pos, rng)
+    local kind = DECOR_ALIAS[item.type] or item.type
+    if DECOR[kind] then
+        DECOR[kind](root, pos, item.scale or 1, item.rotation or 0, rng)
+        return
+    end
+    local template = buildTemplates()[kind]
+    if template then
+        placeTemplate(root, template, pos, item.scale, item.rotation)
+    end
 end
 
 -- Obstáculos na estrada (os que colidem ficam CanCollide)
@@ -690,6 +801,9 @@ local function buildTrack()
     local stripMaxZ = TrackLayout.START.Z + total + 40
     buildHills(first.terrain, stripMinZ, stripMaxZ, TrackLayout.SEED % 997 + 0.123)
 
+    -- Grama animada do terreno (Terrain.Decoration) fica ligada no default.project.json: scripts do jogo
+    -- não podem mudá-la ("lacking capability PluginOrOpenCloud"). Só aparece no material Grass.
+
     -- Cores da estrada e da grama por trecho (terra marrom, trechos escuros, marcas de pneu, bordas)
     for _, segment in ipairs(layout.segments) do
         local fromZ = TrackLayout.START.Z + segment.startDistance
@@ -729,13 +843,30 @@ local function buildTrack()
     table.insert(lines, { text = "E outros!", height = 0.15, color = C.White })
     surfaceText(board, Enum.NormalId.Left, lines)
 
-    -- Cenário (posições do TrackLayout, detalhes sorteados com semente fixa)
+    -- Cenário (posições do TrackLayout, detalhes sorteados com semente fixa), agrupado em Models por faixa
     local decorRoot = folder(root, "Decor")
     local rng = Random.new(TrackLayout.SEED + 1)
-    for _, item in ipairs(layout.decor) do
-        local builder = DECOR[item.type]
-        if builder then
-            builder(decorRoot, TrackLayout.ToWorld(item.distance, item.x) + Vector3.new(0, surfaceY, 0), item.scale, rng)
+    local zoneModels = {}
+    local hills = first.terrain.hills
+    local hillSeed = TrackLayout.SEED % 997 + 0.123
+    for index, item in ipairs(layout.decor) do
+        local zone = item.zone or 0
+        local model = zoneModels[zone]
+        if not model then
+            model = Instance.new("Model")
+            model.Name = ({ "Perto", "Meio", "Fundo" })[zone] or "Cenario"
+            model.Parent = decorRoot
+            zoneModels[zone] = model
+        end
+        local pos = TrackLayout.ToWorld(item.distance, item.x)
+        -- Fora da faixa plana o chão sobe com as colinas (mesma conta do terreno); enterra um pouco o pé
+        local ground = surfaceY
+        if hills and math.abs(pos.X) > STRIP_HALF then
+            ground = surfaceY + hillHeight(pos.X, pos.Z, hills, stripMinZ, stripMaxZ, hillSeed) - 1.2
+        end
+        placeDecor(model, item, Vector3.new(pos.X, ground, pos.Z), rng)
+        if index % 100 == 0 then
+            RunService.Heartbeat:Wait() -- não travar o servidor
         end
     end
 

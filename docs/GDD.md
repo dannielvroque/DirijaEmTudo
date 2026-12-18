@@ -217,6 +217,17 @@ Conteúdo novo = entrada nova de config (bioma, veículo, obstáculo, upgrade), 
   próprio Roblox (`SquareParticle.png` para torrões e gotas blocadas, `smoke_main.dds` para poeira). Teto:
   36 a 40 partículas/s por roda, 2 rodas, vida de 0,3 a 0,6 s (no máximo ~80/s e ~40 vivas por vez).
   Fotos `06-fase3b-*`.
+- **2026-12-18**: fase 4 (vegetação) concluída. 9 modelos montados uma vez em `ServerStorage/DecorTemplates`
+  e clonados (`PivotTo` + `ScaleTo`): carvalho, copa larga com cipós, pinheiro, árvore jovem, gigante de fundo,
+  arbusto, samambaia, flores vermelhas e cogumelo (mais pedras de 1 peça). O cenário segue faixas com regra
+  (`BiomesConfig.decorZones`): **perto** (x 17–25, fora da cerca) só coisas baixas, para não esconder obstáculos;
+  **meio** (x 28–48) grupos de árvores; **fundo** (x 60–150) árvores grandes assentadas nas colinas. O cenário usa
+  gerador próprio no `TrackLayout`, então nunca muda obstáculos, moedas nem checkpoints. Agrupado em Models
+  (Perto/Meio/Fundo); só as copas das árvores do meio fazem sombra (351 peças). Grama animada do terreno
+  (`Terrain.Decoration`) ligada no `default.project.json` (scripts não podem mudá-la): só cobre o material Grass,
+  não a estrada; o Roblox reduz/desliga nos gráficos baixos. Peças do cenário: 553 → 1509 (Track 1379 → 2335;
+  as cercas da fase 5 compensam). FPS no Studio: 60 (pior quadro 18 ms). Mud da paleta mais quente (86,56,32):
+  a estrada perdeu o cinza. Fotos `07-fase4-*`.
 
 ## Notas técnicas (aprendidas na implementação)
 

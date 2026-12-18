@@ -9,6 +9,12 @@
       "$ignoreUnknownInstances": true,
       "$properties": {
         "ExpandedTerrain": "Enabled"
+      },
+      "Terrain": {
+        "$className": "Terrain",
+        "$properties": {
+          "Decoration": true
+        }
       }
     },
     "Lighting": {

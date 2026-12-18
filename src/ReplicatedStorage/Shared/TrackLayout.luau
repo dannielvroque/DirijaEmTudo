@@ -135,9 +135,32 @@ function TrackLayout.Generate()
             table.insert(layout.checkpoints, { index = #layout.checkpoints + 1, distance = cp, biome = segment.id })
         end
 
-        -- Cenário dos dois lados
+        -- Cenário dos dois lados. Com decorZones (perto/meio/fundo), em grupos e com gerador próprio:
+        -- o cenário nunca altera as posições de obstáculos, moedas e checkpoints.
         local decorTypes = biome.decor or {}
-        if #decorTypes > 0 then
+        if biome.decorZones then
+            local decorRng = Random.new(TrackLayout.SEED + 7 + segment.index)
+            local from = segment.index == 1 and -TrackLayout.BACK_LENGTH or segment.startDistance
+            for zoneIndex, zone in ipairs(biome.decorZones) do
+                for _, side in ipairs({ -1, 1 }) do
+                    local dd = from + decorRng:NextNumber(0, zone.every)
+                    while dd < segment.endDistance do
+                        local center = decorRng:NextNumber(zone.from, zone.to)
+                        local count = decorRng:NextInteger(zone.group[1], zone.group[2])
+                        for _ = 1, count do
+                            local kind = pickWeighted(decorRng, zone.types).type
+                            local x = math.clamp(center + decorRng:NextNumber(-zone.spread, zone.spread), zone.from, zone.to)
+                            table.insert(layout.decor, {
+                                type = kind, distance = dd + decorRng:NextNumber(-zone.spread, zone.spread), x = side * x,
+                                scale = decorRng:NextNumber(zone.scale[1], zone.scale[2]),
+                                rotation = decorRng:NextNumber(0, 360), biome = segment.id, zone = zoneIndex,
+                            })
+                        end
+                        dd += zone.every * decorRng:NextNumber(0.7, 1.3)
+                    end
+                end
+            end
+        elseif #decorTypes > 0 then
             local from = segment.index == 1 and -TrackLayout.BACK_LENGTH or segment.startDistance
             local dd = from
             while dd < segment.endDistance do
