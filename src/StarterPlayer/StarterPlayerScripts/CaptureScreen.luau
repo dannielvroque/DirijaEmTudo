@@ -62,7 +62,7 @@ local function build()
     back.Text = ""
     back.AutoButtonColor = false
     back.BackgroundColor3 = Color3.fromRGB(8, 10, 24)
-    back.BackgroundTransparency = 0.3
+    back.BackgroundTransparency = 0.15
     back.Size = UDim2.fromScale(1, 1)
     back.Parent = gui
     ui.back = back

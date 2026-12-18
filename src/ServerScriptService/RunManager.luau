@@ -60,7 +60,6 @@ local RUN = {
     maxSeconds = 240,
     fallBelow = -25,                   -- abaixo do chão da pista = caiu
     progressInterval = 0.2,
-    exitSpeedTolerance = 1.5,          -- folga do "quase parado" no servidor (atraso da rede)
     leashTeleport = 25,                -- além da coleira + isto, o servidor traz o personagem de volta
     motorRadPerSecond = 11,            -- velocidade angular das rodas no speed 1
     motorTorque = 14000,               -- forte demais empina o jipe e ajuda a capotar no impacto
@@ -615,30 +614,6 @@ local function sitDriver(run, humanoid)
     if run.seat.Parent and not run.seat.Occupant then
         run.seat:Sit(humanoid)
     end
-end
-
--- Descer do jipe para pegar bichos a pé: só com o jipe quase parado. Tira a solda do assento
--- no servidor e põe o personagem ao lado da porta; o jipe fica estacionado (sem acelerador, o
--- motor das rodas segura o carro parado).
-function RunManager.ExitVehicle(player)
-    local run = activeRuns[player.UserId]
-    if not run then return false end
-    local character = player.Character
-    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-    if not humanoid or humanoid.SeatPart ~= run.seat then return false end
-    local velocity = run.chassis.AssemblyLinearVelocity
-    if Vector3.new(velocity.X, 0, velocity.Z).Magnitude > AnimalsConfig.Hunt.exitMaxSpeed + RUN.exitSpeedTolerance then
-        notify(player, "RUN", "Pare o jipe para descer")
-        return false
-    end
-    local weld = run.seat:FindFirstChild("SeatWeld")
-    if weld then weld:Destroy() end
-    humanoid.Sit = false
-    task.wait()
-    if character.Parent and run.car.Parent then
-        character:PivotTo(doorSpot(run))
-    end
-    return true
 end
 
 -- Voltar ao jipe (botão VOLTAR AO JIPE): sempre pelo sitDriver, que sobe o personagem antes de

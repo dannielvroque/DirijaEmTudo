@@ -120,8 +120,8 @@ Remotes.RunResults = getOrCreateEvent("RunResults")
 
 -- ==================== BICHOS (captura a pé) ====================
 
--- Cliente → Servidor: descer do jipe (o servidor confere se está quase parado)
-Remotes.ExitVehicle = getOrCreateEvent("ExitVehicle")
+-- (Descer do jipe é no cliente: o boneco é dele; o servidor passa a ver o banco vazio. Pelo servidor,
+-- tirar a solda e mover o boneco no mesmo instante dava um tranco no jipe.)
 
 -- Cliente → Servidor: voltar ao jipe (senta pelo sitDriver, de qualquer ponto da coleira)
 Remotes.ReturnToVehicle = getOrCreateEvent("ReturnToVehicle")

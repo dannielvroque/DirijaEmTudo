@@ -14,7 +14,8 @@
       (cone de aimAssistAngle), já antecipando para onde ele vai; no clique do mouse, onde o mouse aponta.
     - Coleira: a mais de leashWarn do jipe avisa; passou de leash, puxa de volta com suavidade.
     - Pílula "bicho perto" e a tela de captura (CaptureScreen) quando o servidor confirma.
-    - Lançador de brinquedo grande e colorido (6 peças, sem colisão) na frente do boneco, só a pé.
+    - Lançador de brinquedo grande e colorido (7 peças, sem colisão) segurado com as duas mãos
+      (IKControl nos braços), só a pé; no jipe ele some.
 
     Entradas pelo Input Action System (InputContext/InputAction/InputBinding), criadas aqui. Quem
     decide acerto, captura e prêmio é o servidor (AnimalManager); aqui é só mira e visual.
@@ -84,12 +85,24 @@ local function carSpeed()
 end
 
 -- ==================== LANÇADOR (visual) ====================
--- Brinquedo grande e colorido (referência 06 só na ideia de "arma de fantasia"): cano azul com
--- faixa amarela, boca de soprar bolha rosa, tanque de sabão transparente, cabo roxo e uma bolha
--- pronta na ponta. Fica na frente do boneco, na altura do peito, apontando para onde ele olha.
+-- Brinquedo grande e colorido (referências 06/07 só na ideia: arma de fantasia segurada com as
+-- duas mãos). Cano azul comprido com faixas amarelas, boca de soprar bolha rosa, tanque de sabão
+-- transparente em cima, cabo roxo e uma bolha pronta na ponta: 7 peças, sem colisão, sem massa.
+-- Fica na altura do ombro, apontando para onde o boneco olha. As mãos vão até ele por IKControl
+-- (direita no cabo, esquerda embaixo do cano), sem asset de animação. R15; no R6 o lançador
+-- aparece igual e os braços ficam como estão.
+-- Fica fora do personagem (Workspace) para continuar visível na luneta (a primeira pessoa
+-- esconde as peças do personagem).
 
-local BLASTER_OFFSET = CFrame.new(0.85, 0.15, -1.35)
-local MUZZLE = CFrame.new(0, 0, -2.0)
+local BLASTER_OFFSET = CFrame.new(0.4, 1.05, -1.25) -- do HumanoidRootPart: ombro direito, à frente
+local MUZZLE = CFrame.new(0, 0, -2.55)               -- ponta da boca, no espaço do cano
+local GRIP = CFrame.new(0, -0.65, 0.75)              -- cabo (mão direita)
+local SUPPORT = CFrame.new(0, -0.45, -0.75)          -- apoio embaixo do cano (mão esquerda)
+
+local SCOPE_VIEW = CFrame.new(0.45, -0.45, -2.2)     -- na luneta: preso à câmera, cano subindo do canto de baixo
+
+local ikControls = {}
+local rootWeld = nil
 
 local function blasterPart(model, size, offset, color, shape, material, transparency)
     local part = Instance.new("Part")
@@ -108,20 +121,38 @@ local function blasterPart(model, size, offset, color, shape, material, transpar
     return part
 end
 
+-- Mão que vai até um attachment do lançador (IKControl de posição, braço inteiro)
+local function reach(humanoid, character, side, target)
+    local upper = character:FindFirstChild(side .. "UpperArm")
+    local hand = character:FindFirstChild(side .. "Hand")
+    if not upper or not hand then return end -- R6: sem IK, só o lançador
+    local ik = Instance.new("IKControl")
+    ik.Name = "Lancador_" .. side
+    ik.Type = Enum.IKControlType.Position
+    ik.ChainRoot = upper
+    ik.EndEffector = hand
+    ik.Target = target
+    ik.SmoothTime = 0.05
+    ik.Parent = humanoid
+    table.insert(ikControls, ik)
+end
+
 local function attachBlaster()
-    local _, _, root = getCharacter()
-    if blaster or not root then return end
+    local character, humanoid, root = getCharacter()
+    if blaster or not root or not humanoid then return end
     blaster = Instance.new("Model")
     blaster.Name = "LancadorDeBolhas"
     local along = CFrame.Angles(0, math.rad(90), 0) -- cilindro com o eixo para a frente
-    local body = blasterPart(blaster, Vector3.new(2.6, 0.85, 0.85), along, Color3.fromRGB(50, 160, 255), Enum.PartType.Cylinder)
-    blasterPart(blaster, Vector3.new(0.35, 1.0, 1.0), CFrame.new(0, 0, -0.35) * along, Color3.fromRGB(255, 215, 40), Enum.PartType.Cylinder)
-    blasterPart(blaster, Vector3.new(0.45, 1.45, 1.45), CFrame.new(0, 0, -1.4) * along, Color3.fromRGB(255, 105, 190), Enum.PartType.Cylinder)
-    blasterPart(blaster, Vector3.new(1.15, 1.15, 1.15), CFrame.new(0, 0.8, 0.35), Color3.fromRGB(150, 235, 255), Enum.PartType.Ball, Enum.Material.Glass, 0.35)
-    blasterPart(blaster, Vector3.new(0.4, 0.95, 0.5), CFrame.new(0, -0.7, 0.55) * CFrame.Angles(math.rad(-15), 0, 0), Color3.fromRGB(150, 80, 230))
-    blasterPart(blaster, Vector3.new(0.9, 0.9, 0.9), CFrame.new(0, 0, -1.85), Color3.fromRGB(170, 230, 255), Enum.PartType.Ball, Enum.Material.ForceField)
+    local body = blasterPart(blaster, Vector3.new(3.4, 0.8, 0.8), CFrame.new(0, 0, -0.5) * along, Color3.fromRGB(50, 160, 255), Enum.PartType.Cylinder)
+    blasterPart(blaster, Vector3.new(0.3, 0.95, 0.95), CFrame.new(0, 0, -0.9) * along, Color3.fromRGB(255, 215, 40), Enum.PartType.Cylinder)
+    blasterPart(blaster, Vector3.new(0.3, 0.95, 0.95), CFrame.new(0, 0, -1.5) * along, Color3.fromRGB(255, 215, 40), Enum.PartType.Cylinder)
+    blasterPart(blaster, Vector3.new(0.5, 1.5, 1.5), CFrame.new(0, 0, -2.3) * along, Color3.fromRGB(255, 105, 190), Enum.PartType.Cylinder)
+    blasterPart(blaster, Vector3.new(1.2, 1.2, 1.2), CFrame.new(0, 0.85, 0.35), Color3.fromRGB(150, 235, 255), Enum.PartType.Ball, Enum.Material.Glass, 0.3)
+    local handle = blasterPart(blaster, Vector3.new(0.4, 1.0, 0.55), CFrame.new(0, -0.55, 0.75) * CFrame.Angles(math.rad(-15), 0, 0), Color3.fromRGB(150, 80, 230))
+    blasterPart(blaster, Vector3.new(1, 1, 1), CFrame.new(0, 0, -2.75), Color3.fromRGB(170, 230, 255), Enum.PartType.Ball, Enum.Material.ForceField)
+    local base = root.CFrame * BLASTER_OFFSET
     for _, part in ipairs(blaster:GetChildren()) do
-        part.CFrame = root.CFrame * BLASTER_OFFSET * part:GetAttribute("Offset")
+        part.CFrame = base * part:GetAttribute("Offset")
         if part ~= body then
             local weld = Instance.new("WeldConstraint")
             weld.Part0 = body
@@ -133,18 +164,68 @@ local function attachBlaster()
     weld.Part0 = root
     weld.Part1 = body
     weld.Parent = body
+    rootWeld = weld
     blaster.PrimaryPart = body
-    blaster.Parent = localPlayer.Character
+    blaster.Parent = Workspace
+
+    -- Pontos onde as mãos seguram
+    local grip = Instance.new("Attachment")
+    grip.Name = "Cabo"
+    grip.WorldCFrame = base * GRIP
+    grip.Parent = handle
+    local support = Instance.new("Attachment")
+    support.Name = "Apoio"
+    support.WorldCFrame = base * SUPPORT
+    support.Parent = body
+    reach(humanoid, character, "Right", grip)
+    reach(humanoid, character, "Left", support)
+end
+
+-- Na luneta o lançador sai do ombro e fica preso à câmera (senão tapa a mira em primeira pessoa);
+-- as mãos param de seguir (na primeira pessoa os braços nem aparecem)
+local followCamera
+local function setBlasterScoped(value)
+    if not blaster or not rootWeld then return end
+    local body = blaster.PrimaryPart
+    for _, ik in ipairs(ikControls) do
+        ik.Enabled = not value
+    end
+    if value then
+        rootWeld.Enabled = false
+        body.Anchored = true
+        -- Depois da câmera, no mesmo quadro (sem tremer)
+        RunService:BindToRenderStep("LancadorNaLuneta", Enum.RenderPriority.Camera.Value + 1, followCamera)
+    else
+        RunService:UnbindFromRenderStep("LancadorNaLuneta")
+        local _, _, root = getCharacter()
+        body.Anchored = false
+        if root then
+            body.CFrame = root.CFrame * BLASTER_OFFSET * body:GetAttribute("Offset")
+        end
+        rootWeld.Enabled = true
+    end
+end
+
+followCamera = function()
+    if not blaster or not blaster.PrimaryPart then return end
+    local body = blaster.PrimaryPart
+    body.CFrame = Workspace.CurrentCamera.CFrame * SCOPE_VIEW * body:GetAttribute("Offset")
 end
 
 local function detachBlaster()
+    RunService:UnbindFromRenderStep("LancadorNaLuneta")
+    rootWeld = nil
+    for _, ik in ipairs(ikControls) do
+        ik:Destroy()
+    end
+    table.clear(ikControls)
     if blaster then
         blaster:Destroy()
         blaster = nil
     end
 end
 
--- Ponta do bocal (de onde sai a bolha)
+-- Ponta da boca (de onde sai a bolha)
 local function muzzle()
     local _, _, root = getCharacter()
     if not root then return nil end
@@ -317,6 +398,7 @@ local function setScoped(value)
         TweenService:Create(camera, SCOPE_TWEEN, { FieldOfView = BLASTER.scopeFov }):Play()
         ui.scope.Visible = true
         ui.aimLabel.Text = "SAIR DA MIRA"
+        setBlasterScoped(true)
     else
         scoped = false
         local saved = savedCamera or { mode = Enum.CameraMode.Classic, minZoom = 0.5, fov = 70 }
@@ -330,6 +412,7 @@ local function setScoped(value)
         TweenService:Create(camera, SCOPE_TWEEN, { FieldOfView = saved.fov }):Play()
         ui.scope.Visible = false
         ui.aimLabel.Text = "MIRA"
+        setBlasterScoped(false)
     end
     layoutShootButton()
 end
@@ -357,13 +440,52 @@ end
 
 -- ==================== DESCER / VOLTAR ====================
 
+-- Ao lado da porta do motorista, no chão, olhando para a frente do jipe
+local function doorCFrame(car, chassis)
+    local seatSpot = chassis:FindFirstChild("SeatSpot")
+    local seatLocal = seatSpot and seatSpot.Position or Vector3.zero
+    local side = seatLocal.X >= 0 and 1 or -1
+    local point = chassis.CFrame:PointToWorldSpace(Vector3.new(side * (car:GetExtentsSize().X / 2 + 2.5), 0, seatLocal.Z))
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = { car, localPlayer.Character }
+    local hit = Workspace:Raycast(point + Vector3.new(0, 20, 0), Vector3.new(0, -60, 0), params)
+    local stand = (hit and hit.Position or point) + Vector3.new(0, 3, 0)
+    local forward = flat(chassis.CFrame:VectorToWorldSpace(Vector3.zAxis)).Unit
+    return CFrame.lookAt(stand, stand + forward)
+end
+
+-- Descer: no cliente (o boneco é dele). Primeiro solta do banco e espera soltar de verdade; só
+-- então leva o boneco para a porta. Mover o boneco ainda soldado puxava o jipe (tranco/inclinação).
+local exiting = false
 local function tryExit()
-    if not active or onFoot then return end
+    if not active or onFoot or exiting then return end
     if carSpeed() > HUNT.exitMaxSpeed then
         callbacks.notify("Pare o jipe para descer")
         return
     end
-    Remotes.ExitVehicle:FireServer()
+    local character, humanoid = getCharacter()
+    local car, chassis = getCar()
+    if not humanoid or not humanoid.SeatPart or not chassis then return end
+    exiting = true
+    humanoid.Sit = false
+    humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+    task.spawn(function()
+        local started = os.clock()
+        while humanoid.SeatPart and os.clock() - started < 1.5 do
+            task.wait()
+        end
+        task.wait(0.05)
+        if not humanoid.SeatPart and character.Parent and chassis.Parent then
+            character:PivotTo(doorCFrame(car, chassis))
+        end
+        exiting = false
+    end)
+end
+
+-- O DESCER do celular (MobileDrive) usa o mesmo caminho
+function HuntUI.TryExit()
+    tryExit()
 end
 
 local function tryReturn()
@@ -653,7 +775,7 @@ function HuntUI.ApplyLayout(touch)
         ui.back.Position = UDim2.new(0.5, 70, 1, -14)
         ui.back.AnchorPoint = Vector2.new(0, 1)
         ui.aim.Size = UDim2.new(0, 130, 0, 34)
-        ui.aim.Position = UDim2.new(0.5, 380, 1, -14)
+        ui.aim.Position = UDim2.new(0.5, -70, 1, -14) -- no lugar do DESCER (que some a pé)
     end
     layoutShootButton()
 end

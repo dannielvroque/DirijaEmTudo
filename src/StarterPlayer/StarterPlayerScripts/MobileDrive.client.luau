@@ -6,7 +6,7 @@
     - Polegar esquerdo: arrastar para os lados vira (analógico, a partir de onde o dedo encostou)
     - Polegar direito: pedais ACELERAR e RÉ (segurar)
     - DESCER sai do jipe para pegar bichos a pé (o botão de pular some enquanto dirige). Fica verde
-      com o jipe quase parado; o servidor confere a velocidade e põe o boneco ao lado da porta
+      com o jipe quase parado; o HuntUI confere a velocidade e põe o boneco ao lado da porta
 
     Só aparece sentado no jipe da corrida e com toque como entrada preferida. Os valores vão para o
     servidor pelo DriveInput (RunManager.SetDriveInput); teclado e controle continuam pelo assento.
@@ -137,7 +137,8 @@ local exitLabel = exit:FindFirstChildWhichIsA("TextLabel")
 exit.MouseButton1Click:Connect(function()
     local humanoid = localPlayer.Character and localPlayer.Character:FindFirstChildOfClass("Humanoid")
     if humanoid and humanoid.SeatPart then
-        Remotes.ExitVehicle:FireServer() -- o servidor avisa "Pare o jipe para descer" se estiver andando
+        -- Mesmo caminho do PC (HuntUI): confere a velocidade, solta do banco e leva para a porta
+        require(script.Parent:WaitForChild("HuntUI")).TryExit()
     end
 end)
 

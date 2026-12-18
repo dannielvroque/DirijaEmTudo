@@ -118,10 +118,7 @@ Remotes.DriveInput.OnServerEvent:Connect(function(player, throttle, steer)
     RunManager.SetDriveInput(player, throttle, steer)
 end)
 
--- Bichos: descer e voltar ao jipe (as bolhas são ligadas no AnimalManager.Init)
-Remotes.ExitVehicle.OnServerEvent:Connect(function(player)
-    RunManager.ExitVehicle(player)
-end)
+-- Bichos: voltar ao jipe (descer é no cliente, ver HuntUI; as bolhas são ligadas no AnimalManager.Init)
 
 Remotes.ReturnToVehicle.OnServerEvent:Connect(function(player)
     RunManager.ReturnToVehicle(player)
