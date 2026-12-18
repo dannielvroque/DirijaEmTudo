@@ -46,6 +46,13 @@ planeta de lava, Lua, cidade futurista, mundo radioativo, mundo de cristal, dime
 | Fundo do mar | Recifes, ruínas, cavernas, correntes; oxigênio, pressão, profundidade | Snorkel, veículo anfíbio, submarino |
 | Planeta alienígena | Cristais, meteoros, gravidade diferente, estradas futuristas | Propulsor, proteção espacial, nave |
 
+**Escopo por mundos (dono, 2026-12-18):** por enquanto só **o Jipe e os biomas do planeta Terra**. Os outros mundos
+ficam para **atualizações futuras do jogo** (conteúdo novo depois do lançamento). Depois, o jogo
+evolui por mundos: quem termina a Terra ganha a opção de começar um mundo novo (ex.: **Via Láctea**), do zero, com
+um veículo novo (ex.: **nave**). Mesma física, mesmos sistemas (upgrades, coleção, economia); muda o tipo de veículo
+e os biomas. **Aprovado pelo dono (2026-12-18):** a passagem de mundo é a **"Nova Viagem"** (o rebirth do jogo), com bônus
+permanente para quem recomeça. Enquanto só houver a Terra, a Nova Viagem recomeça a Terra com o bônus. O código já prevê `terrain = "land" / "water" / "space"` nos veículos.
+
 **Upgrades por bioma** (dão motivo para continuar melhorando mesmo depois de trocar de carro):
 Floresta: pneus de lama e guincho · Deserto: pneus de areia e radiador reforçado · Neve: pneus de inverno e
 aquecimento · Vulcão: proteção térmica · Oceano: snorkel e conversão anfíbia · Espaço: propulsor e proteção espacial.
@@ -271,6 +278,18 @@ espalham pela área. Proposta do Claude:
   (raycast + caixa livre) e só se não achar volta para a estrada. Física do carro não foi mexida.
 - **DriveEffects**: efeito de grama no campo (`Grass`/`LeafyGrass` → `grass`); raio sai 3 studs acima da
   roda para achar a água do vau.
+
+## Ideia do dono: acessórios da cabine (2026-12-18)
+
+Com a câmera interna, pequenos itens customizáveis no painel e na cabine que dão vontade de comprar:
+conta-giros diferentes, GPS no painel, e outros pequenos (proposta do Claude: bonequinho de mola no painel,
+dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos no painel, aromatizante).
+- Aparecem na câmera interna e também por fora (quem olha o jipe no pátio vê)
+- Comprados com moedas na aba Personalizar; alguns exclusivos com Robux (só cosmético, sem sorteio,
+  nunca vender sorte), dentro do equilíbrio aprovado
+- Data-driven (nova peça = entrada de config), poucas peças cada (desempenho)
+- O GPS pode ser útil de verdade quando o mapa aberto e os bichos existirem (seta para o bicho mais perto)
+- **Quando (dono, 2026-12-18):** fazer depois do mapa aberto e da loja, junto com a loja ou logo em seguida
 
 ## Planejado para quando o projeto estiver mais maduro
 
