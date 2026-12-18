@@ -5,6 +5,28 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/).
 
 ---
 
+## [Não lançado]
+
+QA da garagem (matriz completa em `docs/QA-garagem.md`, fotos em `docs/referencias-visuais/garagem-qa/`).
+
+### Corrigido
+- Rodas do jipe afundadas no elevador da garagem (o pivô do Model é o centro do chassi; a
+  `GarageView` agora soma o `groundOffset` que o `CarFactory` devolve)
+- Cabelo do motorista atravessando o teto: cabine de 3,0 para 3,7 studs
+- Galão do estágio Básico atravessando o estepe: vai para o teto
+- Estepe entrando no para-choque traseiro e cobrindo as lanternas com pneus grandes
+- Quebra-mato (Blindagem 5) atravessando os faroletes (Iluminação 3)
+- Giroflex (Iluminação 5) solto no ar; faixa dourada do estágio Máximo piscando sobre os frisos
+- Barra de nível dos upgrades sem os quadradinhos vazios (só aparecia o verde)
+- Ordem dos botões do menu, upgrades, cores e estágios podia embaralhar (faltava LayoutOrder)
+- Garagem no celular: cartão saindo da tela e faixa de evolução sobre o menu (a tela agora encolhe
+  para caber); analógico e botão de pular escondidos na garagem
+
+### Alterado
+- Nome do jogo no logo da garagem e no log do servidor: "Dirija por Tudo e Pegue Animais"
+
+---
+
 ## [0.3.0] - 2026-12-18 — Road Trip Simulator: etapas 0 e 1 (Floresta)
 Branch: `mvp_garagem`
 

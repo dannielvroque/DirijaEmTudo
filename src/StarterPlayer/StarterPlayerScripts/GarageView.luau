@@ -6,6 +6,7 @@
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = ReplicatedStorage:WaitForChild("Config")
@@ -42,6 +43,14 @@ local function freezeCharacter(frozen)
     end
 end
 
+-- Analógico e botão de pular do celular escondidos na garagem: o personagem fica parado
+-- e eles cobriam o menu. Só esconde a interface de toque; os controles continuam ligados,
+-- porque o servidor senta o personagem no carro antes de o cliente sair da garagem e,
+-- com o ControlModule desligado nesse momento, o carro não recebia o acelerador.
+local function setControlsEnabled(enabled)
+    GuiService.TouchControlsEnabled = enabled
+end
+
 -- Esconde o personagem só para este jogador enquanto está na garagem (ele fica atrás do carro)
 local function hideCharacter(hidden)
     local character = localPlayer.Character
@@ -53,9 +62,12 @@ local function hideCharacter(hidden)
     end
 end
 
+local displayGroundOffset = 0 -- altura do pivô (centro do chassi) acima do chão
+
+-- Rodas apoiadas no elevador: o pivô do carro é o centro do chassi, não o chão
 local function placeCar()
     if displayCar then
-        displayCar:PivotTo(CFrame.new(GarageConfig.displayPosition) * CFrame.Angles(0, angle, 0))
+        displayCar:PivotTo(CFrame.new(GarageConfig.displayPosition) * CFrame.Angles(0, angle, 0) * CFrame.new(0, displayGroundOffset, 0))
     end
 end
 
@@ -68,7 +80,9 @@ function GarageView.SetVehicle(state)
     if not state then return end
 
     local paint = CustomizationConfig.GetColor(state.colorId)
-    displayCar = CarFactory.Build(state.vehicleId, state.levels, { color = paint and paint.color })
+    local info
+    displayCar, info = CarFactory.Build(state.vehicleId, state.levels, { color = paint and paint.color })
+    displayGroundOffset = info.groundOffset
     displayCar.Name = "DisplayCar"
     placeCar()
     displayCar.Parent = visible and workspace or nil
@@ -81,6 +95,7 @@ function GarageView.Show()
         displayCar.Parent = workspace
     end
     freezeCharacter(true)
+    setControlsEnabled(false)
 
     local target = GarageConfig.displayPosition + Vector3.new(0, 2.6, 0)
     local eye = GarageConfig.displayPosition + GarageConfig.cameraOffset
@@ -100,6 +115,7 @@ function GarageView.Hide()
     RunService:UnbindFromRenderStep(CAMERA_BIND)
     workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
     freezeCharacter(false)
+    setControlsEnabled(true)
     hideCharacter(false)
     if displayCar then
         displayCar.Parent = nil
@@ -110,6 +126,7 @@ localPlayer.CharacterAdded:Connect(function()
     if visible then
         task.wait(0.5)
         freezeCharacter(true)
+        setControlsEnabled(false)
     end
 end)
 

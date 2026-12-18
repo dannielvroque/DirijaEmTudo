@@ -174,11 +174,14 @@ function UIStyle.LevelBar(parent, segments, props)
     layout.Padding = UDim.new(0, 3)
     layout.Parent = bar
 
+    -- Segmento vazio mais escuro que a linha (PanelLight): senão some e não dá para ver
+    -- quantos níveis faltam
+    local emptyColor = UIStyle.Colors.Panel
     local cells = {}
     for i = 1, segments do
         local cell = Instance.new("Frame")
         cell.Size = UDim2.new(1 / segments, -3, 1, 0)
-        cell.BackgroundColor3 = UIStyle.Colors.PanelLight
+        cell.BackgroundColor3 = emptyColor
         cell.Parent = bar
         UIStyle.Corner(cell, 3)
         cells[i] = cell
@@ -186,7 +189,7 @@ function UIStyle.LevelBar(parent, segments, props)
 
     local function set(level)
         for i, cell in ipairs(cells) do
-            cell.BackgroundColor3 = i <= level and UIStyle.Colors.Green or UIStyle.Colors.PanelLight
+            cell.BackgroundColor3 = i <= level and UIStyle.Colors.Green or emptyColor
         end
     end
     return bar, set
@@ -214,6 +217,38 @@ function UIStyle.ProgressBar(parent, color, props)
         fill.Size = UDim2.new(math.clamp(ratio, 0, 1), 0, 1, 0)
     end
     return bar, set
+end
+
+-- Escala a tela inteira para caber em telas menores que a de referência (celular).
+-- A interface é desenhada em pixels para ~refWidth x refHeight; acima disso fica em 1.
+function UIStyle.AutoScale(screenGui, refWidth, refHeight)
+    local scale = Instance.new("UIScale")
+    scale.Name = "AutoScale"
+    scale.Parent = screenGui
+
+    local function update()
+        local camera = workspace.CurrentCamera
+        if not camera then return end
+        local viewport = camera.ViewportSize
+        if viewport.X <= 1 or viewport.Y <= 1 then return end
+        -- ViewportSize inclui a barra do topo do Roblox; a interface fica abaixo dela
+        local inset = game:GetService("GuiService"):GetGuiInset()
+        local height = viewport.Y - inset.Y
+        scale.Scale = math.clamp(math.min(viewport.X / refWidth, height / refHeight), 0.4, 1)
+    end
+
+    local cameraConnection = nil
+    local function watchCamera()
+        if cameraConnection then cameraConnection:Disconnect() end
+        local camera = workspace.CurrentCamera
+        if camera then
+            cameraConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(update)
+        end
+        update()
+    end
+    workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
+    watchCamera()
+    return scale
 end
 
 -- Entrada com "pulo" (para cartões e letreiros)

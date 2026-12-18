@@ -233,7 +233,9 @@ function BODIES.jipe(ctx, dims, config, opts)
     local cabinFront, cabinBack = 1.0, -3.4
     local cabinLength = cabinFront - cabinBack
     local cabinMid = (cabinFront + cabinBack) / 2
-    local roofY = beltLine + 3.0
+    -- Altura da cabine: cabeça e cabelo do motorista sentado cabem sob o teto
+    local cabinHeight = 3.7
+    local roofY = beltLine + cabinHeight
     local rackY = roofY + 0.55
     local front = LENGTH / 2
 
@@ -244,15 +246,15 @@ function BODIES.jipe(ctx, dims, config, opts)
     -- Cabine: colunas, teto e vidros (janelas laterais abertas para ver o motorista)
     for _, x in ipairs({ -(WIDTH / 2 - 0.15), WIDTH / 2 - 0.15 }) do
         for _, z in ipairs({ cabinFront, -1.2, cabinBack }) do
-            box(ctx, "Pillar", Vector3.new(0.3, 3.0, 0.3), CFrame.new(x, beltLine + 1.5, z), paint, mat)
+            box(ctx, "Pillar", Vector3.new(0.3, cabinHeight, 0.3), CFrame.new(x, beltLine + cabinHeight / 2, z), paint, mat)
         end
         box(ctx, "Mirror", Vector3.new(0.5, 0.4, 0.25), CFrame.new(x * 1.12, beltLine + 0.5, cabinFront + 0.2), C.Dark)
     end
     box(ctx, "Roof", Vector3.new(WIDTH, 0.3, cabinLength + 0.3), CFrame.new(0, roofY, cabinMid), paint, mat)
-    local windshield = box(ctx, "Windshield", Vector3.new(WIDTH - 0.6, 2.7, 0.12),
-        CFrame.new(0, beltLine + 1.45, cabinFront + 0.05) * CFrame.Angles(math.rad(-8), 0, 0), C.Glass, Enum.Material.Glass)
+    local windshield = box(ctx, "Windshield", Vector3.new(WIDTH - 0.6, cabinHeight - 0.3, 0.12),
+        CFrame.new(0, beltLine + cabinHeight / 2 - 0.05, cabinFront + 0.05) * CFrame.Angles(math.rad(-8), 0, 0), C.Glass, Enum.Material.Glass)
     windshield.Transparency = 0.4
-    local rearGlass = box(ctx, "RearWindow", Vector3.new(WIDTH - 0.6, 2.4, 0.12), CFrame.new(0, beltLine + 1.5, cabinBack - 0.05), C.Glass, Enum.Material.Glass)
+    local rearGlass = box(ctx, "RearWindow", Vector3.new(WIDTH - 0.6, cabinHeight - 0.6, 0.12), CFrame.new(0, beltLine + cabinHeight / 2, cabinBack - 0.05), C.Glass, Enum.Material.Glass)
     rearGlass.Transparency = 0.4
 
     -- Portas: frisos e maçanetas
@@ -311,10 +313,13 @@ function BODIES.jipe(ctx, dims, config, opts)
         end
     end
     if level("blindagem") >= 5 then
-        for _, x in ipairs({ -1.6, 1.6 }) do
+        -- Postes por fora dos faroletes da Iluminação 3+ e dos faróis redondos
+        -- (em x = ±1,6 eles atravessavam os faroletes)
+        local postX = WIDTH / 2 - 0.1
+        for _, x in ipairs({ -postX, postX }) do
             cylinder(ctx, "BullBarPost", 1.4, 0.25, CFrame.new(x, base + 0.95, front + 0.75) * VERTICAL, C.Dark)
         end
-        cylinder(ctx, "BullBarTop", 3.5, 0.25, CFrame.new(0, base + 1.65, front + 0.75), C.Dark)
+        cylinder(ctx, "BullBarTop", postX * 2 + 0.25, 0.25, CFrame.new(0, base + 1.65, front + 0.75), C.Dark)
     end
     if level("blindagem") >= 8 then
         for _, x in ipairs({ -(WIDTH / 2 + 0.06), WIDTH / 2 + 0.06 }) do
@@ -335,8 +340,9 @@ function BODIES.jipe(ctx, dims, config, opts)
     -- Snorkel (estágio Off-Road+): tubo subindo pela coluna até o teto
     if stage >= 3 then
         local x = WIDTH / 2 + 0.25
-        box(ctx, "SnorkelPipe", Vector3.new(0.35, 3.0, 0.35), CFrame.new(x, beltLine + 0.9, cabinFront - 0.1), C.Dark)
-        box(ctx, "SnorkelHead", Vector3.new(0.45, 0.5, 0.7), CFrame.new(x, beltLine + 2.55, cabinFront + 0.1), C.Dark)
+        local pipeHeight = cabinHeight
+        box(ctx, "SnorkelPipe", Vector3.new(0.35, pipeHeight, 0.35), CFrame.new(x, beltLine - 0.6 + pipeHeight / 2, cabinFront - 0.1), C.Dark)
+        box(ctx, "SnorkelHead", Vector3.new(0.45, 0.5, 0.7), CFrame.new(x, beltLine - 0.45 + pipeHeight, cabinFront + 0.1), C.Dark)
     end
 
     -- Traseira: para-choque, lanternas quadradas e estepe na porta
@@ -345,7 +351,9 @@ function BODIES.jipe(ctx, dims, config, opts)
         box(ctx, "TaillightFrame", Vector3.new(0.75, 0.75, 0.12), CFrame.new(x, base + 1.05, -front - 0.05), C.Dark)
         light(ctx, "Taillight", Vector3.new(0.55, 0.55, 0.12), CFrame.new(x, base + 1.05, -front - 0.08), C.Taillight)
     end
-    local spare = CFrame.new(0, base + 1.5, -front - 0.55) * ALONG_Z
+    -- Estepe apoiado logo acima do para-choque: não entra nele e, como o círculo afina
+    -- embaixo, as lanternas continuam à mostra mesmo com os pneus no máximo
+    local spare = CFrame.new(0, base + 0.55 + dims.radius, -front - 0.55) * ALONG_Z
     cylinder(ctx, "SpareTire", 0.8, dims.radius * 2, spare, C.Tire)
     cylinder(ctx, "SpareRim", 0.85, dims.radius * 1.2, spare, C.Dark)
     cylinder(ctx, "SpareHub", 0.9, dims.radius * 0.45, spare, C.Chrome, Enum.Material.Metal)
@@ -368,7 +376,8 @@ function BODIES.jipe(ctx, dims, config, opts)
     -- Máximo: detalhes dourados e luz embaixo do carro
     if stage >= 5 then
         for _, x in ipairs({ -(WIDTH / 2 + 0.04), WIDTH / 2 + 0.04 }) do
-            box(ctx, "GoldStripe", Vector3.new(0.06, 0.2, LENGTH - 1), CFrame.new(x, base + 1.45, 0), C.Yellow, Enum.Material.Neon)
+            -- Acima das maçanetas; o topo não coincide com o dos frisos das portas (piscava)
+            box(ctx, "GoldStripe", Vector3.new(0.06, 0.16, LENGTH - 1), CFrame.new(x, base + 1.5, 0), C.Yellow, Enum.Material.Neon)
         end
         local glow = box(ctx, "Underglow", Vector3.new(WIDTH - 0.6, 0.1, LENGTH - 1.5), CFrame.new(0, base - 0.05, 0), C.Yellow, Enum.Material.Neon)
         glow.Transparency = 0.3
@@ -383,12 +392,15 @@ function BODIES.jipe(ctx, dims, config, opts)
     return {
         engine = CFrame.new(0, beltLine - 0.45, (front + cabinFront) / 2),
         rear = CFrame.new(0, topY, cabinBack + 1.3),
-        -- Sem bagageiro, o galão fica na traseira, ao lado do estepe
-        tank = opts.hasRack and CFrame.new(1.3, topY, cabinBack + 0.9) or CFrame.new(-1.75, base + 0.5, -front - 0.75),
+        -- Galão no teto, atrás (no bagageiro quando houver). Na traseira ele atravessava o
+        -- estepe e cobria a lanterna: não há espaço livre ao lado do estepe.
+        tank = CFrame.new(1.3, topY, cabinBack + 0.9),
         top = CFrame.new(0, topY, cabinMid),
         roof = CFrame.new(0, topY, cabinFront - 0.2),
         front = CFrame.new(0, base + 0.3, front + 0.75),
-        -- Assento baixo: o personagem sentado mede ~3,2 studs e a cabeça precisa caber sob o teto
+        -- Assento baixo: o personagem sentado mede ~4,1 studs do assento ao topo do cabelo
+        -- e precisa caber sob o teto (folga de ~0,2 stud com cabelo comum). O assento fica onde
+        -- sempre esteve para não mexer no equilíbrio do carro na corrida.
         seat = CFrame.new(1.1, base + 0.6, -0.6),
         sideY = base + 0.8,
     }
@@ -652,7 +664,8 @@ local WIDTH_PER_TIRE_LEVEL = 0.06
 -- ==================== API ====================
 
 -- Monta o veículo com o visual dos upgrades. options.color = cor da pintura (Color3).
--- Retorna o Model (PrimaryPart = Chassis, pivô no chão) e { chassis, tires = { {part, front} }, stats, stage }.
+-- Retorna o Model (PrimaryPart = Chassis, pivô no centro do chassi) e
+-- { chassis, tires = { {part, front} }, stats, stage, groundOffset } (groundOffset = altura do pivô acima do chão).
 -- O assento do motorista é o Attachment "SeatSpot" no chassi.
 function CarFactory.Build(vehicleId, levels, options)
     options = options or {}
@@ -722,7 +735,8 @@ function CarFactory.Build(vehicleId, levels, options)
             light(ctx, "RoofLight", Vector3.new(0.75, 0.32, 0.2), mounts.roof * CFrame.new(x, 0.2, 0.2), C.White)
         end
         if lightsLevel >= 5 then
-            for _, x in ipairs({ -(width / 2 + 0.3), width / 2 + 0.3 }) do
+            -- Encostados nas pontas da barra (antes ficavam soltos no ar, 0,1 stud afastados)
+            for _, x in ipairs({ -(width / 2 + 0.2), width / 2 + 0.2 }) do
                 light(ctx, "Beacon", Vector3.new(0.4, 0.4, 0.4), mounts.roof * CFrame.new(x, 0.25, 0), C.Amber)
             end
         end
@@ -743,8 +757,11 @@ function CarFactory.Build(vehicleId, levels, options)
         table.insert(tires, { part = tire, front = spot[4] })
     end
 
-    model.WorldPivot = CFrame.new(0, 0, 0)
-    return model, { chassis = chassis, tires = tires, radius = radius, stats = stats, stage = stage }
+    -- Pivô do Model = centro do chassi (com PrimaryPart, Model.WorldPivot é ignorado).
+    -- O RunManager solta o carro a partir desse pivô; quem quer o carro apoiado no chão
+    -- (a garagem) soma groundOffset: altura do centro do chassi acima do chão.
+    local groundOffset = chassis.Position.Y
+    return model, { chassis = chassis, tires = tires, radius = radius, stats = stats, stage = stage, groundOffset = groundOffset }
 end
 
 return CarFactory
