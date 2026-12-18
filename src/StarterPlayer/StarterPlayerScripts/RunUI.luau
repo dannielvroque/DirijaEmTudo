@@ -172,6 +172,11 @@ local function createHud(screenGui)
     stunt.Parent = hud
     ui.stunt = stunt
     ui.stuntText = UIStyle.Label(stunt, { text = "", size = 40, color = C.Gold, dims = UDim2.new(1, 0, 0, 46), pos = UDim2.new(0, 0, 0, 0), strokeThickness = 3 })
+    -- Texto encolhe para caber (vários truques no mesmo pulo, tela de celular)
+    ui.stuntText.TextScaled = true
+    local maxSize = Instance.new("UITextSizeConstraint")
+    maxSize.MaxTextSize = 40
+    maxSize.Parent = ui.stuntText
     ui.stuntMoney = UIStyle.Label(stunt, { text = "", size = 28, color = C.Money, dims = UDim2.new(1, 0, 0, 32), pos = UDim2.new(0, 0, 0, 46), strokeThickness = 3 })
     local comboPill = pill(stunt, { color = C.Purple, dims = UDim2.new(0, 170, 0, 34), pos = UDim2.new(0.5, 0, 0, 82), anchor = Vector2.new(0.5, 0), radius = 17 })
     ui.comboPill = comboPill
@@ -220,6 +225,11 @@ local function applyHudLayout(touch)
         ui.cameraButton.AnchorPoint = Vector2.new(1, 1)
         -- A dica encostava no Guincho em telas estreitas; no celular os botões já dizem o que fazem
         ui.hint.Visible = false
+        -- Manobra no meio da tela (no alto ficava em cima de "MONSTRO PERTO" e do combustível)
+        ui.stunt.Size = UDim2.new(0, 440, 0, 120)
+        ui.stunt.Position = UDim2.new(0.5, 0, 0.5, 0)
+        ui.toast.Size = UDim2.new(0, 440, 0, 36)
+        ui.toast.Position = UDim2.new(0.5, 0, 0.33, 0) -- longe dos botões de baixo e da direita
         HuntUI.ApplyLayout(true)
     else
         -- O layout de PC cabe em 1100×600; janela menor (ou celular com teclado) encolhe tudo junto
@@ -238,6 +248,10 @@ local function applyHudLayout(touch)
         ui.cameraButton.Position = UDim2.new(0.5, 70, 1, -14)
         ui.cameraButton.AnchorPoint = Vector2.new(0, 1)
         ui.hint.Visible = true
+        ui.stunt.Size = UDim2.new(0, 640, 0, 120)
+        ui.stunt.Position = UDim2.new(0.5, 0, 0.3, 0)
+        ui.toast.Size = UDim2.new(0, 640, 0, 40)
+        ui.toast.Position = UDim2.new(0.5, 0, 0.6, 0)
         HuntUI.ApplyLayout(false)
     end
 end

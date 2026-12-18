@@ -80,7 +80,7 @@ local function build(entry)
     newPart(model, "Cloth", Vector3.new(3.6, 2.4, 0.12), frame * CFrame.new(side * 1.85, 7.7, 0), color, Enum.Material.Fabric)
 
     local gui = Instance.new("BillboardGui")
-    gui.Size = UDim2.fromOffset(200, 40)
+    gui.Size = UDim2.fromScale(12, 2) -- em studs: longe fica pequeno (no celular não tapa a estrada)
     gui.StudsOffsetWorldSpace = Vector3.new(0, 6.2, 0) -- acima do mastro
     gui.MaxDistance = FLAGS.nameDistance
     gui.LightInfluence = 0
