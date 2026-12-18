@@ -345,6 +345,11 @@ visível (comprado direto, não sorteado), 2x moedas, enfeites do cercado.
 - **2026-12-18**: o dono mudou o nome do jogo para **Dirija por Tudo e Pegue Animais**, refletindo os
   bichos da estrada como segundo pilar (dirigir + colecionar). Pasta/repositório continuam `DirijaEmTudo`.
 
+- **2026-12-18**: física do jipe refeita na branch `ajuste-carro` a partir do playtest do dono (câmera virada,
+  rodas da frente moles, carro solto): assento de frente para a estrada, direção rígida, suspensão com molas,
+  rodas com colisor esférico sem quique, lastro baixo e motor sem tranco. Regras na skill `dirija-jipe-fisica`
+  (`docs/skills/dirija-jipe-fisica.md`). Medido: 0 capotagens em 3 largadas (antes 4 em 12).
+
 ## Notas técnicas (aprendidas na implementação)
 
 - `Lighting.Technology` (Future/ShadowMap/Voxel) foi **descontinuado** e some do Studio. O equivalente ao Future é

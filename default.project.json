@@ -8,7 +8,8 @@
       "$path": "src/Workspace",
       "$ignoreUnknownInstances": true,
       "$properties": {
-        "ExpandedTerrain": "Enabled"
+        "ExpandedTerrain": "Enabled",
+        "PhysicsSteppingMethod": "Fixed"
       },
       "Terrain": {
         "$className": "Terrain",

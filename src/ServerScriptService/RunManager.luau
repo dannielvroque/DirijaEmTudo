@@ -37,14 +37,25 @@ local CAR_GROUP = "Cars"
 local RUN = {
     recordKey = "pista",               -- chave em data.records
     spawnAfterRun = CFrame.new(0, 4, -18),
-    dropHeight = 2,                    -- o carro nasce um pouco acima do chão e assenta
+    dropHeight = 0.5,                  -- o carro nasce com as rodas um pouco acima do chão e assenta
+    -- Suspensão (studs e massas do Roblox)
+    hubMass = 2,                       -- massa do cubo de cada roda
+    suspensionSag = 0.35,              -- quanto a mola comprime só com o peso do carro
+    suspensionDroop = 0.7,             -- quanto a roda desce quando o carro sobe
+    suspensionBump = 0.6,              -- quanto a roda sobe num tronco antes de bater no limite
+    suspensionDampingRatio = 0.55,     -- 1 = sem quicar; menor = mais macio
+    springTop = 2,                     -- altura do topo da mola acima do centro da roda
+    ballastMass = 30,                  -- peso baixo que segura o jipe em pé
+    driverMass = 14,                   -- massa aproximada do avatar sentado (medida no Studio)
+    ballastHeight = 0.6,               -- altura do peso em relação ao centro da roda (1 = no eixo)
     fuelIdleRate = 0.15,               -- consumo parado (em relação ao consumo andando)
     maxSeconds = 240,
     fallBelow = -25,                   -- abaixo do chão da pista = caiu
     progressInterval = 0.2,
     coinRadius = 4.5,                  -- distância do centro do carro para pegar a moeda
     motorRadPerSecond = 11,            -- velocidade angular das rodas no speed 1
-    motorTorque = 25000,
+    motorTorque = 14000,               -- forte demais empina o jipe e ajuda a capotar no impacto
+    motorMaxAcceleration = 50,         -- rad/s²: arrancada sem tranco
     steerMaxAngle = 30,                -- graus
     steerSpeed = 4,                    -- rad/s com que as rodas da frente viram
     uprightTorquePerSuspension = 6000, -- força que mantém o carro em pé, por ponto de suspensão
@@ -95,18 +106,94 @@ local function driveHinge(base, tire)
     hinge.Attachment1 = attachAt(tire, axle)
     hinge.ActuatorType = Enum.ActuatorType.Motor
     hinge.MotorMaxTorque = RUN.motorTorque
+    hinge.MotorMaxAcceleration = RUN.motorMaxAcceleration
     hinge.AngularVelocity = 0
     hinge.Parent = base
     return hinge
 end
 
--- Roda dianteira: motor preso direto no chassi; para virar, gira o attachment do chassi no eixo
--- vertical (ver tickRun). Sem peça intermediária: uma "manga de eixo" leve demais perto da roda
--- deixava as rodas da frente balançando (direção mole).
-local function steeringWheel(chassis, tire)
-    local hinge = driveHinge(chassis, tire)
-    local axle = hinge.Attachment0
-    return hinge, { attachment = axle, base = axle.CFrame, angle = 0 }
+-- Roda com suspensão: cubo invisível que desliza na vertical (PrismaticConstraint) segurado por
+-- uma mola (SpringConstraint); a roda gira no cubo (motor). O cubo tem massa de verdade: peça leve
+-- demais ligada a uma roda pesada deixa a roda balançando (já aconteceu com a antiga manga de eixo).
+-- Retorna o motor e o attachment do chassi que a direção gira (eixo X dele aponta para cima).
+local function suspendedWheel(chassis, tire, springLoad)
+    local hub = Instance.new("Part")
+    hub.Name = "Hub_" .. tire.Name
+    hub.Size = Vector3.one
+    hub.Transparency = 1
+    hub.CanCollide = false
+    hub.CanQuery = false
+    hub.CanTouch = false
+    hub.CustomPhysicalProperties = PhysicalProperties.new(RUN.hubMass, 0.3, 0)
+    hub.CollisionGroup = CAR_GROUP
+    hub.CFrame = CFrame.new(tire.Position)
+    hub.Parent = tire.Parent
+
+    -- Eixo X dos attachments apontando para cima: o cubo só sobe e desce
+    local vertical = CFrame.new(tire.Position) * CFrame.Angles(0, 0, math.rad(90))
+    local slide = Instance.new("PrismaticConstraint")
+    slide.Attachment0 = attachAt(chassis, vertical)
+    slide.Attachment1 = attachAt(hub, vertical)
+    slide.LimitsEnabled = true
+    slide.LowerLimit = -RUN.suspensionDroop
+    slide.UpperLimit = RUN.suspensionBump
+    slide.Parent = chassis
+
+    -- Mola presa acima da roda; comprimida o bastante para segurar o carro na altura de projeto
+    local stiffness = springLoad / RUN.suspensionSag
+    local sprungMass = springLoad / Workspace.Gravity
+    local spring = Instance.new("SpringConstraint")
+    spring.Attachment0 = attachAt(chassis, CFrame.new(tire.Position + Vector3.new(0, RUN.springTop, 0)))
+    spring.Attachment1 = slide.Attachment1
+    spring.Stiffness = stiffness
+    spring.Damping = 2 * RUN.suspensionDampingRatio * math.sqrt(stiffness * sprungMass)
+    spring.FreeLength = RUN.springTop + RUN.suspensionSag
+    spring.MaxForce = math.huge
+    spring.Parent = chassis
+
+    -- Quem encosta no chão é uma esfera invisível: cilindro tem quina viva, "tropeça" em tronco e
+    -- quica. O pneu desenhado vira só visual, soldado à esfera (gira junto).
+    local roller = Instance.new("Part")
+    roller.Name = "Roller_" .. tire.Name
+    roller.Shape = Enum.PartType.Ball
+    roller.Size = Vector3.one * tire.Size.Y
+    roller.Transparency = 1
+    roller.CanQuery = false
+    roller.CanTouch = false
+    roller.CustomPhysicalProperties = PhysicalProperties.new(
+        tire.CustomPhysicalProperties.Density, tire.CustomPhysicalProperties.Friction, 0, 2, 100)
+    roller.CollisionGroup = CAR_GROUP
+    roller.CFrame = tire.CFrame
+    roller.Parent = tire.Parent
+    tire.CanCollide = false
+    tire.Massless = true
+    local tireWeld = Instance.new("WeldConstraint")
+    tireWeld.Part0 = roller
+    tireWeld.Part1 = tire
+    tireWeld.Parent = roller
+
+    return driveHinge(hub, roller), slide.Attachment0
+end
+
+-- Peso baixo e invisível no chassi: centro de massa perto do chão, o jipe capota menos
+local function addBallast(chassis, wheelCenterY)
+    local ballast = Instance.new("Part")
+    ballast.Name = "Ballast"
+    ballast.Size = Vector3.new(2, 0.4, 4)
+    ballast.Transparency = 1
+    ballast.CanCollide = false
+    ballast.CanQuery = false
+    ballast.CanTouch = false
+    local volume = ballast.Size.X * ballast.Size.Y * ballast.Size.Z
+    ballast.CustomPhysicalProperties = PhysicalProperties.new(RUN.ballastMass / volume, 0.3, 0)
+    ballast.CollisionGroup = CAR_GROUP
+    ballast.CFrame = CFrame.new(chassis.Position.X, wheelCenterY * RUN.ballastHeight, chassis.Position.Z)
+    ballast.Parent = chassis.Parent
+
+    local weld = Instance.new("WeldConstraint")
+    weld.Part0 = chassis
+    weld.Part1 = ballast
+    weld.Parent = ballast
 end
 
 -- Mantém o carro em pé com força proporcional à suspensão (suspensão fraca = capota mais fácil)
@@ -124,7 +211,8 @@ local function addStability(chassis, suspension)
     align.PrimaryAxis = Vector3.yAxis
     align.Attachment0 = up
     align.MaxTorque = RUN.uprightTorquePerSuspension * suspension
-    align.Responsiveness = 8
+    align.Responsiveness = 12
+    align.MaxAngularVelocity = 4 -- ajuda a endireitar sem dar trancos que viram saltos
     align.Parent = chassis
 end
 
@@ -132,7 +220,6 @@ end
 local function buildCar(player, state)
     local car, info = CarFactory.Build(state.vehicleId, state.levels, { color = GarageManager.GetPaint(state) })
     car.Name = "Car_" .. player.UserId
-    car:PivotTo(CFrame.new(TrackLayout.ToWorld(0, 0) + Vector3.new(0, surfaceY + RUN.dropHeight, 0)))
 
     for _, descendant in ipairs(car:GetDescendants()) do
         if descendant:IsA("BasePart") then
@@ -162,17 +249,35 @@ local function buildCar(player, state)
     seatWeld.Part1 = seat
     seatWeld.Parent = seat
 
-    -- Rodas da frente viram; todas têm motor
-    local driveHinges, steerHinges = {}, {}
+    -- Centro de massa baixo (com o carro ainda na altura de projeto: chão em y = 0)
+    addBallast(chassis, info.radius)
+
+    -- Peso que cada mola segura: tudo que tem massa e não é roda, dividido pelas rodas.
+    -- (AssemblyMass ainda não vale aqui: o carro só entra no Workspace no fim.)
+    local isTire = {}
     for _, wheel in ipairs(info.tires) do
-        if wheel.front then
-            local drive, steer = steeringWheel(chassis, wheel.part)
-            table.insert(driveHinges, drive)
-            table.insert(steerHinges, steer)
-        else
-            table.insert(driveHinges, driveHinge(chassis, wheel.part))
+        isTire[wheel.part] = true
+    end
+    local sprungMass = RUN.driverMass -- o personagem sentado entra na mesma montagem do chassi
+    for _, part in ipairs(car:GetDescendants()) do
+        if part:IsA("BasePart") and not part.Massless and not isTire[part] then
+            sprungMass += part:GetMass()
         end
     end
+    local springLoad = sprungMass * Workspace.Gravity / #info.tires
+
+    -- Rodas da frente viram; todas têm motor e suspensão
+    local driveHinges, steerHinges = {}, {}
+    for _, wheel in ipairs(info.tires) do
+        local drive, mount = suspendedWheel(chassis, wheel.part, springLoad)
+        table.insert(driveHinges, drive)
+        if wheel.front then
+            table.insert(steerHinges, { attachment = mount, base = mount.CFrame, angle = 0 })
+        end
+    end
+
+    -- Só agora leva o carro para a largada (as peças acima foram montadas com o chão em y = 0)
+    car:PivotTo(CFrame.new(TrackLayout.ToWorld(0, 0) + Vector3.new(0, surfaceY + info.groundOffset + RUN.dropHeight, 0)))
 
     addStability(chassis, state.stats.suspension)
 
@@ -397,7 +502,8 @@ local function tickRun(run, dt)
         local angle = wheel.angle + math.clamp(target - wheel.angle, -step, step)
         if angle ~= wheel.angle then
             wheel.angle = angle
-            wheel.attachment.CFrame = wheel.base * CFrame.Angles(0, angle, 0)
+            -- O X do attachment da suspensão aponta para cima: girar nele vira a roda
+            wheel.attachment.CFrame = wheel.base * CFrame.Angles(angle, 0, 0)
         end
     end
 
