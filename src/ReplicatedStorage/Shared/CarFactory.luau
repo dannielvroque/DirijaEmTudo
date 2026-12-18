@@ -507,7 +507,7 @@ function BODIES.jipe(ctx, dims, config, opts)
             -- Acima das maçanetas; o topo não coincide com o dos frisos das portas (piscava)
             box(ctx, "GoldStripe", Vector3.new(0.06, 0.16, LENGTH - 1), CFrame.new(x, base + 1.5, 0), C.Yellow, Enum.Material.Neon)
         end
-        local glow = box(ctx, "Underglow", Vector3.new(WIDTH - 0.6, 0.1, LENGTH - 1.5), CFrame.new(0, base - 0.05, 0), C.Yellow, Enum.Material.Neon)
+        local glow = box(ctx, "Underglow", Vector3.new(WIDTH - 0.6, 0.1, LENGTH - 1.5), CFrame.new(0, base - 0.08, 0), C.Yellow, Enum.Material.Neon) -- abaixo do topo das longarinas (piscava)
         glow.Transparency = 0.3
     end
 
