@@ -96,3 +96,18 @@ de Bolhas no lugar da arma real). Não copiar nomes, personagens, artes ou telas
 Planta do começo do mapa: **5 bases (cercadinhos) em fila**, uma ao lado da outra, todas de frente para um
 **pátio em funil ("início da rua")** que afunila até a **linha vermelha = largada**. Dali sai a rua que vai para a
 Floresta e depois para os outros biomas. Sem praça central.
+
+## bases/ — fase "as bases" implementada (2026-12-18)
+
+Fotos e vídeo do teste no Studio (5 bases cheias: o jogador + 4 jogadores de teste):
+- `01-bases-de-cima.jpg` e `02-bases-de-frente-funil-largada.jpg` — as 5 bases em fila, o funil e o arco LARGADA
+  (comparar com o croqui `12-croqui-bases-e-inicio-da-rua.jpg`)
+- `03-base-cheia-tamanhos-e-etiquetas.jpg` — cercadinho com bichos de tamanhos diferentes (Pequeno ao lado de
+  Colossal) e as etiquetas "$X/s"; `19-placa-nome-e-renda.jpg` — placa da base com nome e renda total
+- `04-base-do-jogador-pc.jpg` e `11-de-volta-na-base-ranking.jpg` — HUD da base: LOJA, DIÁRIA, DIRIGIR, ranking
+- `05` a `07` — Loja com a câmera no jipe real; compra e pintura aparecendo no jipe na hora
+- `08` a `10` — saindo da base pelo funil, distância contando só depois da largada, fim da viagem de volta à base
+- `12` a `14` — tela "Enquanto você estava fora" (1h30, teto de 2 h) e coleta
+- `15` a `18` — iPhone 14 e Galaxy A06 deitados (base e Loja)
+- `20-streaming-camera-interna.jpg` — teste do StreamingEnabled (câmera interna seguindo o jipe)
+- Vídeo (não versionado, 43 MB): `video-loja-sair-da-base-ate-a-largada-e-voltar.mp4`

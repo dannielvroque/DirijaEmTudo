@@ -48,7 +48,7 @@ local function label(entry)
     local gui = Instance.new("BillboardGui")
     gui.Name = "IncomeTag"
     gui.Size = UDim2.fromOffset(140, 40)
-    gui.StudsOffsetWorldSpace = Vector3.new(0, animal.height * size.scale + 1.2, 0)
+    gui.StudsOffsetWorldSpace = Vector3.new(0, animal.height * size.scale * BasesConfig.PenAnimalScale + 1.2, 0)
     gui.AlwaysOnTop = false
     gui.MaxDistance = BasesConfig.LabelMaxDistance
     gui.LightInfluence = 0
@@ -100,9 +100,10 @@ local function buildPen(pen)
         if i > BasesConfig.MaxShownAnimals then break end
         local config = AnimalsConfig.Animals[entry.a]
         if config then
-            local scale = AnimalsConfig.GetSize(entry.s).scale
+            local scale = AnimalsConfig.GetSize(entry.s).scale * BasesConfig.PenAnimalScale
             local model, parts = AnimalModel.Build(entry.a, entry.v, entry.s)
             model.Name = "PenAnimal"
+            model:ScaleTo(model:GetScale() * BasesConfig.PenAnimalScale)
             local radius = math.max(config.radius * scale, 1)
             local animal = {
                 model = model, radius = radius, height = config.height * scale,
@@ -162,6 +163,26 @@ local function setMode(pen, mode)
     end
 end
 
+-- Jipe estacionado longe: esconde as miudezas só neste cliente (LocalTransparencyModifier)
+local function setJeepDetail(pen, jeep, detailed)
+    if pen.jeep ~= jeep then
+        pen.jeep, pen.jeepDetailed, pen.jeepSmall = jeep, true, nil
+    end
+    if not jeep or pen.jeepDetailed == detailed then return end
+    if not pen.jeepSmall then
+        pen.jeepSmall = {}
+        for _, part in ipairs(jeep:GetDescendants()) do
+            if part:IsA("BasePart") and math.max(part.Size.X, part.Size.Y, part.Size.Z) < BasesConfig.JeepDetailSize then
+                table.insert(pen.jeepSmall, part)
+            end
+        end
+    end
+    pen.jeepDetailed = detailed
+    for _, part in ipairs(pen.jeepSmall) do
+        part.LocalTransparencyModifier = detailed and 0 or 1
+    end
+end
+
 local function checkDistances()
     local camera = Workspace.CurrentCamera
     if not camera then return end
@@ -176,6 +197,9 @@ local function checkDistances()
             else
                 setMode(pen, "anim")
             end
+            local jeep = pen.plot:FindFirstChild("Jeep")
+            local near = jeep ~= nil and (jeep:GetPivot().Position - eye).Magnitude <= BasesConfig.JeepDetailRadius
+            setJeepDetail(pen, jeep, near)
         end
     end
 end

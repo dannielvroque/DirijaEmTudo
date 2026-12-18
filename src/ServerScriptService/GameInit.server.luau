@@ -53,7 +53,13 @@ BaseManager.Init()
 -- Nasce ao lado do jipe, na própria base; não colide com carros nem com os outros personagens
 local function onCharacterAdded(player, character)
     RunManager.SetupCharacter(character)
-    character:PivotTo(BaseManager.SpawnCFrame(player))
+    -- O Roblox põe o personagem no SpawnLocation logo depois do CharacterAdded: espera o corpo
+    -- existir e leva para a base no quadro seguinte
+    character:WaitForChild("HumanoidRootPart", 10)
+    task.wait()
+    if character.Parent then
+        character:PivotTo(BaseManager.SpawnCFrame(player))
+    end
     local humanoid = character:WaitForChild("Humanoid", 10)
     if humanoid then
         humanoid.Died:Connect(function()

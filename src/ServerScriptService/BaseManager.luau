@@ -126,6 +126,10 @@ local function placeJeep(plot, state, ownerId)
             descendant.Anchored = true
             descendant.CollisionGroup = CAR_GROUP
             descendant.CanTouch = false
+            -- Miudezas sem sombra (parado, a sombra delas não aparece e custa no celular)
+            if math.max(descendant.Size.X, descendant.Size.Y, descendant.Size.Z) < BasesConfig.JeepDetailSize then
+                descendant.CastShadow = false
+            end
         elseif descendant:IsA("Fire") or descendant:IsA("ParticleEmitter") then
             descendant.Enabled = false -- parado: sem chama nem fumaça
         end

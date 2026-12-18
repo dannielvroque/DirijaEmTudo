@@ -125,6 +125,7 @@ local function createHud(screenGui)
 
     -- Desistir e dicas
     local giveUp = UIStyle.Button(hud, "DESISTIR", C.Gray, { dims = UDim2.new(0, 120, 0, 34), pos = UDim2.new(0.5, 0, 1, -14), anchor = Vector2.new(0.5, 1), textSize = 14 })
+    giveUp.Name = "GiveUpButton"
     giveUp.MouseButton1Click:Connect(function()
         if callbacks.onGiveUp then callbacks.onGiveUp() end
     end)
@@ -249,6 +250,8 @@ local function createResults(screenGui)
     ui.resultReason = UIStyle.Label(card, { text = "", size = 15, color = C.Muted, wrapped = true, dims = UDim2.new(1, -40, 0, 40), pos = UDim2.new(0, 20, 0, 260) })
 
     local back = UIStyle.Button(card, "VOLTAR À BASE", C.Green, { dims = UDim2.new(1, -60, 0, 50), pos = UDim2.new(0.5, 0, 1, -20), anchor = Vector2.new(0.5, 1), textSize = 20 })
+    back.Name = "BackButton"
+    card.Name = "ResultsCard"
     back.MouseButton1Click:Connect(function()
         if callbacks.onBack then callbacks.onBack() end
     end)

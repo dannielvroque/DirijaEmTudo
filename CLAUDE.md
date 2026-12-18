@@ -1,22 +1,24 @@
 # Dirija por Tudo e Pegue Animais — Roblox Game
 
 ## Projeto
-Jogo Roblox de progressão: o jogador sai da **garagem** com um **jipe off-road**, dirige por uma **estrada reta**
-que atravessa biomas (Floresta → Deserto → Neve → Vulcão → Oceano → Espaço), ganha dinheiro e melhora o veículo.
-Cada upgrade aparece no jipe (5 estágios de evolução). No caminho, **pega animais** (raridade + variante,
-sorte que cresce com a distância) que rendem moedas no cercado da garagem. Nunca vender sorte com Robux.
+Jogo Roblox de progressão: o jogador sai da **própria base** (5 bases por servidor, em fila, viradas para um
+funil que leva à largada) com um **jipe off-road**, dirige por uma estrada que atravessa biomas (Floresta → Deserto
+→ Neve → Vulcão → Oceano → Espaço), ganha dinheiro e melhora o veículo pelo botão **Loja**. Cada upgrade aparece
+no jipe estacionado na base (5 estágios de evolução). No caminho, **pega animais** (raridade + variante + tamanho,
+sorte que cresce com a distância) que rendem dinheiro por segundo no cercadinho da base, também com o jogo
+fechado (até 2 h a 50%). A garagem saiu em 2026-12-18. Nunca vender sorte com Robux.
 
 **Fonte da verdade do design:** `docs/GDD.md` (decisões com data) e `docs/referencias-visuais/README.md`
 (imagem 01 = identidade das telas, 10 = upgrades/evolução, 11 = reformulação visual).
 Tudo que o dono manda sobre o jogo deve ser registrado nesses docs.
 
-**Escopo atual:** etapa 1 (Floresta, garagem, customização). Deserto/Neve só depois do playtest.
+**Escopo atual:** etapa 1 (Floresta, bases, Loja, bichos). Deserto/Neve só depois do playtest.
 
 ## Stack
 - **Engine**: Roblox Studio
 - **Linguagem**: Luau (Roblox Lua)
 - **Sync**: Rojo 7.7.1 (filesystem ↔ Studio)
-- **Lint**: luau-analyze
+- **Lint**: luau-analyze (o instalado pelo rokit é o runtime `luau`: compila e roda; serve para checar sintaxe)
 - **Runner**: Lune 0.11.1
 - **Toolchain**: Rokit
 - **MCP**: .mcp.json na raiz (Roblox Studio MCP server)
@@ -37,7 +39,7 @@ src/
 │   │   ├── UpgradesConfig.luau     (8 upgrades, estágios, turbo)
 │   │   ├── CustomizationConfig.luau (cores)
 │   │   ├── BiomesConfig.luau       (biomas, pista, obstáculos, cenário)
-│   │   ├── GarageConfig.luau       (exibição na garagem, refs da UI)
+│   │   ├── BasesConfig.luau        (5 bases, funil, cercadinho, limite de bichos expostos, renda offline)
 │   │   ├── ShopConfig.luau / EventsConfig.luau
 │   │   ├── AnimalsConfig.luau      (bichos, raridade, variante, tamanho, sorte, renda, Lançador de Bolhas)
 │   └── Shared/                → Módulos compartilhados
@@ -46,17 +48,21 @@ src/
 │       ├── CarFactory.luau         (desenha o veículo com os upgrades)
 │       ├── TrackLayout.luau        (plano da pista com semente fixa)
 │       ├── AnimalMotion.luau       (movimento dos bichos em trechos, igual no servidor e no cliente)
+│       ├── AnimalModel.luau        (desenho do bicho: estrada, tela de captura e cercado da base)
+│       ├── TerrainShape.luau       (altura do chão: estrada, campo, paredões, pátio das bases)
 │       └── Utils.luau              (FormatMoney "$1.250", FormatIncome "+$1,2/s")
 ├── ServerScriptService/
 │   ├── GameInit.server.luau   (bootstrap, único Script)
 │   ├── DataManager.luau       (DataStore, chave User_<UserId>; dinheiro no campo coins, álbum de bichos)
-│   ├── AnimalManager.luau     (bichos: sorteio, fuga, bolhas, captura e renda por segundo; só servidor)
-│   ├── GarageManager.luau     (upgrades, compra, cor)
-│   ├── RunManager.luau        (corrida: física, checkpoints, a pé/coleira, resultado)
-│   └── WorldBuilder.luau      (iluminação, garagem, estrada, cenário, obstáculos)
+│   ├── AnimalManager.luau     (bichos: sorteio, fuga, bolhas, captura, renda por segundo e offline; só servidor)
+│   ├── BaseManager.luau       (base de cada jogador: jipe na vaga, placa nome+$/s, bichos expostos)
+│   ├── GarageManager.luau     (Loja do jipe: upgrades, compra, cor)
+│   ├── RunManager.luau        (corrida: sai da vaga da base, física, checkpoints, a pé/coleira, volta à base)
+│   └── WorldBuilder.luau      (iluminação, funil e lotes das bases, estrada, cenário, obstáculos)
 ├── StarterPlayer/StarterPlayerScripts/
-│   ├── GarageUI.client.luau   (LocalScript que liga o cliente)
-│   ├── GarageView.luau        (carro em exibição e câmera da garagem)
+│   ├── BaseUI.client.luau     (LocalScript que liga o cliente: HUD da base, Loja, DIRIGIR, ranking, renda offline)
+│   ├── BaseView.luau          (bichos dos cercadinhos e etiquetas $/s, prompt "Dirigir" no jipe)
+│   ├── ShopCamera.luau        (câmera da Loja no jipe estacionado, comemoração da compra)
 │   ├── RunUI.luau             (HUD, dinheiro e renda +$/s, resultado)
 │   ├── CarCamera.luau         (câmera da corrida: Atrás / Interna, tecla V)
 │   ├── UIStyle.luau           (estilo visual da interface, nota verde de dinheiro)
@@ -64,7 +70,7 @@ src/
 │   ├── HuntUI.luau            (a pé: ATIRAR, MIRA/luneta, VOLTAR AO JIPE, coleira, lançador nas mãos)
 │   ├── AnimalView.luau        (desenha bichos e bolhas deste jogador)
 │   └── CaptureScreen.luau     (tela de captura: sorteio com a sorte, bicho girando, renda)
-└── Workspace/                 (chão da garagem, spawn, baseplate)
+(Workspace sem arquivos: o mundo e as bases são montados pelo WorldBuilder ao iniciar.)
 ```
 
 ## Regras de desenvolvimento
@@ -92,3 +98,6 @@ pelo MCP (`close_place` / `open_place`), sem clicar em Connect.
 - **Nova cor**: `CustomizationConfig.luau`
 - **Novo evento**: `EventsConfig.luau`
 - **Novo bicho / chances / renda / tamanho**: `AnimalsConfig.luau` (nunca vender sorte com Robux)
+- **Bases (quantidade, tamanho, funil, bichos expostos, renda offline)**: `BasesConfig.luau`
+- **Tamanho do servidor**: 5 jogadores = Game Settings > Places > Server Size (Players.MaxPlayers é só leitura
+  para scripts); o número de bases vem de `BasesConfig.Count`

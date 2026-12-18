@@ -276,6 +276,21 @@ local function stripMaterial(ids, lateral, distance, seed)
     return math.noise(lateral / 6, distance / 11, seed + 7.9) > 0.12 and ids.edge or ids.grass
 end
 
+-- Funil (início da rua): terra clara com marcas de pneu que se abrem rumo às bases e pedrinhas;
+-- sem os trechos escuros da estrada (vistos do alto, no funil largo, viravam manchas grandes)
+local function funnelMaterial(ids, lateral, half, distance, seed)
+    local scaled = lateral * 14.5 / half
+    local al = math.abs(scaled)
+    if al > 12.5 then
+        return math.noise(lateral / 6, distance / 13, seed + 5.3) > 0.28 and ids.grass or ids.edge
+    elseif al > 4.5 and al <= 7.5 and math.noise(distance / 30, scaled > 0 and 0.37 or 1.37, seed) > 0.3 then
+        return ids.ruts
+    elseif math.noise(lateral / 9.3, distance / 9.3, seed + 3.1) > 0.45 then
+        return ids.pebbles
+    end
+    return ids.road
+end
+
 -- Divide [a, b] em pedaços de até CHUNK studs
 local function chunkEdges(a, b)
     local edges = {}
@@ -354,8 +369,11 @@ local function buildWorldTerrain(layout, biomeTerrain)
             if d >= BasesConfig.RowFront - 2 then
                 local half = BasesConfig.FunnelHalf(d)
                 if al <= half + 0.5 then
-                    kind, material = "road", stripMaterial(ids, l * 14.5 / half, d, seed)
+                    kind, material = "road", funnelMaterial(ids, l, half, d, seed)
                 end
+            elseif al <= BasesConfig.RowHalf() + BasesConfig.Funnel.margin + 4 then
+                -- Embaixo das bases: terra (a grama animada do terreno atravessava os pisos)
+                kind, material = "road", ids.edge
             end
         elseif al <= TerrainShape.ROAD_FLAT + 0.5 and TerrainShape.OutsideDistance(d, l) <= 0 then
             kind, material = "road", stripMaterial(ids, l, d, seed)
@@ -913,7 +931,8 @@ local function buildBasePlot(root, index, surfaceY)
     end
 
     -- Onde o dono nasce e onde o jipe estaciona (o BaseManager usa)
-    model:SetAttribute("SpawnCFrame", origin * CFrame.new(BasesConfig.Spawn) * CFrame.new(0, 3.2, 0))
+    -- (virado para o funil, como o jipe: o −Z do CFrame é a frente do boneco)
+    model:SetAttribute("SpawnCFrame", origin * CFrame.new(BasesConfig.Spawn) * CFrame.new(0, 3.2, 0) * CFrame.Angles(0, math.pi, 0))
     model:SetAttribute("ParkingCFrame", origin * CFrame.new(parking.X, 0.33, parking.Z)) -- topo da vaga
     return model
 end

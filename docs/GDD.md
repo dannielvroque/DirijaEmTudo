@@ -555,7 +555,73 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
     quadro 18 ms antes e depois. Nenhuma luz; partículas só no estouro (≤ 22 por captura, 0,6 s) e brilho de
     2/s nos Dourado/Arco-íris. Simulador: iPhone 14 e Galaxy A06 deitados, sem botões sobrepostos.
 
+- **2026-12-18**: **fase "as bases" implementada** (worktree a partir de `base_jogador`; aguarda o reteste e o ok
+  do dono). Segue o croqui (`referencias-visuais/12-...jpg`) e as decisões "base com cercadinhos", "sai a garagem"
+  e "renda com o jogo fechado". Fotos e vídeo em `docs/referencias-visuais/bases/`.
+  - **Mapa**: 5 bases em fila (40 × 46 studs, 6 de folga com sebe baixa), todas viradas para um **pátio em funil**
+    de terra que afunila até a **largada atual** (distância 0, arco LARGADA): a rota, os checkpoints, os obstáculos
+    e os lugares dos bichos não mudaram. Funil com cercas nas bordas inclinadas e faixa branca na largada; sem
+    praça central. O pátio é plano (`TerrainShape`), com o paredão logo atrás das bases. Medidas em `BasesConfig`.
+  - **Sai a garagem inteira**: prédio, elevador/plataforma, luzes da garagem (9 `PointLight`), `GarageView`,
+    `GarageUI`, `GarageConfig`, Baseplate, chão e SpawnLocation do Workspace. O jogador **nasce na própria base**,
+    ao lado do jipe (o personagem só carrega depois de a base estar pronta e de `Player.Presence` = Connected).
+  - **Base** (`BaseManager`): cercadinho com os bichos capturados + **jipe estacionado** na vaga, virado para o
+    funil, com a evolução e a pintura (CarFactory, ancorado) + **placa grande** com nome e renda total $/s. Base
+    livre ao entrar (do meio para as pontas), vazia e neutra (cinza, "BASE LIVRE") ao sair.
+  - **Bichos expostos**: cada combinação bicho+variante+tamanho aparece uma vez ("x2" nos repetidos), **no tamanho
+    sorteado**, passeando de leve no cercado, com etiqueta "$X/s". No cercado os bichos ficam 1,7× maiores que na
+    estrada (todos na mesma proporção), para o Colossal ficar enorme ao lado do Pequeno. **Limite: os 12 de maior
+    renda por base** (`BasesConfig.MaxShownAnimals`); o resto só conta na renda. Quem desenha e anima é o cliente
+    (`BaseView`), com os dados que o servidor põe no atributo `Display` do lote.
+  - **Loja**: botão LOJA na tela (quadrado, como o das referências) abre o painel com Upgrades e Cores; a câmera
+    vai para o **jipe real estacionado** e cada compra aparece nele na hora (o servidor refaz o jipe; comemoração
+    com pulinho, brilho e som). A compra continua só no servidor (`GarageManager`). Saiu o cartão de atributos da
+    garagem; a faixa de evolução ficou (PC, com a Loja aberta) e o estágio aparece no topo do painel.
+  - **Viagem**: botão DIRIGIR ou prompt "Dirigir" no jipe (tecla E; prompt local, só o dono vê). O jipe da corrida
+    nasce na vaga, o jogador sai pelo funil e a distância só conta depois da largada (antes dela também não gasta
+    combustível). No fim ou ao desistir volta para a base e o jipe estaciona de novo. `sitDriver`,
+    `seat.CanTouch = false` e o `MobileDrive` sem mudança.
+  - **Ranking do servidor** por renda $/s, pequeno, no canto superior direito (só nome e renda). A lista de
+    jogadores do Roblox foi desligada (regra "sem interação direta").
+  - **Sem colisão entre jogadores**: carros não colidem entre si nem com personagens; personagens não se empurram
+    (grupos `Cars` e `Characters`).
+  - **Renda com o jogo fechado**: o servidor grava `lastLogout` (os.time) na saída; ao voltar, renda × tempo fora
+    (até 2 h) × 50%. Relógio voltando = zero; menos de 60 s não aparece. Fica pendente até **COLETAR** (tela
+    "Enquanto você estava fora: +$X") e entra sozinha na saída se o jogador não coletar. Coleta é uma vez só.
+    Nenhuma escrita a mais no DataStore (o campo vai junto no salvamento de sempre).
+  - **5 jogadores por servidor**: `Players.MaxPlayers` é só leitura para scripts; **o dono precisa pôr Server
+    Size = 5** em Game Settings > Places. Se entrar um 6º (Studio), ele fica sem base e nasce no funil, com aviso.
+  - **Desempenho** (Studio, PC, 5 bases cheias com 4 jogadores de teste e 20 combinações de bicho cada):
+
+    | Item | Antes (garagem, 1 jogador) | Depois (5 bases cheias) |
+    |---|---|---|
+    | FPS / pior quadro | 60 / 18,6 ms | 60 / 18,7 ms |
+    | Peças no Workspace (cliente) | 1.772 | 3.543 (bases 1.272 com 5 jipes; bichos 686) |
+    | Peças por jipe estacionado | — | ~212 (miudezas sem sombra; longe da câmera, 75 delas somem) |
+    | Bichos desenhados | — | 60 (12 × 5), só os perto da câmera andam |
+    | Luzes dinâmicas | 9 | 0 |
+    | Memória gráfica: peças / texturas | 2,0 / 39,7 MB | 3,4 / 39,7 MB |
+    | Memória gráfica: terreno | 48,3 MB (câmera na garagem) | 62,1 MB (câmera nas bases; terreno +10% atrás das bases) |
+    | Render CPU / GPU por quadro | 4,7 / 1,9 ms (fase 7) | 5,0 / 2,0 ms, 268 draw calls, 317 mil triângulos |
+
+    Etiquetas só até 36 studs, placa até 260 studs, partículas só a comemoração da compra e o brilho dos
+    Dourado/Arco-íris (2/s), nenhuma luz nova.
+  - **StreamingEnabled (avaliado, continua desligado)**: ligado com o raio padrão (1.024), a câmera de trás, a
+    interna e a da Loja funcionaram (o problema antigo da câmera parada na largada não voltou). Mas com esse raio o
+    mapa inteiro (1.500 studs de pista) quase todo fica carregado: na base, a Track no cliente caiu de 1.567 para
+    985 peças e a memória do terreno não caiu. Ganho pequeno hoje; reavaliar com Deserto/Neve (pista maior), aí com
+    raio menor e os paredões/bases como modelos persistentes ou SLIM (precisa do lugar publicado com Team Create).
+
 ## Notas técnicas (aprendidas na implementação)
+
+- **Bases (2026-12-18)**: o Roblox põe o personagem no SpawnLocation logo depois do `CharacterAdded`; para nascer
+  na base, espere o `HumanoidRootPart` e mova no quadro seguinte. `Players.MaxPlayers` é só leitura em script.
+  Com `CharacterAutoLoads = false` (no `default.project.json` e no GameInit), quem carrega o personagem é o
+  servidor (`LoadCharacterAsync`), também depois de morrer. A grama animada do terreno atravessa peças finas
+  (pisos): embaixo das bases o terreno é terra (Ground), sem grama. No Studio, cliques do `user_mouse_input` por
+  coordenada chegam deslocados; clique pelo `instance_path` (os botões da base e do resultado têm nome). Para
+  testar sem 5 contas: `ServerStorage.DebugHooks.Bases:Invoke("fill" | "album" | "offline", n | "coins")` (só
+  no Studio) e, no cliente, o atributo local `DebugShop` abre a Loja (o simulador de aparelhos não recebe cliques).
 
 - `Lighting.Technology` (Future/ShadowMap/Voxel) foi **descontinuado** e some do Studio. O equivalente ao Future é
   `Lighting.LightingStyle = Realistic` ("a iluminação e as sombras mais avançadas") com

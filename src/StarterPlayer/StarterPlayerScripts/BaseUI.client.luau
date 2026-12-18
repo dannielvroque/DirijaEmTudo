@@ -169,6 +169,7 @@ local function createBaseButtons()
     -- LOJA: botão grande e quadrado (como o das referências), com um "carrinho" de blocos
     local shop, shopLabel = button(screenGui, "", C.Red, { dims = UDim2.new(0, 96, 0, 96), radius = 18 })
     ui.shopButton = shop
+    shop.Name = "ShopButton"
     local icon = Instance.new("Frame")
     icon.BackgroundColor3 = C.Gold
     icon.Size = UDim2.new(0.5, 0, 0.3, 0)
@@ -193,12 +194,14 @@ local function createBaseButtons()
 
     local daily, dailyLabel = button(screenGui, "DIÁRIA", C.Purple, { dims = UDim2.new(0, 96, 0, 44), textSize = 17 })
     ui.dailyButton, ui.dailyLabel = daily, dailyLabel
+    daily.Name = "DailyButton"
     daily.MouseButton1Click:Connect(function()
         Remotes.ClaimDailyReward:FireServer()
     end)
 
     local drive, driveLabel = button(screenGui, "DIRIGIR", C.Green, { dims = UDim2.new(0, 170, 0, 64), textSize = 30, radius = 16 })
     ui.driveButton, ui.driveLabel = drive, driveLabel
+    drive.Name = "DriveButton"
     drive.MouseButton1Click:Connect(startTrip)
     ui.driveHint = UIStyle.Label(screenGui, { text = "ou chegue no jipe e aperte E", size = 14, color = C.Muted, dims = UDim2.new(0, 220, 0, 18) })
 end
@@ -211,6 +214,7 @@ local RANK_ROWS = BasesConfig.Count
 local function createRanking()
     local panel = UIStyle.Panel(screenGui, nil, nil, { dims = UDim2.new(0, 210, 0, 34 + RANK_ROWS * 24), transparency = 0.2 })
     ui.ranking = panel
+    panel.Name = "Ranking"
     UIStyle.Label(panel, { text = "RANKING  $/s", size = 16, color = C.Gold, dims = UDim2.new(1, 0, 0, 22), pos = UDim2.new(0, 0, 0, 6) })
     ui.rankRows = {}
     for i = 1, RANK_ROWS do
@@ -234,6 +238,8 @@ local function refreshRanking()
         if a.income ~= b.income then return a.income > b.income end
         return a.name < b.name
     end)
+    -- Só as linhas usadas (com 1 jogador o painel é pequeno e não encosta no DIRIGIR)
+    ui.ranking.Size = UDim2.new(0, 210, 0, 34 + math.max(#entries, 1) * 24)
     for i, row in ipairs(ui.rankRows) do
         local entry = entries[i]
         row.name.Text = entry and (i .. ". " .. entry.name) or ""
@@ -247,6 +253,7 @@ end
 local function createShopPanel()
     local panel = UIStyle.Panel(screenGui, nil, nil, { dims = UDim2.new(0, 440, 0, 540) })
     ui.shopPanel = panel
+    panel.Name = "ShopPanel"
 
     -- Abas e fechar
     local tabs = {}
@@ -482,10 +489,12 @@ local function createOfflinePanel()
     panel.ZIndex = 5
     panel.Visible = false
     ui.offlinePanel = panel
+    panel.Name = "OfflinePanel"
     UIStyle.MoneyIcon(panel, 34, UDim2.new(0.5, -150, 0, 66))
     ui.offlineAmount = UIStyle.Label(panel, { text = "+$0", size = 46, color = C.Money, dims = UDim2.new(1, -40, 0, 52), pos = UDim2.new(0, 40, 0, 56), strokeThickness = 3 })
     ui.offlineDetail = UIStyle.Label(panel, { text = "", size = 15, color = C.Muted, wrapped = true, dims = UDim2.new(1, -40, 0, 40), pos = UDim2.new(0, 20, 0, 112) })
     local collect = button(panel, "COLETAR", C.Green, { dims = UDim2.new(1, -80, 0, 54), pos = UDim2.new(0.5, 0, 1, -18), anchor = Vector2.new(0.5, 1), textSize = 26 })
+    collect.Name = "CollectButton"
     collect.MouseButton1Click:Connect(function()
         local amount = state.offline and state.offline.amount or 0
         state.offline = nil
@@ -621,7 +630,7 @@ function applyLayout()
     if touch then
         -- Celular: DIRIGIR à direita, acima do botão de pular do Roblox (canto inferior direito)
         ui.driveButton.AnchorPoint = Vector2.new(1, 1)
-        ui.driveButton.Position = UDim2.new(1, -16, 1, -(150 / scale))
+        ui.driveButton.Position = UDim2.new(1, -16, 1, -(108 / scale))
     else
         ui.driveButton.AnchorPoint = Vector2.new(1, 1)
         ui.driveButton.Position = UDim2.new(1, -24, 1, -40)
@@ -806,6 +815,14 @@ task.spawn(function()
         end
     end
 end)
+
+-- Teste no Studio: no simulador de aparelhos os cliques não chegam aos botões; o atributo local
+-- "DebugShop" no jogador abre/fecha a Loja (não existe no jogo publicado)
+if game:GetService("RunService"):IsStudio() then
+    localPlayer:GetAttributeChangedSignal("DebugShop"):Connect(function()
+        openShop(localPlayer:GetAttribute("DebugShop") == true)
+    end)
+end
 
 -- Espera o servidor carregar os dados do jogador
 task.spawn(function()

@@ -46,7 +46,7 @@ BasesConfig.Spawn = Vector3.new(-9, 0, 15)    -- onde o jogador nasce (ao lado d
 BasesConfig.Sign = {
     center = Vector3.new(0, 0, -21.5),        -- atrás do cercadinho, de frente para o funil
     size = Vector2.new(22, 7),                -- placa grande (largura, altura)
-    height = 9,                               -- altura do meio da placa acima do chão
+    height = 13,                              -- altura do meio da placa (acima dos bichos Colossais)
 }
 
 -- Cores de cada base (borda/placa), em ordem; base vazia usa a cor neutra
@@ -69,8 +69,15 @@ BasesConfig.MaxShownAnimals = 12
 -- longe das bases, os bichos nem são desenhados.
 BasesConfig.AnimateRadius = 110     -- studs da câmera até o cercado para os bichos andarem
 BasesConfig.HideRadius = 420        -- além disso (estrada adentro) os bichos das bases somem
-BasesConfig.LabelMaxDistance = 75   -- etiqueta "$X/s" em cima de cada bicho
+BasesConfig.LabelMaxDistance = 36   -- etiqueta "$X/s" em cima de cada bicho (só de perto: muitas poluem)
+-- No cercado os bichos ficam maiores que na estrada (todos na mesma proporção): assim o Colossal
+-- fica enorme ao lado do Pequeno, como na referência do dono
+BasesConfig.PenAnimalScale = 1.7
 BasesConfig.SignMaxDistance = 260   -- placa com nome e renda (SurfaceGui)
+-- Jipes estacionados longe da câmera perdem as miudezas (peças menores que JeepDetailSize: ~35% do
+-- jipe): de longe não fazem diferença e economizam desenho no celular
+BasesConfig.JeepDetailRadius = 90
+BasesConfig.JeepDetailSize = 1.2
 
 -- ==================== RENDA COM O JOGO FECHADO ====================
 -- Ao voltar, o jogador recebe a renda do tempo fora (calculada no servidor pelo os.time salvo).
