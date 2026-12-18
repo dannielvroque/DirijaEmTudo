@@ -1,4 +1,4 @@
-# Dirija em Tudo: Road Trip Simulator — Game Design Document
+# Dirija por Tudo e Pegue Animais — Game Design Document
 
 > Documento vivo. Tudo que foi decidido com o dono do projeto fica aqui.
 > Referências visuais: [`docs/referencias-visuais/`](referencias-visuais/README.md).
@@ -8,7 +8,7 @@
 
 | | |
 |---|---|
-| **Nome** | Dirija em Tudo: Road Trip Simulator |
+| **Nome** | Dirija por Tudo e Pegue Animais (antes: "Dirija em Tudo: Road Trip Simulator") |
 | **Plataforma** | Roblox (PC, celular, tablet, console) |
 | **Engine** | Roblox Studio + Rojo (código em `src/`) |
 | **Gênero** | Simulator + progressão + exploração (elementos de tycoon) |
@@ -125,10 +125,51 @@ Vários jogadores no mesmo servidor, cada um com seu veículo e suas moedas (des
 Carros não colidem entre si (grupo de colisão `Cars`). Ranking global por `OrderedDataStore` pode entrar
 depois (não exige interação entre jogadores).
 
-## Monetização (futuro, não é prioridade)
+## Pesquisa de mercado (2026-12-18)
 
-Veículos exclusivos, skins, personalização, multiplicadores, passe de progressão, VIP, cosméticos.
-**Evitar pay-to-win.** Itens pagos aleatórios exigem mostrar as chances e checar `PolicyService`.
+Pedido do dono: conferir se a ideia combina com o que o Roblox joga e evitar um jogo monótono que acaba rápido.
+
+**Jogos parecidos (o gênero tem público):** Build a Car to Go Far (monta o carro, uma pista longa, moedas por
+distância, peças liberadas por distância, motores em caixas com tempo de entrega, recompensa diária), Build
+Your Car! (biomas gerados sem fim, quem vai mais longe), A Dusty Trip (viagem de sobrevivência no deserto,
+missões em cadeia, uma por vez), Drive a Car (desviar, desbloquear carros, recorde de distância).
+
+**Snipe For Animals (referência do dono):** o que segura o jogador não é só atirar, é **colecionar**:
+- 18 biomas, da Fazenda ao Planeta Alienígena, liberados pelo alcance (o equivalente à nossa distância)
+- 8 animais por bioma (144 no total), com índice de coleção
+- Cada animal vai para o cercado e **rende dinheiro por segundo**, mesmo parado
+- Tamanhos (Base → Colossal) e mutações (Prata, Ouro, Rubi, Arco-íris, Gelo) multiplicam a renda;
+  a "sorte" da arma aumenta a chance de raros
+- Eventos (nevasca com mariposas de gelo → Yeti congela animais) e códigos no Discord
+
+**Padrões do gênero simulator:** coleção (pets/itens) com raridade, renda passiva, rebirth com
+multiplicador permanente, recompensa diária com sequência, itens por tempo limitado (semanais), base
+visível para os outros, missões em cadeia para ensinar o jogo.
+
+**O que falta no nosso jogo hoje:** a corrida rende moedas, mas não há nada para colecionar, nenhuma renda
+passiva e nenhum motivo para voltar a um bioma já vencido. Com a Floresta de 1.500 m e 8 upgrades, o
+conteúdo acaba rápido. As ideias que saíram daqui foram aprovadas: ver "Sistemas de retenção".
+
+## Monetização (rentabilidade é objetivo do projeto)
+
+**2026-12-18, decisão do dono:** o jogo precisa dar retorno. O principal produto são **upgrades
+exclusivos comprados com Robux**. A primeira ideia (`docs/PDV_4_Ideias.md`) já previa vendas em Robux
+(2x moedas, VIP com peças exclusivas, pacotes de moedas); o código antigo disso está em `ShopConfig.luau`
+e no `GameInit` (IDs zerados) e será refeito sobre o sistema de upgrades atual.
+
+Outros produtos previstos: veículos exclusivos, pinturas premium, multiplicadores, passe de progressão,
+VIP, cosméticos.
+
+Regras:
+- Compra com Robux sempre validada no servidor (`MarketplaceService.ProcessReceipt` /
+  `UserOwnsGamePassAsync`), registrada no DataStore antes de confirmar o recibo
+- **Nunca vender sorte** nem nada que mude chances de sorteio (dono, 2026-12-18); preferir itens comprados
+  direto, sem aleatoriedade. Se algum dia houver item pago aleatório, mostrar as chances e checar `PolicyService`
+- Item pago tem que ser **visivelmente especial no jipe** (é ele que vende para quem olha)
+- Equilíbrio (aprovado pelo dono em 2026-12-18): o exclusivo dá vantagem moderada ou atalho, mas tudo
+  continua alcançável jogando de graça; não bloquear biomas só para quem paga
+- Ordem (dono, 2026-12-18): 1) garagem 100%; 2) testes de física e direção na Floresta (carro sem bugs);
+  3) bichos da estrada e cercado; 4) loja com Robux; 5) Nova Viagem, missões e evento semanal
 
 ## Escopo e etapas
 
@@ -158,6 +199,45 @@ distância, dinheiro, obstáculos, upgrades, 5 veículos, checkpoints e desbloqu
 | UIController | `StarterPlayerScripts/GarageUI.client`, `RunUI`, `UIStyle` |
 
 Conteúdo novo = entrada nova de config (bioma, veículo, obstáculo, upgrade), sem mudar código.
+
+## Sistemas de retenção (aprovados pelo dono em 2026-12-18)
+
+Vieram da pesquisa de mercado. O dono aprovou **todos**.
+
+### 1. Bichos da estrada (sistema principal de coleção)
+Ideia do dono: "tu vai andar com o carro e vai ver que apareceu algum bicho".
+- Durante a corrida, **bichos aparecem à beira da estrada** (cerca de 8 por bioma; Floresta: coruja, veado,
+  esquilo, raposa, urso...). Passar perto com o jipe **pega** o bicho, que entra no álbum.
+- **Raridade** do bicho: Comum, Incomum, Raro, Épico, Lendário.
+- **Variante** sorteada à parte: Normal, Dourado, Arco-íris (e outras em eventos), que multiplicam o valor.
+- **Multiplicador de sorte que cresce com a distância:** quanto mais longe na corrida, maior a sorte e a
+  chance de raridade e variante melhores. Volta ao valor base na corrida seguinte. Isso amarra a coleção
+  ao objetivo principal: ir mais longe. Upgrades (ex.: Iluminação) e itens podem somar sorte.
+- Cada bicho vai para um **cercado/vitrine na garagem** e **rende moedas por segundo**, mesmo parado.
+  Repetidos aumentam o nível/tamanho do bicho em vez de ocupar espaço.
+- **Álbum** por bioma com silhuetas dos que faltam; completar um bioma dá recompensa.
+- Técnica: o servidor decide se aparece, qual bicho e qual raridade/variante (moedas e prêmios só no
+  servidor); o cliente só desenha. Tudo data-driven (novo bicho = entrada de config). Chances sempre
+  visíveis no álbum.
+
+### 2. Nova Viagem (rebirth)
+Ao chegar a um marco, o jogador pode recomeçar os upgrades em troca de um **multiplicador permanente** de
+moedas e sorte e de um enfeite exclusivo no jipe.
+
+### 3. Missões
+Missões em cadeia (uma por vez) que ensinam o jogo nos primeiros minutos, missões diárias e uma sequência
+de dias na recompensa diária.
+
+### 4. Evento semanal
+Um bicho, variante ou pintura que só aparece naquela semana (ex.: nevasca na Floresta com bicho de gelo).
+
+### 5. Progressão que dura
+Mais distância por bioma e custos que crescem de forma exponencial.
+
+**Regra do dono (2026-12-18): NUNCA vender sorte.** Nada comprado com Robux pode mudar as chances de
+raridade ou variante dos bichos; a sorte vem só de jogar (distância, upgrades, rebirth, eventos).
+Robux ligado a esses sistemas, sem tocar em sorteio: cercado maior, bicho exclusivo com chance fixa e
+visível (comprado direto, não sorteado), 2x moedas, enfeites do cercado.
 
 ## Planejado para quando o projeto estiver mais maduro
 
@@ -261,6 +341,9 @@ Conteúdo novo = entrada nova de config (bioma, veículo, obstáculo, upgrade), 
   montanhas e o fundo do vale sumiriam no horizonte; a saída do Roblox para isso (SLIM) exige lugar publicado
   com Team Create (só o dono pode fazer). Reavaliar quando a pista crescer com novos biomas: aí ligar com raio
   ajustado e terreno grosso, e marcar paredões/ponte como modelos persistentes ou SLIM.
+
+- **2026-12-18**: o dono mudou o nome do jogo para **Dirija por Tudo e Pegue Animais**, refletindo os
+  bichos da estrada como segundo pilar (dirigir + colecionar). Pasta/repositório continuam `DirijaEmTudo`.
 
 ## Notas técnicas (aprendidas na implementação)
 

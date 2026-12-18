@@ -1,4 +1,4 @@
-# Changelog — Dirija em Tudo
+# Changelog — Dirija por Tudo e Pegue Animais
 
 Todas as mudanças notáveis do projeto serão documentadas aqui.
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/).

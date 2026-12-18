@@ -1,9 +1,11 @@
-# Dirija em Tudo: Road Trip Simulator 🚙🌲
+# Dirija por Tudo e Pegue Animais 🚙🦉
 
 Jogo Roblox de progressão: saia da garagem com um jipe off-road, dirija o mais longe possível por uma
-estrada que atravessa biomas, ganhe dinheiro e melhore o veículo. Cada upgrade aparece no jipe.
+estrada que atravessa biomas, ganhe dinheiro e melhore o veículo. Cada upgrade aparece no jipe, e no caminho você pega animais
+raros (dourados, arco-íris) que rendem moedas na garagem.
 
 - **Design:** [`docs/GDD.md`](docs/GDD.md)
+- **Página no Roblox (rascunho):** [`docs/PAGINA_ROBLOX.md`](docs/PAGINA_ROBLOX.md)
 - **Referências visuais:** [`docs/referencias-visuais/`](docs/referencias-visuais/README.md)
 - **Histórico:** [`docs/CHANGELOG.md`](docs/CHANGELOG.md)
 - **Setup do Studio:** [`docs/SETUP_ROBLOX_STUDIO.md`](docs/SETUP_ROBLOX_STUDIO.md)

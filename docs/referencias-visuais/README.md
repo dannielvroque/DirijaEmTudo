@@ -1,4 +1,4 @@
-# Referências visuais — Dirija em Tudo: Road Trip Simulator
+# Referências visuais — Dirija por Tudo e Pegue Animais
 
 Imagens **conceituais** do estilo que o jogo deve seguir. Não são assets do Roblox nem telas prontas:
 tudo é reproduzido no Studio com peças, terreno, fontes e efeitos do próprio Roblox.
