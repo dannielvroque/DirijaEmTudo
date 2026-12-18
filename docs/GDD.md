@@ -350,6 +350,10 @@ visível (comprado direto, não sorteado), 2x moedas, enfeites do cercado.
   rodas com colisor esférico sem quique, lastro baixo e motor sem tranco. Regras na skill `dirija-jipe-fisica`
   (`docs/skills/dirija-jipe-fisica.md`). Medido: 0 capotagens em 3 largadas (antes 4 em 12).
 
+- **2026-12-18**: dono aprovou a 2ª rodada da garagem (todo nível muda o jipe, estágios marcantes, comemoração
+  na compra, layout de celular, chat desligado). Decisão: pneu maior **não** deixa o jipe mais rápido; a
+  velocidade vem só do Motor (o giro das rodas é compensado pelo raio do pneu).
+
 ## Notas técnicas (aprendidas na implementação)
 
 - `Lighting.Technology` (Future/ShadowMap/Voxel) foi **descontinuado** e some do Studio. O equivalente ao Future é

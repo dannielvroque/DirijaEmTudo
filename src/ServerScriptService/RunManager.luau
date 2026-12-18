@@ -21,6 +21,7 @@ local Workspace = game:GetService("Workspace")
 local Config = ReplicatedStorage:WaitForChild("Config")
 local BiomesConfig = require(Config:WaitForChild("BiomesConfig"))
 local UpgradesConfig = require(Config:WaitForChild("UpgradesConfig"))
+local VehiclesConfig = require(Config:WaitForChild("VehiclesConfig"))
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -582,7 +583,10 @@ function RunManager.Start(player)
         return false
     end
 
-    local motorSpeed = math.max(state.stats.speed, 0.5) * RUN.motorRadPerSecond
+    -- Velocidade na estrada = giro × raio. Pneu maior não pode deixar o jipe mais rápido (isso é
+    -- papel do Motor), então o giro é compensado pelo raio em relação ao pneu de fábrica.
+    local baseRadius = VehiclesConfig.Vehicles[state.vehicleId].base.wheelRadius
+    local motorSpeed = math.max(state.stats.speed, 0.5) * RUN.motorRadPerSecond * baseRadius / radius
     local turboLevel = state.levels.turbo or 1
     local turboBoost = 1 + (TURBO.boost - 1) * state.stats.turbo
     local run = {
