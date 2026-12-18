@@ -313,10 +313,13 @@ function BODIES.jipe(ctx, dims, config, opts)
         end
     end
     if level("blindagem") >= 5 then
-        for _, x in ipairs({ -1.6, 1.6 }) do
+        -- Postes por fora dos faroletes da Iluminação 3+ e dos faróis redondos
+        -- (em x = ±1,6 eles atravessavam os faroletes)
+        local postX = WIDTH / 2 - 0.1
+        for _, x in ipairs({ -postX, postX }) do
             cylinder(ctx, "BullBarPost", 1.4, 0.25, CFrame.new(x, base + 0.95, front + 0.75) * VERTICAL, C.Dark)
         end
-        cylinder(ctx, "BullBarTop", 3.5, 0.25, CFrame.new(0, base + 1.65, front + 0.75), C.Dark)
+        cylinder(ctx, "BullBarTop", postX * 2 + 0.25, 0.25, CFrame.new(0, base + 1.65, front + 0.75), C.Dark)
     end
     if level("blindagem") >= 8 then
         for _, x in ipairs({ -(WIDTH / 2 + 0.06), WIDTH / 2 + 0.06 }) do
@@ -373,7 +376,8 @@ function BODIES.jipe(ctx, dims, config, opts)
     -- Máximo: detalhes dourados e luz embaixo do carro
     if stage >= 5 then
         for _, x in ipairs({ -(WIDTH / 2 + 0.04), WIDTH / 2 + 0.04 }) do
-            box(ctx, "GoldStripe", Vector3.new(0.06, 0.2, LENGTH - 1), CFrame.new(x, base + 1.45, 0), C.Yellow, Enum.Material.Neon)
+            -- Acima das maçanetas; o topo não coincide com o dos frisos das portas (piscava)
+            box(ctx, "GoldStripe", Vector3.new(0.06, 0.16, LENGTH - 1), CFrame.new(x, base + 1.5, 0), C.Yellow, Enum.Material.Neon)
         end
         local glow = box(ctx, "Underglow", Vector3.new(WIDTH - 0.6, 0.1, LENGTH - 1.5), CFrame.new(0, base - 0.05, 0), C.Yellow, Enum.Material.Neon)
         glow.Transparency = 0.3
@@ -729,7 +733,8 @@ function CarFactory.Build(vehicleId, levels, options)
             light(ctx, "RoofLight", Vector3.new(0.75, 0.32, 0.2), mounts.roof * CFrame.new(x, 0.2, 0.2), C.White)
         end
         if lightsLevel >= 5 then
-            for _, x in ipairs({ -(width / 2 + 0.3), width / 2 + 0.3 }) do
+            -- Encostados nas pontas da barra (antes ficavam soltos no ar, 0,1 stud afastados)
+            for _, x in ipairs({ -(width / 2 + 0.2), width / 2 + 0.2 }) do
                 light(ctx, "Beacon", Vector3.new(0.4, 0.4, 0.4), mounts.roof * CFrame.new(x, 0.25, 0), C.Amber)
             end
         end
