@@ -410,6 +410,11 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
     ímã), que ajudam a capturar da estrada e aparecem no jipe; também estribos e afins. Nunca machucar: só
     capturar. Fase própria depois dos galões/manobras.
   - Cada bioma novo traz seus monstros (Deserto, Neve, Vulcão...): temática infinita por atualização.
+  - **2026-12-18 (dono):** "Os monstros são meio ruins, não parecem monstros furiosos e tal, capricha mais."
+    Direção de arte nova (coordenador, como expert em monstros): criaturas **ferozes** de desenho animado —
+    sobrancelha brava em V, olhos brilhando, presas à mostra, chifres/espinhos/garras, silhueta forte de "fera
+    chibi" (cabeça grande, corpo atarracado), base escura com um destaque que brilha, pose agressiva e rosnado.
+    Sem sangue/gore; originais. O Lendário vira um colosso (Titã da Floresta) — o mais impressionante.
 
 ## Decisões registradas
 
