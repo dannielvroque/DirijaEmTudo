@@ -231,6 +231,14 @@ Ideia do dono: "tu vai andar com o carro e vai ver que apareceu algum bicho".
   capturado, mas pode ser um tiro bem infantil, nada de tiro real." Ou seja: passar perto com o jipe **não**
   pega mais o bicho. O jogador para, desce e captura a pé com uma **arma de brinquedo**, sem bala, sem sangue,
   sem morte e sem visual de arma real. O bicho é capturado e vai para o álbum e o cercado.
+  Arma aprovada pelo dono: **Lançador de Bolhas**, com mira assistida no celular.
+- **2026-12-18 (dono) — sem moedas na estrada:** "Podemos tirar as moedas, e os bichos capturados rendem
+  dinheiro por segundo, isso varia conforme classe e raridade. Deixamos o passeio do carro mais legal e sem
+  aquele objetivo de pegar moeda, e só focado na caça aos bichos." A estrada não tem mais moedas para pegar
+  (nem na pista nem nos grupos fora dela). **O dinheiro vem dos bichos:** cada bicho capturado rende moedas
+  por segundo conforme a espécie (classe), a raridade e a variante. O passeio de jipe é o caminho até os
+  bichos. Decisão minha (coordenador), a confirmar com o dono: o checkpoint e a distância continuam dando um
+  prêmio pequeno no fim da viagem, para o jogador sem bichos não ficar travado no começo.
 
 ### 2. Nova Viagem (rebirth)
 Ao chegar a um marco, o jogador pode recomeçar os upgrades em troca de um **multiplicador permanente** de
