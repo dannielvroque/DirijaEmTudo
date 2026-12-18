@@ -503,6 +503,9 @@ screenGui.Name = "GarageUI"
 screenGui.ResetOnSpawn = false
 screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 screenGui.Parent = playerGui
+-- Layout em pixels pensado para ~1040x700 (menu + painel + cartão lado a lado):
+-- em celular a tela inteira encolhe junto, sem nada cair para fora ou se sobrepor
+UIStyle.AutoScale(screenGui, 1040, 700)
 
 clickSound = Instance.new("Sound")
 clickSound.SoundId = SOUND_CLICK
