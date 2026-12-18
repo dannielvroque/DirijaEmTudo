@@ -40,7 +40,7 @@ ShopConfig.GamePasses = {
     coins_2x = {
         gamePassId = 0,
         name = "2x Dinheiro",
-        description = "O dobro de dinheiro: renda dos bichos e prêmio da viagem! (não muda a sorte)",
+        description = "O dobro de dinheiro: renda dos monstros e prêmio da viagem! (não muda a sorte)",
         icon = "rbxassetid://ICON_COINS",
         robuxPrice = 149,
         effect = {
@@ -141,7 +141,7 @@ ShopConfig.DailyRewards = {
 ShopConfig.DailyMissions = {
     templates = {
         { text = "Ande %d studs no %s", type = "distance", biome = true, amounts = {500, 1000, 2000} },
-        { text = "Pegue %d bichos com o Lançador de Bolhas", type = "animals", amounts = {2, 5, 10} },
+        { text = "Capture %d monstros com o Lançador de Bolhas", type = "animals", amounts = {2, 5, 10} },
         { text = "Monte um veículo com %d peças", type = "build", amounts = {5, 8, 12} },
         { text = "Atinja %d km/h", type = "speed", amounts = {50, 80, 120} },
         { text = "Sobreviva %d segundos no %s", type = "survive", biome = true, amounts = {30, 60, 120} },

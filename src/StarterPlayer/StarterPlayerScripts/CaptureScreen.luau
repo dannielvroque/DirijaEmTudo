@@ -202,7 +202,7 @@ local function showOne(data)
     ui.traits.Text = (variant.id ~= "normal" and (string.upper(variant.name) .. "  ·  ") or "") .. string.upper(size.name)
     ui.traits.TextColor3 = variant.id ~= "normal" and (variant.rainbow and Color3.fromRGB(255, 150, 235) or C.Gold) or size.color
     ui.income.Text = Utils.FormatIncome(data.income or 0)
-    ui.chance.Text = "Chance: 1 em " .. Utils.FormatNumber(data.oneIn or 1) .. ((data.total or 1) == 1 and "  ·  BICHO NOVO!" or ("  ·  Você tem " .. tostring(data.total)))
+    ui.chance.Text = "Chance: 1 em " .. Utils.FormatNumber(data.oneIn or 1) .. ((data.total or 1) == 1 and "  ·  MONSTRO NOVO!" or ("  ·  Você tem " .. tostring(data.total)))
     for _, ray in ipairs(ui.rayFrames) do
         ray.BackgroundColor3 = rarity.color
     end
