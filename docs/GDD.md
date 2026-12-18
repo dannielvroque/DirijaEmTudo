@@ -159,6 +159,19 @@ distância, dinheiro, obstáculos, upgrades, 5 veículos, checkpoints e desbloqu
 
 Conteúdo novo = entrada nova de config (bioma, veículo, obstáculo, upgrade), sem mudar código.
 
+## Planejado para quando o projeto estiver mais maduro
+
+- **Pátio de garagens ("fazenda") visível para os outros jogadores** — aprovado pelo dono em 2026-12-18.
+  Como nos simuladores populares, mostrar a evolução para os outros é um grande motivo para continuar jogando.
+  - Um pátio na frente da garagem com uma vaga por jogador do servidor
+  - Em cada vaga: o jipe da pessoa com estágio de evolução e pintura, e uma placa com nome, recorde e bioma
+    mais distante
+  - Exibição passiva: sem chat, voz, troca ou disputa direta
+  - Quando entrar, a regra "sem social" passa a ser: "sem chat, voz ou interação direta; exibição passiva
+    permitida" (atualizar `CLAUDE.md` junto)
+  - Mudança técnica: hoje o carro da garagem é só do cliente; no pátio, os carros passam a ser do servidor
+    (visíveis para todos)
+
 ## Decisões registradas
 
 - **2026-12-17**: montagem livre peça por peça no grid foi abandonada (física imprevisível, difícil no celular,
@@ -173,6 +186,11 @@ Conteúdo novo = entrada nova de config (bioma, veículo, obstáculo, upgrade), 
   iluminação, terreno, vegetação, ambiente, acabamento dos jipes, otimização), com foto antes/depois do mesmo ponto
   a cada fase e aprovação antes de modificar. Prioridade alta: iluminação, estrada/terreno, vegetação, profundidade;
   média: jipes. Regra: poucos modelos bem feitos e reutilizáveis, não centenas de peças.
+- **2026-12-18**: fase 2 (iluminação) concluída: `LightingStyle = Realistic` + `PrioritizeLightingQuality`,
+  sol às 14h45, sombra 0,3, bloom contido (0,35), mais contraste nas sombras, cor levemente quente, névoa leve
+  no horizonte. Fotos em `referencias-visuais/antes-depois/02-*` e `03-*`.
+- **2026-12-18**: o dono aprovou o pátio de garagens visível ("fazenda") para quando o projeto estiver mais
+  maduro (ver "Planejado para quando o projeto estiver mais maduro").
 
 ## Notas técnicas (aprendidas na implementação)
 

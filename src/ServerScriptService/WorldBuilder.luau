@@ -109,11 +109,12 @@ local function buildLighting()
     -- scripts do jogo não têm permissão para mudar essas duas (só plugin/Studio).
     Lighting.ShadowSoftness = 0.3
     Lighting.ClockTime = 14.75 -- sol um pouco inclinado: sombras visíveis nas cercas e no jipe
-    Lighting.Brightness = 2.6
-    Lighting.Ambient = Color3.fromRGB(110, 112, 125)
-    Lighting.OutdoorAmbient = Color3.fromRGB(150, 152, 165)
+    -- Sombra mais escura que o sol (contraste) e um pouco de brilho na pintura dos carros
+    Lighting.Brightness = 3
+    Lighting.Ambient = Color3.fromRGB(95, 100, 115)
+    Lighting.OutdoorAmbient = Color3.fromRGB(140, 145, 160)
     Lighting.EnvironmentDiffuseScale = 1
-    Lighting.EnvironmentSpecularScale = 0.6
+    Lighting.EnvironmentSpecularScale = 0.8
     Lighting.GlobalShadows = true
 
     -- Efeitos que vieram do arquivo do lugar duplicam os nossos (bloom em dobro estoura o neon)
@@ -133,27 +134,29 @@ local function buildLighting()
     end
 
     local atmosphere = effect("Atmosphere", "GameAtmosphere")
-    atmosphere.Density = 0.25
-    atmosphere.Offset = 0.15
-    atmosphere.Color = Color3.fromRGB(200, 228, 255)
-    atmosphere.Decay = Color3.fromRGB(110, 150, 200)
-    atmosphere.Glare = 0.15
-    atmosphere.Haze = 1
+    -- Névoa leve no horizonte: dá profundidade e suaviza o fim do mapa
+    atmosphere.Density = 0.32
+    atmosphere.Offset = 0.2
+    atmosphere.Color = Color3.fromRGB(205, 225, 245)
+    atmosphere.Decay = Color3.fromRGB(120, 160, 205)
+    atmosphere.Glare = 0.25
+    atmosphere.Haze = 1.6
 
     local color = effect("ColorCorrectionEffect", "GameColor")
-    color.Saturation = 0.3
-    color.Contrast = 0.08
+    color.Saturation = 0.22
+    color.Contrast = 0.12
     color.Brightness = 0.02
-    color.TintColor = Color3.fromRGB(255, 251, 242)
+    color.TintColor = Color3.fromRGB(255, 248, 235) -- sol levemente quente
 
     local bloom = effect("BloomEffect", "GameBloom")
-    bloom.Intensity = 0.6
-    bloom.Size = 24
-    bloom.Threshold = 1.5
+    -- Bloom contido: só o neon mais forte brilha, sem estourar a imagem
+    bloom.Intensity = 0.35
+    bloom.Size = 20
+    bloom.Threshold = 1.9
 
     local rays = effect("SunRaysEffect", "GameSunRays")
-    rays.Intensity = 0.05
-    rays.Spread = 0.6
+    rays.Intensity = 0.08
+    rays.Spread = 0.5
 
     if not Lighting:FindFirstChildOfClass("Sky") then
         Instance.new("Sky").Parent = Lighting
