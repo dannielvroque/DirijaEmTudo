@@ -240,6 +240,27 @@ Conteúdo novo = entrada nova de config (bioma, veículo, obstáculo, upgrade), 
   Cachoeiras: cortina de água (SmoothPlastic + ForceField animado), espuma e névoa leve (6 partículas/s cada).
   O cenário evita a área do rio e dos marcos. Track: 2335 → 1913 peças (1,39x da original, 1379). Luzes: 9
   (só as da garagem). FPS no Studio: 60 na estrada e na ponte. Fotos `08-fase5-*`.
+- **2026-12-18**: fase 7 (otimização e medição) concluída. A fase 6 (acabamento dos jipes) ficou com a frente
+  da garagem. Medições no Play (Studio, PC):
+
+  | Item | Antes da reformulação | Depois (fases 3 a 5) |
+  |---|---|---|
+  | Peças na pasta Track | 1379 | 1913 (1,39x) |
+  | Cenário | 553 | 1393 (+ marcos 37, ponte 39) |
+  | Cercas | 730 | 320 |
+  | Obstáculos | 65 | 65 (sem mudança) |
+  | Peças no Workspace | 1477 | 2131 |
+  | Luzes dinâmicas | 9 (garagem) | 9 (garagem), nenhuma na pista |
+  | Partículas | nenhuma | rodas: até 40/s por roda × 2 + rajada de 20 ao entrar; cachoeiras: 3 × 6/s |
+  | FPS (Studio) | 57–60 | 60 na estrada e na ponte; 60 na qualidade gráfica 1 |
+
+  Memória gráfica (cliente, PC): terreno 70 MB (a maior fatia: colinas até o horizonte), peças 2,2 MB,
+  partículas 11,9 MB (texturas); CPU de renderização 4,7 ms por quadro, GPU 1,9 ms. Partículas no pior caso
+  (lama ou poça perto de uma cachoeira): ~100/s, no limite recomendado para celular. **StreamingEnabled
+  continua desligado**: o mundo tem só ~2.100 peças (ganho pequeno) e, com o raio padrão (~1.024 studs), as
+  montanhas e o fundo do vale sumiriam no horizonte; a saída do Roblox para isso (SLIM) exige lugar publicado
+  com Team Create (só o dono pode fazer). Reavaliar quando a pista crescer com novos biomas: aí ligar com raio
+  ajustado e terreno grosso, e marcar paredões/ponte como modelos persistentes ou SLIM.
 
 ## Notas técnicas (aprendidas na implementação)
 
@@ -278,3 +299,17 @@ Conteúdo novo = entrada nova de config (bioma, veículo, obstáculo, upgrade), 
   cor bem escura; Pebble não é material de terreno (erro "baseMaterial is not a terrain material").
 - Mudar a cor ou a base de um slot com o jogo rodando não atualiza o que já está desenhado no cliente; para
   comparar cores, reconstrua o lugar.
+- **O terreno só é refinado perto do `Camera.Focus`.** Com câmera Scriptable para fotos, o foco fica onde estava
+  (na garagem) e o terreno longe dele aparece com malha antiga ou grosseira: o rio parecia não ter sido cavado,
+  embora o raycast achasse a água. Para fotos, atualize `Camera.Focus` junto com a câmera a cada quadro
+  (BindToRenderStep) e espere alguns segundos. No jogo não acontece: a câmera segue o carro.
+- `Terrain.Decoration` (grama animada) também não pode ser mudada por script do jogo ("lacking capability
+  PluginOrOpenCloud"); fica no `default.project.json`, num nó `Terrain` dentro do `Workspace`. A grama aparece
+  alguns segundos depois de o terreno ser criado.
+- Cortina de cachoeira colada num bloco de terreno some: o terreno arredonda a face para fora (grade de 4 studs).
+  Deixe uns 3 studs de folga.
+- `Workspace.ExpandedTerrain = Enabled` continua no `default.project.json`, mas as cores próprias dos slots ainda
+  não aparecem; a cor de reserva por material base segue valendo.
+- Teste de direção automático: o `DebugSteer` com controle proporcional não segura o carro em linha reta (ele
+  puxa para um lado e capota na cerca). Para fotografar efeitos, a física do carro é do cliente: dá para fixar
+  x e velocidade no cliente por quadro (só em teste). Teleportar o carro no meio da corrida não serve.
