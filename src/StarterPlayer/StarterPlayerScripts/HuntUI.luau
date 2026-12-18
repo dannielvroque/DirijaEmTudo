@@ -94,14 +94,20 @@ end
 -- Fica fora do personagem (Workspace) para continuar visível na luneta (a primeira pessoa
 -- esconde as peças do personagem).
 
-local BLASTER_OFFSET = CFrame.new(0.4, 1.05, -1.25) -- do HumanoidRootPart: ombro direito, à frente
+-- Medidas do R15 padrão (a partir do HumanoidRootPart): ombros a ~(±1, 1, 0) e braço com ~1,9 de
+-- alcance. Antes o lançador ficava na altura da cabeça e o apoio a 2,3 do ombro esquerdo: o braço
+-- esticava inteiro ("braço de zumbi") e a arma parecia solta. Agora fica no peito, um pouco à
+-- direita, com o cabo e o apoio dentro do alcance de cada mão (cotovelos dobrados).
+local BLASTER_OFFSET = CFrame.new(0.1, 0.5, -1.15)  -- no peito, à frente (quase no centro: a mão esquerda alcança)
 local MUZZLE = CFrame.new(0, 0, -2.55)               -- ponta da boca, no espaço do cano
-local GRIP = CFrame.new(0, -0.65, 0.75)              -- cabo (mão direita)
-local SUPPORT = CFrame.new(0, -0.45, -0.75)          -- apoio embaixo do cano (mão esquerda)
+local GRIP = CFrame.new(0, -0.55, 0.75)              -- cabo (mão direita): ~1,3 do ombro direito
+local SUPPORT = CFrame.new(0, -0.45, 0.05)           -- apoio embaixo do cano (mão esquerda): ~1,8 do ombro esquerdo
+local ELBOW_POLE = Vector3.new(1.6, -1.2, 0.4)       -- cotovelos para fora e para baixo (X vira o lado)
 
 local SCOPE_VIEW = CFrame.new(1.25, -1.15, -3.6)     -- na luneta: preso à câmera, só a ponta no canto de baixo
 
 local ikControls = {}
+local ikPoles = {}
 local rootWeld = nil
 
 local function blasterPart(model, size, offset, color, shape, material, transparency)
@@ -133,6 +139,16 @@ local function reach(humanoid, character, side, target)
     ik.EndEffector = hand
     ik.Target = target
     ik.SmoothTime = 0.05
+    -- Sem polo o cotovelo pode dobrar para cima ou para dentro do peito
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if root then
+        local pole = Instance.new("Attachment")
+        pole.Name = "Cotovelo_" .. side
+        pole.Position = Vector3.new(side == "Right" and ELBOW_POLE.X or -ELBOW_POLE.X, ELBOW_POLE.Y, ELBOW_POLE.Z)
+        pole.Parent = root
+        ik.Pole = pole
+        table.insert(ikPoles, pole)
+    end
     ik.Parent = humanoid
     table.insert(ikControls, ik)
 end
@@ -147,7 +163,8 @@ local function attachBlaster()
     blasterPart(blaster, Vector3.new(0.3, 0.95, 0.95), CFrame.new(0, 0, -0.9) * along, Color3.fromRGB(255, 215, 40), Enum.PartType.Cylinder)
     blasterPart(blaster, Vector3.new(0.3, 0.95, 0.95), CFrame.new(0, 0, -1.5) * along, Color3.fromRGB(255, 215, 40), Enum.PartType.Cylinder)
     blasterPart(blaster, Vector3.new(0.5, 1.5, 1.5), CFrame.new(0, 0, -2.3) * along, Color3.fromRGB(255, 105, 190), Enum.PartType.Cylinder)
-    blasterPart(blaster, Vector3.new(1.2, 1.2, 1.2), CFrame.new(0, 0.85, 0.35), Color3.fromRGB(150, 235, 255), Enum.PartType.Ball, Enum.Material.Glass, 0.3)
+    -- Tanque de sabão baixo e pequeno: mais alto ele ficava na frente do rosto
+    blasterPart(blaster, Vector3.new(0.9, 0.9, 0.9), CFrame.new(0, 0.6, -0.2), Color3.fromRGB(150, 235, 255), Enum.PartType.Ball, Enum.Material.Glass, 0.3)
     local handle = blasterPart(blaster, Vector3.new(0.4, 1.0, 0.55), CFrame.new(0, -0.55, 0.75) * CFrame.Angles(math.rad(-15), 0, 0), Color3.fromRGB(150, 80, 230))
     blasterPart(blaster, Vector3.new(1, 1, 1), CFrame.new(0, 0, -2.75), Color3.fromRGB(170, 230, 255), Enum.PartType.Ball, Enum.Material.ForceField)
     local base = root.CFrame * BLASTER_OFFSET
@@ -168,15 +185,16 @@ local function attachBlaster()
     blaster.PrimaryPart = body
     blaster.Parent = Workspace
 
-    -- Pontos onde as mãos seguram
+    -- Pontos onde as mãos seguram. O Parent vem ANTES do WorldCFrame: sem peça, o WorldCFrame vira
+    -- posição local e o alvo ia parar a centenas de studs (os braços apontavam para o nada)
     local grip = Instance.new("Attachment")
     grip.Name = "Cabo"
-    grip.WorldCFrame = base * GRIP
     grip.Parent = handle
+    grip.WorldCFrame = base * GRIP
     local support = Instance.new("Attachment")
     support.Name = "Apoio"
-    support.WorldCFrame = base * SUPPORT
     support.Parent = body
+    support.WorldCFrame = base * SUPPORT
     reach(humanoid, character, "Right", grip)
     reach(humanoid, character, "Left", support)
 end
@@ -219,6 +237,10 @@ local function detachBlaster()
         ik:Destroy()
     end
     table.clear(ikControls)
+    for _, pole in ipairs(ikPoles) do
+        pole:Destroy()
+    end
+    table.clear(ikPoles)
     if blaster then
         blaster:Destroy()
         blaster = nil
