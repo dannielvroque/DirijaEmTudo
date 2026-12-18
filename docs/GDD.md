@@ -342,6 +342,13 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
     "$/s". Ranking do servidor por renda. Estilo blocado e colorido como nas fotos (visual nosso). Continua sem
     chat, voz, troca, roubo ou disputa direta; carros não colidem. A regra "sem social" passa a valer como
     "sem interação direta; exibição passiva permitida" (CLAUDE.md atualizado).
+  - **2026-12-18 (dono) — planta das bases (croqui `docs/referencias-visuais/12-croqui-bases-e-inicio-da-rua.jpg`):**
+    "Nada de praça central. [...] 5 quadradinhos com um X dentro, cada quadradinho com X seria um cercadinho. Aí
+    teria um pedacinho de rua ali. E a partir daquela linha vermelha seria a nossa largada. Então vai ter o início
+    da rua ali que vai para a floresta, que vai para os outros biomas." Ou seja: **5 jogadores por servidor**, 5
+    bases em fila lado a lado, todas viradas para um pátio em funil (o "início da rua") que afunila até a
+    **largada**; a rua segue para a Floresta e os próximos biomas. Cada jogador sai da própria base, passa pelo
+    funil e cruza a largada.
 
 ## Decisões registradas
 

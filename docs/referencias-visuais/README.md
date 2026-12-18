@@ -90,3 +90,9 @@ de Bolhas no lugar da arma real). Não copiar nomes, personagens, artes ou telas
 - `07-boneco-segurando-arma-com-duas-maos.png` — o boneco segura a arma com as duas mãos, apoiada no ombro e
   mirando para a frente (dono: "precisamos pôr a arma na mão do boneco"). O nosso Lançador de Bolhas deve ser
   segurado assim, a pé.
+
+## 12-croqui-bases-e-inicio-da-rua.jpg — desenho do dono (2026-12-18)
+
+Planta do começo do mapa: **5 bases (cercadinhos) em fila**, uma ao lado da outra, todas de frente para um
+**pátio em funil ("início da rua")** que afunila até a **linha vermelha = largada**. Dali sai a rua que vai para a
+Floresta e depois para os outros biomas. Sem praça central.
