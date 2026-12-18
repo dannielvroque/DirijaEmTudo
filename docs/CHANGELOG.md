@@ -9,6 +9,20 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/).
 
 QA da garagem (matriz completa em `docs/QA-garagem.md`, fotos em `docs/referencias-visuais/garagem-qa/`).
 
+### Adicionado (segunda rodada da garagem)
+- Todo nível de cada upgrade muda o jipe (`JeepLookConfig`), com versão dourada/cromada no máximo
+- Estágios com peça marcante: Exploração (bagageiro com lona), Expedição (para-choque de expedição)
+- Suspensão visível: carroceria sobe mais, com longarinas, eixos e molas coloridas por nível
+- Pneus crescem 0,10 de raio e 0,10 de largura por nível
+- Comemoração na compra: pulinho, brilho, faíscas, som e mensagem com o que mudou
+- Layout próprio de celular na garagem; câmera que põe o jipe no espaço livre da tela
+- HUD da corrida reposicionada no celular (fora do analógico e do botão de pular)
+
+### Alterado (segunda rodada da garagem)
+- Barras do cartão normalizadas pelo máximo possível (enchem com o jipe no máximo)
+- Blindagem 8: grades nas janelas no lugar das chapas laterais
+- Chat do Roblox desligado (TextChatService sem janela, barra e balões)
+
 ### Corrigido
 - Rodas do jipe afundadas no elevador da garagem (o pivô do Model é o centro do chassi; a
   `GarageView` agora soma o `groundOffset` que o `CarFactory` devolve)
