@@ -110,6 +110,10 @@ Remotes.UseWinch.OnServerEvent:Connect(function(player)
     RunManager.UseWinch(player)
 end)
 
+Remotes.DriveInput.OnServerEvent:Connect(function(player, throttle, steer)
+    RunManager.SetDriveInput(player, throttle, steer)
+end)
+
 -- ==================== DADOS ====================
 
 Remotes.GetPlayerData.OnServerInvoke = function(player)
