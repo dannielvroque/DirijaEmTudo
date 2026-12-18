@@ -234,4 +234,4 @@ game:BindToClose(function()
     task.wait(3)
 end)
 
-print("[GameInit] Dirija em Tudo: Road Trip Simulator inicializado")
+print("[GameInit] Dirija por Tudo e Pegue Animais inicializado")

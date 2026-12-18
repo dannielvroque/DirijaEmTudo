@@ -94,8 +94,8 @@ local function createTop()
     logo.Size = UDim2.new(0, 300, 0, 80)
     logo.Position = UDim2.new(0, 18, 0, 12)
     logo.Parent = screenGui
-    UIStyle.Label(logo, { text = "DIRIJA EM TUDO", size = 22, align = Enum.TextXAlignment.Left, dims = UDim2.new(1, 0, 0, 26) })
-    UIStyle.Label(logo, { text = "ROAD TRIP SIMULATOR", size = 30, color = C.Gold, align = Enum.TextXAlignment.Left, dims = UDim2.new(1, 0, 0, 36), pos = UDim2.new(0, 0, 0, 26), strokeThickness = 3 })
+    UIStyle.Label(logo, { text = "DIRIJA POR TUDO", size = 22, align = Enum.TextXAlignment.Left, dims = UDim2.new(1, 0, 0, 26) })
+    UIStyle.Label(logo, { text = "E PEGUE ANIMAIS", size = 30, color = C.Gold, align = Enum.TextXAlignment.Left, dims = UDim2.new(1, 0, 0, 36), pos = UDim2.new(0, 0, 0, 26), strokeThickness = 3 })
 
     local coins = Instance.new("Frame")
     coins.BackgroundColor3 = C.Panel
