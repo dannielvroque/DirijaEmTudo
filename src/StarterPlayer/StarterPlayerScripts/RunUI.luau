@@ -30,6 +30,13 @@ local UIStyle = require(script.Parent:WaitForChild("UIStyle"))
 local DriveEffects = require(script.Parent:WaitForChild("DriveEffects")) -- lama/respingo nas rodas
 local CarCamera = require(script.Parent:WaitForChild("CarCamera"))       -- câmera de trás / interna
 local HuntUI = require(script.Parent:WaitForChild("HuntUI"))             -- bichos a pé (bolhas)
+local FuelCans = require(script.Parent:WaitForChild("FuelCans"))         -- galões na estrada (desenho)
+local AirControl = require(script.Parent:WaitForChild("AirControl"))     -- jipe no ar (flutua e gira)
+local RecordFlags = require(script.Parent:WaitForChild("RecordFlags"))   -- bandeiras de recorde
+
+-- Sons do Creator Store já usados no jogo (conferidos): clique da UI e "UI - Level Up"
+local SOUND_PICKUP = "rbxassetid://88442833509532"
+local SOUND_STUNT = "rbxassetid://112485797063762"
 
 local RunUI = {}
 
@@ -85,7 +92,7 @@ local function createHud(screenGui)
     ui.income = UIStyle.Label(earnBox, { text = "+$0/s", size = 18, color = C.Money, align = Enum.TextXAlignment.Right, dims = UDim2.new(0.5, -10, 1, 0), pos = UDim2.new(1, -10, 0, 0), anchor = Vector2.new(1, 0) })
 
     -- Canto inferior esquerdo: resistência e combustível
-    local gauges = pill(hud, { dims = UDim2.new(0, 260, 0, 92), pos = UDim2.new(0, 14, 1, -14), anchor = Vector2.new(0, 1) })
+    local gauges = pill(hud, { dims = UDim2.new(0, 260, 0, 116), pos = UDim2.new(0, 14, 1, -14), anchor = Vector2.new(0, 1) })
     ui.gauges = gauges
     UIStyle.Label(gauges, { text = "Resistência", size = 14, color = C.Muted, align = Enum.TextXAlignment.Left, dims = UDim2.new(1, -20, 0, 18), pos = UDim2.new(0, 12, 0, 6) })
     local _, setHp = UIStyle.ProgressBar(gauges, C.Red, { dims = UDim2.new(1, -24, 0, 12), pos = UDim2.new(0, 12, 0, 26) })
@@ -94,6 +101,15 @@ local function createHud(screenGui)
     ui.fuelText = UIStyle.Label(gauges, { text = "100%", size = 14, align = Enum.TextXAlignment.Right, dims = UDim2.new(1, -24, 0, 18), pos = UDim2.new(0, 12, 0, 46) })
     local _, setFuel = UIStyle.ProgressBar(gauges, C.Green, { dims = UDim2.new(1, -24, 0, 14), pos = UDim2.new(0, 12, 0, 66) })
     ui.setFuel = setFuel
+    -- Galões: quanto falta até o próximo ("dá ou não dá?")
+    local canIcon = Instance.new("Frame")
+    canIcon.BackgroundColor3 = Color3.fromRGB(225, 40, 35)
+    canIcon.Size = UDim2.new(0, 12, 0, 15)
+    canIcon.Position = UDim2.new(0, 12, 0, 90)
+    canIcon.Parent = gauges
+    UIStyle.Corner(canIcon, 3)
+    UIStyle.Label(gauges, { text = "Próximo galão", size = 14, color = C.Muted, align = Enum.TextXAlignment.Left, dims = UDim2.new(1, -40, 0, 18), pos = UDim2.new(0, 30, 0, 88) })
+    ui.nextCan = UIStyle.Label(gauges, { text = "", size = 16, color = C.Gold, align = Enum.TextXAlignment.Right, dims = UDim2.new(1, -24, 0, 20), pos = UDim2.new(0, 12, 0, 87) })
 
     -- Canto inferior direito: velocímetro
     local speedo = Instance.new("Frame")
@@ -144,6 +160,33 @@ local function createHud(screenGui)
     ui.raceWidgets = { biome, cpLabel, cpBar, distBox, earnBox, gauges, speedo, ui.hint, ui.warning }
     ui.banner = UIStyle.Label(hud, { text = "", size = 46, color = C.Gold, dims = UDim2.new(0, 700, 0, 60), pos = UDim2.new(0.5, 0, 0.42, 0), anchor = Vector2.new(0.5, 0.5), strokeThickness = 3 })
     ui.banner.Visible = false
+
+    -- Manobras: nome grande, dinheiro e combo com a barra do tempo que falta (some sozinho)
+    local stunt = Instance.new("Frame")
+    stunt.Name = "Stunt"
+    stunt.BackgroundTransparency = 1
+    stunt.Size = UDim2.new(0, 640, 0, 120)
+    stunt.Position = UDim2.new(0.5, 0, 0.3, 0)
+    stunt.AnchorPoint = Vector2.new(0.5, 0.5)
+    stunt.Visible = false
+    stunt.Parent = hud
+    ui.stunt = stunt
+    ui.stuntText = UIStyle.Label(stunt, { text = "", size = 40, color = C.Gold, dims = UDim2.new(1, 0, 0, 46), pos = UDim2.new(0, 0, 0, 0), strokeThickness = 3 })
+    ui.stuntMoney = UIStyle.Label(stunt, { text = "", size = 28, color = C.Money, dims = UDim2.new(1, 0, 0, 32), pos = UDim2.new(0, 0, 0, 46), strokeThickness = 3 })
+    local comboPill = pill(stunt, { color = C.Purple, dims = UDim2.new(0, 170, 0, 34), pos = UDim2.new(0.5, 0, 0, 82), anchor = Vector2.new(0.5, 0), radius = 17 })
+    ui.comboPill = comboPill
+    ui.comboText = UIStyle.Label(comboPill, { text = "", size = 20, dims = UDim2.new(1, 0, 1, -6) })
+    local comboBar = Instance.new("Frame")
+    comboBar.BackgroundColor3 = C.Gold
+    comboBar.BorderSizePixel = 0
+    comboBar.Size = UDim2.new(1, -20, 0, 4)
+    comboBar.Position = UDim2.new(0, 10, 1, -7)
+    comboBar.Parent = comboPill
+    ui.comboBar = comboBar
+
+    -- Aviso curto (galão, bandeira de recorde): abaixo do centro, fora do caminho dos botões
+    ui.toast = UIStyle.Label(hud, { text = "", size = 30, color = C.Green, dims = UDim2.new(0, 640, 0, 40), pos = UDim2.new(0.5, 0, 0.6, 0), anchor = Vector2.new(0.5, 0.5), strokeThickness = 3 })
+    ui.toast.Visible = false
 end
 
 local HINTS = {
@@ -166,7 +209,7 @@ local function applyHudLayout(touch)
         -- Abaixo dos botões do Roblox (menu, chat), que ficam no canto superior esquerdo
         ui.gauges.Position = UDim2.new(0, 14, 0, (GuiService.TopbarInset.Max.Y + 6) / scale)
         ui.gauges.AnchorPoint = Vector2.new(0, 0)
-        ui.gauges.Size = UDim2.new(0, 240, 0, 92)
+        ui.gauges.Size = UDim2.new(0, 240, 0, 116)
         ui.speedo.Size = UDim2.new(0, 110, 0, 110)
         ui.speedo.Position = UDim2.new(1, -14, 0, 142)
         ui.speedo.AnchorPoint = Vector2.new(1, 0)
@@ -185,7 +228,7 @@ local function applyHudLayout(touch)
         ui.hudScale.Scale = math.clamp(math.min(width / 1100, height / 600), 0.65, 1)
         ui.gauges.Position = UDim2.new(0, 14, 1, -14)
         ui.gauges.AnchorPoint = Vector2.new(0, 1)
-        ui.gauges.Size = UDim2.new(0, 260, 0, 92)
+        ui.gauges.Size = UDim2.new(0, 260, 0, 116)
         ui.speedo.Size = UDim2.new(0, 130, 0, 130)
         ui.speedo.Position = UDim2.new(1, -14, 1, -14)
         ui.speedo.AnchorPoint = Vector2.new(1, 1)
@@ -232,6 +275,80 @@ local function showBanner(text, color)
         end
     end)
 end
+
+-- Som curto (só assets do Roblox já conferidos no jogo)
+local function playSound(id, volume)
+    local sound = Instance.new("Sound")
+    sound.SoundId = id
+    sound.Volume = volume or 0.5
+    sound.Parent = ui.hud
+    sound:Play()
+    sound.Ended:Once(function() sound:Destroy() end)
+    task.delay(4, function() if sound.Parent then sound:Destroy() end end)
+end
+
+-- Aviso curto abaixo do centro
+local function showToast(text, color)
+    ui.toast.Text = text
+    ui.toast.TextColor3 = color or C.Green
+    ui.toast.Visible = true
+    UIStyle.PopIn(ui.toast)
+    local token = {}
+    ui.toastToken = token
+    task.delay(2, function()
+        if ui.toastToken == token then ui.toast.Visible = false end
+    end)
+end
+
+-- ==================== MANOBRAS ====================
+
+local comboEndsAt, comboWindow = 0, 1
+
+local function decimal(value)
+    if value % 1 == 0 then return tostring(value) end
+    return (string.format("%.1f", value):gsub("%.", ","))
+end
+
+local function onStunt(info)
+    if not active then return end
+    if info.comboEnded then
+        comboEndsAt = 0
+        return
+    end
+    local names = {}
+    for _, trick in ipairs(info.tricks or {}) do
+        table.insert(names, trick.text)
+    end
+    ui.stuntText.Text = table.concat(names, "  ")
+    ui.stuntText.TextColor3 = (#names > 1) and C.Orange or C.Gold
+    ui.stuntMoney.Text = "+" .. Utils.FormatMoney(info.total or 0)
+    ui.comboPill.Visible = (info.combo or 1) > 1
+    ui.comboText.Text = "COMBO x" .. decimal(info.multiplier or 1)
+    comboWindow = info.window or 4
+    comboEndsAt = os.clock() + comboWindow
+    ui.stunt.Visible = true
+    UIStyle.PopIn(ui.stuntText)
+    playSound(SOUND_STUNT, 0.35)
+    local token = {}
+    ui.stuntToken = token
+    task.delay(2.2, function()
+        if ui.stuntToken == token then
+            ui.stuntText.Text = ""
+            ui.stuntMoney.Text = ""
+        end
+    end)
+end
+
+-- Barra do combo diminuindo; acabou o tempo, some tudo
+RunService.RenderStepped:Connect(function()
+    if not ui.stunt or not ui.stunt.Visible then return end
+    local left = comboEndsAt - os.clock()
+    ui.comboBar.Size = UDim2.new(math.clamp(left / comboWindow, 0, 1), -20, 0, 4)
+    if left <= 0 then
+        ui.comboPill.Visible = false
+        if ui.stuntText.Text == "" then ui.stunt.Visible = false end
+    end
+end)
 
 -- ==================== RESULTADO ====================
 
@@ -318,6 +435,24 @@ function RunUI.Create(newCallbacks)
             ui.income.Text = Utils.FormatIncome(income)
         end
     end)
+    Remotes.StuntEvent.OnClientEvent:Connect(onStunt)
+    Remotes.FuelCanCollected.OnClientEvent:Connect(function(canId, added, fuel, maxFuel)
+        if not active then return end
+        FuelCans.Collected(canId)
+        local percent = maxFuel > 0 and math.floor(added / maxFuel * 100 + 0.5) or 0
+        showToast(percent > 0 and ("GALÃO! +" .. percent .. "% COMBUSTÍVEL") or "GALÃO! TANQUE CHEIO", C.Green)
+        ui.setFuel(maxFuel > 0 and fuel / maxFuel or 0)
+        playSound(SOUND_PICKUP, 0.6)
+    end)
+    RecordFlags.Init(function(mine, name)
+        if not active then return end
+        if mine then
+            showToast("PASSOU O SEU RECORDE!", C.Gold)
+        else
+            showToast("PASSOU " .. string.upper(name) .. "!", C.Blue)
+        end
+        playSound(SOUND_STUNT, 0.3)
+    end)
     Remotes.CheckpointReached.OnClientEvent:Connect(function(_, bonus)
         showBanner("CHECKPOINT! +" .. bonus, C.Gold)
     end)
@@ -337,6 +472,12 @@ function RunUI.Start(info)
         nextCheckpoint = info.nextCheckpoint, hp = 1, maxHp = 1, turboReadyIn = 0, winchLeft = 0,
     })
     showBanner("VAI!", C.Green)
+    ui.stunt.Visible = false
+    ui.toast.Visible = false
+    comboEndsAt = 0
+    FuelCans.Start()
+    AirControl.Start()
+    RecordFlags.StartRun()
     DriveEffects.Start()
     CarCamera.Start()
     HuntUI.Start()
@@ -356,8 +497,24 @@ function RunUI.UpdateProgress(p)
     ui.fuelText.Text = math.floor(fuelRatio * 100) .. "%"
     ui.setHp(p.maxHp > 0 and p.hp / p.maxHp or 0)
 
+    -- Galões e bandeiras
+    FuelCans.SetProgress(p.distance or 0)
+    RecordFlags.SetProgress(p.distance or 0)
+    if p.nextFuelCan then
+        ui.nextCan.Text = Utils.FormatNumber(p.nextFuelCan) .. " m"
+        ui.nextCan.TextColor3 = fuelRatio < 0.25 and C.Red or C.Gold
+    else
+        ui.nextCan.Text = "—"
+    end
+
     local nextCp = p.nextCheckpoint or 0
-    ui.checkpointLabel.Text = "Próximo checkpoint: " .. Utils.FormatNumber(nextCp) .. " m"
+    local flagName, flagLeft, flagMine = RecordFlags.NextAhead(p.distance or 0)
+    if flagName and flagLeft <= 120 then
+        -- "falta pouco para passar o fulano"
+        ui.checkpointLabel.Text = string.format("Faltam %d m para %s", math.ceil(flagLeft), flagMine and "o seu recorde" or ("passar " .. flagName))
+    else
+        ui.checkpointLabel.Text = "Próximo checkpoint: " .. Utils.FormatNumber(nextCp) .. " m"
+    end
     ui.setCheckpoint(nextCp > 0 and p.distance / nextCp or 0)
 
     if p.turboActive then
@@ -378,8 +535,16 @@ function RunUI.UpdateProgress(p)
     end
 end
 
+local function stopTripExtras()
+    FuelCans.Stop()
+    AirControl.Stop()
+    RecordFlags.StopRun()
+    if ui.stunt then ui.stunt.Visible = false end
+end
+
 function RunUI.ShowResults(results)
     active = false
+    stopTripExtras()
     HuntUI.Stop()
     DriveEffects.Stop()
     CarCamera.Stop()
@@ -391,8 +556,9 @@ function RunUI.ShowResults(results)
     ui.resultCoins.Text = "+" .. Utils.FormatMoney(results.coins)
     local animals = results.animals or {}
     local animalText = #animals > 0 and ("Bichos: " .. #animals .. " (" .. table.concat(animals, ", ") .. ")") or "Nenhum bicho desta vez: desça do jipe e use as bolhas!"
-    ui.resultBreakdown.Text = string.format("Distância +%s   ·   Checkpoints +%s\n%s   ·   Renda %s",
-        Utils.FormatMoney(b.distance or 0), Utils.FormatMoney(b.checkpoints or 0), animalText, Utils.FormatIncome(results.income or income))
+    local stuntText = (b.stuntCount or 0) > 0 and string.format("   ·   Manobras (%d) +%s", b.stuntCount, Utils.FormatMoney(b.stunts or 0)) or ""
+    ui.resultBreakdown.Text = string.format("Distância +%s   ·   Checkpoints +%s%s\nGalões: %d   ·   %s   ·   Renda %s",
+        Utils.FormatMoney(b.distance or 0), Utils.FormatMoney(b.checkpoints or 0), stuntText, b.fuelCans or 0, animalText, Utils.FormatIncome(results.income or income))
     ui.resultUnlock.Text = (results.unlocked and #results.unlocked > 0) and ("BIOMA NOVO: " .. string.upper(table.concat(results.unlocked, ", "))) or ""
     ui.resultReason.Text = results.reason or ""
     ui.card.Visible = true
@@ -401,6 +567,7 @@ end
 
 function RunUI.Hide()
     active = false
+    stopTripExtras()
     HuntUI.Stop()
     DriveEffects.Stop()
     CarCamera.Stop()
