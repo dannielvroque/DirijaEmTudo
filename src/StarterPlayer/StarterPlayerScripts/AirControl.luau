@@ -106,7 +106,7 @@ local function stopFloating()
 end
 
 local function step()
-    if not parts or not car.Parent then
+    if not parts or not car or not car.Parent then
         if not bind() then return end
     end
     local seat = parts.seat

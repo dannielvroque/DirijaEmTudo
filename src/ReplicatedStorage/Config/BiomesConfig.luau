@@ -169,17 +169,21 @@ BiomesConfig.Biomes = {
             kicker = { width = 12, length = 12, height = 3.8 },
             bump = { width = 12, diameter = 14, height = 1.6, gap = 11 },   -- ritmo (quica, quase nunca paga)
             items = {
+                -- Estrada: duas rampas perto uma da outra dão combo para quem já tem motor bom
                 { type = "bumps", distance = 105, x = 0, count = 3 },
                 { type = "kicker", distance = 205, x = -6 },
-                { type = "kicker", distance = 330, x = 46, offroad = true },
+                { type = "kicker", distance = 300, x = 5 },
                 { type = "kicker", distance = 585, x = 5 },
-                { type = "kicker", distance = 520, x = -48, offroad = true },
                 { type = "bumps", distance = 830, x = 0, count = 4 },
                 { type = "kicker", distance = 960, x = -5 },
-                { type = "kicker", distance = 1060, x = 50, offroad = true },
+                { type = "kicker", distance = 1050, x = 4 },
                 { type = "bumps", distance = 1290, x = 2, count = 3 },
-                { type = "kicker", distance = 1205, x = -55, offroad = true },
                 { type = "kicker", distance = 1405, x = 4 },
+                -- Campo (perto dos bichos)
+                { type = "kicker", distance = 400, x = 46, offroad = true },
+                { type = "kicker", distance = 520, x = -48, offroad = true },
+                { type = "kicker", distance = 1110, x = 50, offroad = true },
+                { type = "kicker", distance = 1220, x = -55, offroad = true },
             },
         },
 

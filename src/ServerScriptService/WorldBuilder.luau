@@ -1255,7 +1255,10 @@ function STUNTS.kicker(root, item, surfaceY)
     local half = item.length / 2
     local low = math.min(groundAt(item.distance - half, item.x), groundAt(item.distance, item.x), groundAt(item.distance + half, item.x))
     local center = TrackLayout.ToWorld(item.distance, item.x)
-    local base = CFrame.new(center.X, surfaceY + low - 0.3, center.Z) * TrackLayout.Frame(item.distance).Rotation
+    -- Na estrada a rampa acompanha a subida/descida dela; no campo fica nivelada (numa descida da
+    -- estrada a rampa do campo ficava quase plana e não lançava)
+    local heading = item.offroad and TrackLayout.FlatFrame(item.distance).Rotation or TrackLayout.Frame(item.distance).Rotation
+    local base = CFrame.new(center.X, surfaceY + low - 0.3, center.Z) * heading
     local height = item.height + (groundAt(item.distance + half, item.x) - low) + 0.3
     local ramp = part(root, "StuntRamp", Vector3.new(item.width, height, item.length), base * CFrame.new(0, height / 2, 0),
         Color3.fromRGB(240, 170, 40), Enum.Material.WoodPlanks, { class = "WedgePart", collide = true })
