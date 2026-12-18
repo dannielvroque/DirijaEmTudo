@@ -40,6 +40,30 @@ BiomesConfig.Biomes = {
             roadMaterial = Enum.Material.Ground,
             sideMaterial = Enum.Material.Grass,
             ambientColor = Color3.fromRGB(100, 150, 80),
+
+            -- Paleta do chão: cada entrada vira um slot de material de terreno (material base + cor).
+            -- O material base é o que o raycast enxerga (efeitos de pista); a cor é só visual.
+            -- Enquanto o Expanded Terrain não estiver ativo, o Roblox desenha cada slot como o material
+            -- base com uma cor única por material: por isso cada papel visual usa um material base
+            -- diferente (a primeira entrada de cada material, na ordem do WorldBuilder, define a cor).
+            palette = {
+                road = { material = Enum.Material.Ground, color = Color3.fromRGB(150, 98, 58) },      -- terra marrom
+                roadDark = { material = Enum.Material.Mud, color = Color3.fromRGB(66, 44, 28) },      -- trechos de terra escura
+                ruts = { material = Enum.Material.Mud, color = Color3.fromRGB(58, 38, 24) },          -- marcas de pneu
+                pebbles = { material = Enum.Material.Cobblestone, color = Color3.fromRGB(140, 120, 98) }, -- pedrinhas
+                edge = { material = Enum.Material.Ground, color = Color3.fromRGB(124, 108, 62) },     -- transição grama→terra
+                grass = { material = Enum.Material.Grass, color = Color3.fromRGB(90, 148, 54) },
+                grassDark = { material = Enum.Material.LeafyGrass, color = Color3.fromRGB(70, 128, 46) },
+                cliff = { material = Enum.Material.Sandstone, color = Color3.fromRGB(124, 102, 78) }, -- barrancos
+                rock = { material = Enum.Material.Rock, color = Color3.fromRGB(128, 124, 118) },      -- paredões e topos
+                mud = { material = Enum.Material.Mud, color = Color3.fromRGB(62, 41, 26) },           -- lama (obstáculo)
+            },
+
+            -- Colinas e montanhas fora da pista, até o horizonte (alturas em studs)
+            hills = {
+                height = 16,          -- colinas perto da pista
+                mountainHeight = 120, -- montanhas ao fundo
+            },
         },
 
         -- Geração da pista (TrackLayout): distâncias em studs

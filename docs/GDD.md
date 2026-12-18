@@ -191,6 +191,15 @@ Conteúdo novo = entrada nova de config (bioma, veículo, obstáculo, upgrade), 
   no horizonte. Fotos em `referencias-visuais/antes-depois/02-*` e `03-*`.
 - **2026-12-18**: o dono aprovou o pátio de garagens visível ("fazenda") para quando o projeto estiver mais
   maduro (ver "Planejado para quando o projeto estiver mais maduro").
+- **2026-12-18**: fase 3 (estrada e terreno) concluída, só terreno (nenhuma peça nova; Track continua com 1379
+  peças). Estrada em terra marrom com trechos escuros, marcas de pneu (faixas x = ±6), pedrinhas e borda de terra
+  misturada com grama; grama em dois tons. A lama deixou de ser um `FillBlock` (calombo acima da pista) e passou a
+  ser só repintura + afundamento de 0,5 stud, sem rampa. Colinas e montanhas de terreno até o horizonte
+  (x = ±452, até 280 studs depois do fim), com faces de rocha nas encostas íngremes: acabou o vazio azul depois
+  das cercas. Varredura por raycast em 5 faixas: a pista nunca passa de y = 2,0 (antes a lama passava) e o maior
+  degrau é 0,06 stud. A paleta do chão e as alturas ficam em `BiomesConfig` (`terrain.palette` e `terrain.hills`).
+  Fotos em `referencias-visuais/antes-depois/04-*` (comparar `03-ajuste-fino-depois-estrada.jpg` com
+  `04-fase3-depois-estrada.jpg`). Próximas fases (3b em diante) aguardam o ok do dono: prioridade agora é a garagem.
 
 ## Notas técnicas (aprendidas na implementação)
 
@@ -211,3 +220,21 @@ Conteúdo novo = entrada nova de config (bioma, veículo, obstáculo, upgrade), 
   `RunManager` aceita os atributos `DebugThrottle`/`DebugSteer` no assento (só o servidor define).
 - Rojo 7.7.1 pode cair ("arquivo não encontrado"); se o plugin não reconectar, `rojo build -o DirijaEmTudo.rbxl`
   e reabrir o lugar no Studio funciona sem clicar em Connect.
+- **Terreno da pista**: a faixa da pista tem uma única camada de voxels (célula de y = −4 a 0), que o Roblox
+  desenha com a superfície em y ≈ 2 (`TrackSurfaceY`). Ocupação 0,88 nessa célula afunda a superfície ~0,5 stud.
+  Dois `FillBlock` dividindo a mesma célula (estrada e grama em x = 14) deixavam ocupação parcial e um buraco de
+  1 stud embaixo da cerca; o `paintStrip` agora nivela.
+- **Slots de material de terreno** (`Terrain:SetMaterialSlot`): os índices são gravados e replicados, e o raycast
+  devolve o material **base** do slot (útil para os efeitos de pista). Mas, neste Studio (2026-12-18), a cor própria
+  do slot **não aparece**: o slot é desenhado como o material base com a cor global de `SetMaterialColor`, mesmo com
+  `Workspace.ExpandedTerrain = Enabled` gravado pelo Rojo no `default.project.json` (propriedade não acessível por
+  script). Por isso a paleta usa um material base diferente para cada papel (Ground = estrada, Mud = lama/escuro,
+  Cobblestone = pedrinhas, Sandstone = barranco, Rock = rocha, Grass/LeafyGrass = grama) e o `WorldBuilder` aplica
+  `SetMaterialColor` com a primeira cor de cada base. Quando o Expanded Terrain passar a valer (talvez exija ligar
+  pela janela Properties do Studio, que reinicia o lugar), as cores individuais dos slots aparecem sem mudar código.
+  Limitação: com a reserva, a cor é uma por material no lugar todo; um bioma futuro que use o mesmo material base
+  com outra cor vai conflitar.
+- Materiais que **não** aceitam bem a cor no terreno (testado): Salt e Asphalt ficam cinza-claro/lilás; Mud precisa de
+  cor bem escura; Pebble não é material de terreno (erro "baseMaterial is not a terrain material").
+- Mudar a cor ou a base de um slot com o jogo rodando não atualiza o que já está desenhado no cliente; para
+  comparar cores, reconstrua o lugar.

@@ -4,6 +4,7 @@
     - Iluminação (dia ensolarado, cores saturadas)
     - Garagem (oficina com elevador onde o carro fica em exibição)
     - Pista: estrada de terra, cercas, arcos neon nos checkpoints, cenário e obstáculos
+    - Terreno: cores da estrada e da grama (paleta do bioma) e colinas/montanhas até o horizonte
 
     Tudo vem do TrackLayout (que lê o BiomesConfig). Só peças e terreno do Roblox.
     Terrain não é salvo no lugar, então é refeito a cada servidor.
@@ -228,6 +229,295 @@ local function buildGarage()
     surfaceText(sign, Enum.NormalId.Front, { { text = "GARAGEM", height = 0.9, color = C.Yellow } })
 end
 
+-- ==================== TERRENO ====================
+-- A pista é uma faixa plana (estrada + grama dos lados) com uma camada de voxels: célula de y = -4 a 0,
+-- que o Roblox desenha com a superfície em y ≈ 2. Fora dela, colinas e montanhas até o horizonte.
+-- As cores vêm de slots de material de terreno personalizados (Terrain:SetMaterialSlot): os métodos
+-- Fill não pintam slots, então a pintura lê e reescreve SolidMaterialIndex/SolidOccupancy por região.
+
+local VOXEL = 4
+-- Faixa plana da pista (alinhada à grade de voxels): x de -52 a 52, z da estrada de trás até depois do fim
+local STRIP_HALF = 52
+-- Até onde o terreno vai (horizonte)
+local WORLD_HALF_X = 452
+local WORLD_MIN_Z = 272          -- antes disso fica a garagem (Baseplate vai até z = 256)
+local WORLD_EXTRA_Z = 280        -- além do fim da faixa
+local CHUNK = 64                 -- tamanho de cada bloco escrito de uma vez (em studs)
+
+local terrainSlots = {}          -- chave "material|cor" -> índice do slot
+
+-- Índice do slot padrão de um material (slots 2 a 22)
+local function defaultSlot(material)
+    local terrain = Workspace.Terrain
+    for index = 2, 22 do
+        local base, variant = terrain:GetMaterialSlot(index)
+        if base == material and (variant == nil or variant == "") then
+            return index
+        end
+    end
+    return nil
+end
+
+-- Slot de uma entrada da paleta ({ material, color }); cria na primeira vez
+local function materialSlot(spec, fallbackMaterial)
+    if not spec then
+        return defaultSlot(fallbackMaterial or Enum.Material.Grass)
+    end
+    local key = spec.material.Name .. "|" .. spec.color:ToHex()
+    if terrainSlots[key] then
+        return terrainSlots[key]
+    end
+    local terrain = Workspace.Terrain
+    for index = 23, 63 do
+        if terrain:GetMaterialSlot(index) == nil then
+            terrain:SetMaterialSlot(index, spec.material, spec.variant or "", spec.color)
+            terrainSlots[key] = index
+            return index
+        end
+    end
+    warn("[WorldBuilder] Sem slots de material de terreno livres; usando o material padrão")
+    return defaultSlot(spec.material)
+end
+
+-- Cor de reserva: sem o Expanded Terrain ativo, o Roblox desenha um slot personalizado como o material
+-- base com a cor global desse material (testado no Studio em 2026-12-18: o slot com cor própria saiu
+-- com a cor do SetMaterialColor). A primeira entrada de cada material base, nesta ordem, define a cor.
+local PALETTE_ORDER = { "road", "mud", "grass", "grassDark", "rock", "pebbles", "roadDark", "cliff", "ruts", "edge" }
+local coloredBases = {}
+
+local function applyFallbackColors(palette)
+    local terrain = Workspace.Terrain
+    for _, key in ipairs(PALETTE_ORDER) do
+        local spec = palette[key]
+        if spec and not coloredBases[spec.material] then
+            coloredBases[spec.material] = true
+            terrain:SetMaterialColor(spec.material, spec.color)
+        end
+    end
+end
+
+-- Índices de todos os materiais da paleta de um bioma (sem paleta = materiais padrão do bioma)
+local function resolvePalette(biomeTerrain)
+    local palette = biomeTerrain.palette or {}
+    applyFallbackColors(palette)
+    local road = biomeTerrain.roadMaterial or biomeTerrain.material or Enum.Material.Ground
+    local side = biomeTerrain.sideMaterial or biomeTerrain.material or Enum.Material.Grass
+    local ids = {}
+    ids.road = materialSlot(palette.road, road)
+    ids.roadDark = palette.roadDark and materialSlot(palette.roadDark) or ids.road
+    ids.ruts = palette.ruts and materialSlot(palette.ruts) or ids.roadDark
+    ids.pebbles = palette.pebbles and materialSlot(palette.pebbles) or ids.road
+    ids.grass = materialSlot(palette.grass, side)
+    ids.grassDark = palette.grassDark and materialSlot(palette.grassDark) or ids.grass
+    ids.edge = palette.edge and materialSlot(palette.edge) or ids.grass
+    ids.cliff = palette.cliff and materialSlot(palette.cliff) or ids.grassDark
+    ids.rock = materialSlot(palette.rock, Enum.Material.Rock)
+    ids.mud = materialSlot(palette.mud, Enum.Material.Mud)
+    return ids
+end
+
+local function smooth(t)
+    t = math.clamp(t, 0, 1)
+    return t * t * (3 - 2 * t)
+end
+
+-- Material de uma célula da faixa plana pela distância ao meio da estrada.
+-- Estrada: terra com trechos escuros, marcas de pneu e cascalho; bordas: terra misturada com grama.
+local function stripMaterial(ids, cx, cz, seed)
+    local ax = math.abs(cx)
+    if ax <= 10 then
+        if ax == 6 and math.noise(cz / 30, cx / 7, seed) > -0.18 then
+            return ids.ruts
+        elseif math.noise(cx / 9.3, cz / 9.3, seed + 3.1) > 0.4 then
+            return ids.pebbles
+        elseif math.noise(cx / 41, cz / 41, seed + 1.7) > 0.24 then
+            return ids.roadDark
+        end
+        return ids.road
+    elseif ax <= 14 then
+        -- Célula da cerca: quase toda terra, com tufos de grama
+        return math.noise(cx / 6, cz / 13, seed + 5.3) > 0.28 and ids.grass or ids.edge
+    elseif ax <= 18 then
+        return math.noise(cx / 6, cz / 11, seed + 7.9) > 0.12 and ids.edge or ids.grass
+    end
+    return math.noise(cx / 47, cz / 47, seed + 9.4) > 0.12 and ids.grassDark or ids.grass
+end
+
+-- Repinta a camada da faixa plana entre startZ e endZ (a estrada continua na mesma altura)
+local function paintStrip(startZ, endZ, ids, seed)
+    local terrain = Workspace.Terrain
+    local region = Region3.new(Vector3.new(-STRIP_HALF, -VOXEL, startZ), Vector3.new(STRIP_HALF, 0, endZ)):ExpandToGrid(VOXEL)
+    local voxels = terrain:ReadVoxelChannels(region, VOXEL, { "SolidMaterialIndex", "SolidOccupancy" })
+    local size = voxels.Size
+    local min = region.CFrame.Position - region.Size / 2
+    for xi = 1, size.X do
+        local cx = min.X + (xi - 0.5) * VOXEL
+        for zi = 1, size.Z do
+            local cz = min.Z + (zi - 0.5) * VOXEL
+            local index = stripMaterial(ids, cx, cz, seed)
+            for yi = 1, size.Y do
+                if voxels.SolidOccupancy[xi][yi][zi] > 0 then
+                    voxels.SolidMaterialIndex[xi][yi][zi] = index
+                    -- A célula da cerca fica meio cheia (dois FillBlock dividem a mesma célula) e afundava 1 stud
+                    voxels.SolidOccupancy[xi][yi][zi] = 1
+                end
+            end
+        end
+    end
+    terrain:WriteVoxelChannels(region, VOXEL, { SolidMaterialIndex = voxels.SolidMaterialIndex, SolidOccupancy = voxels.SolidOccupancy })
+end
+
+-- Altura do terreno fora da faixa (0 = nível da pista). stripMinZ/stripMaxZ = limites da faixa.
+local function hillHeight(x, z, hills, stripMinZ, stripMaxZ, seed)
+    local dx = math.max(-STRIP_HALF - x, 0, x - STRIP_HALF)
+    local dz = math.max(stripMinZ - z, 0, z - stripMaxZ)
+    local e = math.sqrt(dx * dx + dz * dz)
+    if e <= 0 then
+        return 0
+    end
+    local ramp = smooth(e / 60) * 4
+    local hill = smooth((e - 8) / 90) * hills.height * (0.55 + 0.6 * math.noise(x / 90, z / 90, seed + 0.31))
+    local mountain = smooth((e - 140) / 200) * hills.mountainHeight * (0.65 + 0.5 * math.noise(x / 230, z / 230, seed + 0.77))
+    local detail = smooth(e / 40) * 2.5 * math.noise(x / 28, z / 28, seed + 0.53)
+    return math.max(0, ramp + hill + mountain + detail)
+end
+
+-- Escreve um bloco de colinas (x0..x1, z0..z1 alinhados à grade). Altura h vira ocupação por célula.
+local function writeHillChunk(x0, x1, z0, z1, heightAt, ids, hills, seed)
+    local nx, nz = (x1 - x0) / VOXEL, (z1 - z0) / VOXEL
+    local heights, maxH = {}, 0
+    for i = 0, nx + 1 do
+        heights[i] = {}
+        for k = 0, nz + 1 do
+            local h = heightAt(x0 + (i - 0.5) * VOXEL, z0 + (k - 0.5) * VOXEL)
+            heights[i][k] = h
+            if i >= 1 and i <= nx and k >= 1 and k <= nz and h > maxH then
+                maxH = h
+            end
+        end
+    end
+
+    local bottom = -2 * VOXEL
+    local top = math.ceil(maxH / VOXEL) * VOXEL + VOXEL
+    local ny = (top - bottom) / VOXEL
+    local materials, occupancy = table.create(nx), table.create(nx)
+    for i = 1, nx do
+        local matX, occX = table.create(ny), table.create(ny)
+        materials[i], occupancy[i] = matX, occX
+        for j = 1, ny do
+            matX[j], occX[j] = table.create(nz, 0), table.create(nz, 0)
+        end
+        local cx = x0 + (i - 0.5) * VOXEL
+        for k = 1, nz do
+            local cz = z0 + (k - 0.5) * VOXEL
+            local h = heights[i][k]
+            local slope = math.max(math.abs(heights[i + 1][k] - heights[i - 1][k]), math.abs(heights[i][k + 1] - heights[i][k - 1])) / (2 * VOXEL)
+            local surface
+            if slope > 1.15 or h > hills.mountainHeight * 0.8 then
+                surface = ids.rock
+            elseif slope > 0.78 then
+                surface = ids.cliff
+            elseif math.noise(cx / 47, cz / 47, seed + 9.4) > 0.12 then
+                surface = ids.grassDark
+            else
+                surface = ids.grass
+            end
+            for j = 1, ny do
+                local cellBottom = bottom + (j - 1) * VOXEL
+                local fill = math.clamp((h - cellBottom) / VOXEL, 0, 1)
+                if fill > 0 then
+                    occupancy[i][j][k] = fill
+                    -- Só a casca de cima aparece; por dentro, rocha
+                    materials[i][j][k] = (cellBottom + VOXEL >= h - VOXEL) and surface or ids.rock
+                end
+            end
+        end
+    end
+
+    local region = Region3.new(Vector3.new(x0, bottom, z0), Vector3.new(x1, top, z1))
+    Workspace.Terrain:WriteVoxelChannels(region, VOXEL, { SolidMaterialIndex = materials, SolidOccupancy = occupancy })
+end
+
+-- Divide [a, b] em pedaços de até CHUNK studs
+local function chunkEdges(a, b)
+    local edges = {}
+    local v = a
+    while v < b do
+        local nextV = math.min(v + CHUNK, b)
+        table.insert(edges, { v, nextV })
+        v = nextV
+    end
+    return edges
+end
+
+-- Colinas e montanhas em volta da faixa plana, até o horizonte (sem tocar na faixa)
+local function buildHills(biomeTerrain, stripMinZ, stripMaxZ, seed)
+    local hills = biomeTerrain.hills
+    if not hills then return end
+    local ids = resolvePalette(biomeTerrain)
+    local maxZ = stripMaxZ + WORLD_EXTRA_Z
+    local function heightAt(x, z)
+        return hillHeight(x, z, hills, stripMinZ, stripMaxZ, seed)
+    end
+    -- Faixas em volta: esquerda, direita, frente (atrás da largada) e fundo (depois do fim)
+    local bands = {
+        { -WORLD_HALF_X, -STRIP_HALF, WORLD_MIN_Z, maxZ },
+        { STRIP_HALF, WORLD_HALF_X, WORLD_MIN_Z, maxZ },
+        { -STRIP_HALF, STRIP_HALF, WORLD_MIN_Z, stripMinZ },
+        { -STRIP_HALF, STRIP_HALF, stripMaxZ, maxZ },
+    }
+    local written = 0
+    for _, band in ipairs(bands) do
+        for _, xs in ipairs(chunkEdges(band[1], band[2])) do
+            for _, zs in ipairs(chunkEdges(band[3], band[4])) do
+                writeHillChunk(xs[1], xs[2], zs[1], zs[2], heightAt, ids, hills, seed)
+                written += 1
+                if written % 8 == 0 then
+                    RunService.Heartbeat:Wait() -- não travar o servidor
+                end
+            end
+        end
+    end
+end
+
+-- Lama no nível da estrada: repinta as células do retângulo e afunda um pouco (sem calombo nem rampa)
+local MUD_SINK = 0.88 -- ocupação da célula de lama (1 = nível da estrada; menos = mais funda)
+
+local function paintMud(item, ids)
+    local pos = TrackLayout.ToWorld(item.distance, item.x)
+    local halfW, halfL = item.width / 2, item.length / 2
+    local terrain = Workspace.Terrain
+    local region = Region3.new(
+        Vector3.new(pos.X - halfW - VOXEL, -VOXEL, pos.Z - halfL - VOXEL),
+        Vector3.new(pos.X + halfW + VOXEL, 0, pos.Z + halfL + VOXEL)
+    ):ExpandToGrid(VOXEL)
+    local voxels = terrain:ReadVoxelChannels(region, VOXEL, { "SolidMaterialIndex", "SolidOccupancy" })
+    local size = voxels.Size
+    local min = region.CFrame.Position - region.Size / 2
+    for xi = 1, size.X do
+        local cx = min.X + (xi - 0.5) * VOXEL
+        for zi = 1, size.Z do
+            local cz = min.Z + (zi - 0.5) * VOXEL
+            local inside = math.abs(cx - pos.X) <= halfW - 1 and math.abs(cz - pos.Z) <= halfL - 1
+            local border = math.abs(cx - pos.X) <= halfW + 2 and math.abs(cz - pos.Z) <= halfL + 2
+            -- Só dentro da estrada (não pinta a cerca nem a grama)
+            if math.abs(cx) <= 10 then
+                for yi = 1, size.Y do
+                    if voxels.SolidOccupancy[xi][yi][zi] > 0 then
+                        if inside then
+                            voxels.SolidMaterialIndex[xi][yi][zi] = ids.mud
+                            voxels.SolidOccupancy[xi][yi][zi] = MUD_SINK
+                        elseif border then
+                            voxels.SolidMaterialIndex[xi][yi][zi] = ids.ruts -- terra molhada em volta
+                        end
+                    end
+                end
+            end
+        end
+    end
+    terrain:WriteVoxelChannels(region, VOXEL, { SolidMaterialIndex = voxels.SolidMaterialIndex, SolidOccupancy = voxels.SolidOccupancy })
+end
+
 -- ==================== PISTA ====================
 
 local function fillRoad(startZ, length, roadMaterial, sideMaterial)
@@ -333,7 +623,8 @@ local OBSTACLES = {}
 
 function OBSTACLES.mud(root, item, surfaceY)
     local pos = TrackLayout.ToWorld(item.distance, item.x)
-    Workspace.Terrain:FillBlock(CFrame.new(pos.X, surfaceY - 0.9, pos.Z), Vector3.new(item.width, 2, item.length), Enum.Material.Mud)
+    -- Antes era um FillBlock de Mud, que formava um calombo acima da estrada; agora só repinta e afunda
+    paintMud(item, resolvePalette(BiomesConfig.GetSegmentAt(item.distance).config.terrain))
     local sign = part(root, "MudSign", Vector3.new(2.4, 2.4, 0.2), CFrame.new(TrackLayout.ROAD_WIDTH / 2 - 1.5, surfaceY + 3.2, pos.Z - item.length / 2 - 3) * CFrame.Angles(0, 0, math.rad(45)), C.Yellow)
     surfaceText(sign, Enum.NormalId.Front, { { text = "!", height = 0.9, color = C.Dark } })
 end
@@ -390,6 +681,20 @@ local function buildTrack()
     end
     -- Um pouco de chão depois do fim, para a barreira não ficar no vazio
     fillRoad(TrackLayout.START.Z + total, 40, first.terrain.sideMaterial or Enum.Material.Grass, first.terrain.sideMaterial or Enum.Material.Grass)
+
+    -- Colinas e montanhas até o horizonte, em volta da faixa plana (bioma do primeiro trecho)
+    local stripMinZ = TrackLayout.START.Z - TrackLayout.BACK_LENGTH
+    local stripMaxZ = TrackLayout.START.Z + total + 40
+    buildHills(first.terrain, stripMinZ, stripMaxZ, TrackLayout.SEED % 997 + 0.123)
+
+    -- Cores da estrada e da grama por trecho (terra marrom, trechos escuros, marcas de pneu, bordas)
+    for _, segment in ipairs(layout.segments) do
+        local fromZ = TrackLayout.START.Z + segment.startDistance
+        local toZ = TrackLayout.START.Z + segment.endDistance
+        if segment.index == 1 then fromZ = stripMinZ end
+        if segment.index == #layout.segments then toZ = stripMaxZ end
+        paintStrip(fromZ, toZ, resolvePalette(segment.config.terrain), TrackLayout.SEED % 991 + segment.index * 0.37)
+    end
 
     local surfaceY = measureSurface()
     Workspace:SetAttribute("TrackSurfaceY", surfaceY)
