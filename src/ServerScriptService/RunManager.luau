@@ -46,8 +46,7 @@ local RUN = {
     motorRadPerSecond = 11,            -- velocidade angular das rodas no speed 1
     motorTorque = 25000,
     steerMaxAngle = 30,                -- graus
-    steerSpeed = 4,                    -- rad/s do servo
-    steerTorque = 60000,
+    steerSpeed = 4,                    -- rad/s com que as rodas da frente viram
     uprightTorquePerSuspension = 6000, -- força que mantém o carro em pé, por ponto de suspensão
     mudBaseFactor = 0.25,              -- força do motor na lama com pneus nível 1
     mudFactorPerGrip = 0.45,           -- quanto cada ponto de aderência acima de 1 recupera
@@ -101,34 +100,13 @@ local function driveHinge(base, tire)
     return hinge
 end
 
--- Roda dianteira: manga de eixo invisível que vira (servo no eixo vertical) + motor na roda
+-- Roda dianteira: motor preso direto no chassi; para virar, gira o attachment do chassi no eixo
+-- vertical (ver tickRun). Sem peça intermediária: uma "manga de eixo" leve demais perto da roda
+-- deixava as rodas da frente balançando (direção mole).
 local function steeringWheel(chassis, tire)
-    local knuckle = Instance.new("Part")
-    knuckle.Name = "Knuckle"
-    knuckle.Size = Vector3.new(0.4, 0.4, 0.4)
-    knuckle.Transparency = 1
-    knuckle.CanCollide = false
-    knuckle.CanQuery = false
-    knuckle.Massless = true
-    knuckle.CollisionGroup = CAR_GROUP
-    knuckle.CFrame = CFrame.new(tire.Position)
-    knuckle.Parent = tire.Parent
-
-    -- Eixo X do attachment apontando para cima (Y do mundo)
-    local vertical = CFrame.new(tire.Position) * CFrame.Angles(0, 0, math.rad(90))
-    local steer = Instance.new("HingeConstraint")
-    steer.Attachment0 = attachAt(chassis, vertical)
-    steer.Attachment1 = attachAt(knuckle, vertical)
-    steer.ActuatorType = Enum.ActuatorType.Servo
-    steer.AngularSpeed = RUN.steerSpeed
-    steer.ServoMaxTorque = RUN.steerTorque
-    steer.LimitsEnabled = true
-    steer.LowerAngle = -RUN.steerMaxAngle
-    steer.UpperAngle = RUN.steerMaxAngle
-    steer.TargetAngle = 0
-    steer.Parent = chassis
-
-    return driveHinge(knuckle, tire), steer
+    local hinge = driveHinge(chassis, tire)
+    local axle = hinge.Attachment0
+    return hinge, { attachment = axle, base = axle.CFrame, angle = 0 }
 end
 
 -- Mantém o carro em pé com força proporcional à suspensão (suspensão fraca = capota mais fácil)
@@ -412,9 +390,15 @@ local function tickRun(run, dt)
     for _, hinge in ipairs(run.driveHinges) do
         hinge.AngularVelocity = throttle * run.motorSpeed * power
     end
-    -- Steer positivo (D) vira para a direita
-    for _, hinge in ipairs(run.steerHinges) do
-        hinge.TargetAngle = -steer * RUN.steerMaxAngle
+    -- Steer positivo (D) vira para a direita (rotação negativa no eixo vertical)
+    local target = -steer * math.rad(RUN.steerMaxAngle)
+    local step = RUN.steerSpeed * dt
+    for _, wheel in ipairs(run.steerHinges) do
+        local angle = wheel.angle + math.clamp(target - wheel.angle, -step, step)
+        if angle ~= wheel.angle then
+            wheel.angle = angle
+            wheel.attachment.CFrame = wheel.base * CFrame.Angles(0, angle, 0)
+        end
     end
 
     -- Distância só cresce na velocidade que o carro consegue andar (teleporte não conta)
