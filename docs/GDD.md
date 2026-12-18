@@ -369,6 +369,18 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
   - **2026-12-18 (dono) — 6 jogadores:** "pode ser 6, vamos de 6". Agora são **6 bases** em fila
     (`BasesConfig.Count = 6`) e o place publicado foi ajustado para **serverSize = 6** pelo Open Cloud
     (antes estava em 50).
+- **2026-12-18 (dono) — economia fácil demais:** "No começo é bem fácil, no meio e no final muito fácil também,
+  então o dinheiro é muito e eu consegui comprar tudo praticamente. Upei o carro todinho no level máximo e ainda
+  sobrou muito dinheiro." Diagnóstico (coordenador): o jipe inteiro no máximo custava ~$61 mil e a renda chegava a
+  ~$330/s (3 min de renda); a sorte ia até 4 (Dourado em 1 de cada 4 capturas) e repetidos somavam 25%.
+  Reequilíbrio:
+  - Preços: costGrowth 1,45 → **2,3** (upgrades de 10 níveis) e ~1,75 → **3,2** (5 níveis). Jipe inteiro no
+    máximo: ~$61 mil → **~$1,3 milhão**. O começo não muda (primeiro upgrade em 2–3 min).
+  - Sorte: teto 4 → **2,5** (chega no fim da Floresta). Renda média por captura no fim: ~$20/s → ~$11/s.
+  - Repetidos: 25% → **10%** da renda de cada.
+  - Renda com o jogo fechado: 50% → **25%** (até 2 h).
+  - Meta: Floresta inteira com o jipe no máximo em ~2–3 h de jogo. Próximos ralos de dinheiro (quando o jipe
+    estiver no máximo): Nova Viagem (rebirth), vagas do cercado, upgrades do Lançador e o próximo bioma.
 
 ## Decisões registradas
 

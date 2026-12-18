@@ -84,7 +84,7 @@ BasesConfig.JeepDetailSize = 1.2
 -- Ao voltar, o jogador recebe a renda do tempo fora (calculada no servidor pelo os.time salvo).
 BasesConfig.Offline = {
     maxSeconds = 2 * 60 * 60,       -- até 2 horas
-    rate = 0.5,                     -- a 50% da renda por segundo
+    rate = 0.25,                    -- a 25% da renda por segundo (50% dava quase metade do jipe numa volta)
     minSeconds = 60,                -- menos que isso não mostra a tela
 }
 

@@ -68,17 +68,18 @@ AnimalsConfig.Sizes = {
 
 -- ==================== SORTE ====================
 -- Sorte = base + distância × perStud (até max). Volta ao valor base em cada viagem.
--- Com a Floresta de 1.500 studs: largada 1,0 · ponte (700) 2,4 · fim 4,0.
+-- Com a Floresta de 1.500 studs: largada 1,0 · ponte (700) 1,7 · fim 2,5.
+-- (Era até 4,0: com sorte 4 um Dourado saía em 1 de cada 4 capturas e a renda disparava.)
 AnimalsConfig.Luck = {
     base = 1,
-    perStud = 1 / 500,
-    max = 4,
+    perStud = 1 / 1000,
+    max = 2.5,
 }
 
 -- ==================== RENDA ====================
 AnimalsConfig.Income = {
     payEvery = 1,           -- segundos entre pagamentos (só o servidor paga)
-    duplicateFactor = 0.25, -- cada repetido (mesmo bicho e variante) soma 25% da renda dele
+    duplicateFactor = 0.1,  -- cada repetido (mesmo bicho e variante) soma 10% da renda dele (era 25%: repetir rendia demais)
 }
 
 -- ==================== LANÇADOR DE BOLHAS ====================
