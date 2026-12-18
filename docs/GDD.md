@@ -226,6 +226,11 @@ Ideia do dono: "tu vai andar com o carro e vai ver que apareceu algum bicho".
 - Técnica: o servidor decide se aparece, qual bicho e qual raridade/variante (moedas e prêmios só no
   servidor); o cliente só desenha. Tudo data-driven (novo bicho = entrada de config). Chances sempre
   visíveis no álbum.
+- **2026-12-18 (dono, branch `reconhecimento`) — muda a captura:** "O boneco consegue sair do carro, então
+  será assim que ele vai pegar os bichos: ele sairá e vai caçar eles, com arma, daí dá um tiro e o bicho é
+  capturado, mas pode ser um tiro bem infantil, nada de tiro real." Ou seja: passar perto com o jipe **não**
+  pega mais o bicho. O jogador para, desce e captura a pé com uma **arma de brinquedo**, sem bala, sem sangue,
+  sem morte e sem visual de arma real. O bicho é capturado e vai para o álbum e o cercado.
 
 ### 2. Nova Viagem (rebirth)
 Ao chegar a um marco, o jogador pode recomeçar os upgrades em troca de um **multiplicador permanente** de
