@@ -365,8 +365,10 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
   - **2026-12-18 (dono) — fase das bases aprovada**, com: etiquetas "$X/s" só nos bichos da própria base (as das
     vizinhas embolavam; dos outros fica a placa com a renda total), enfeites no funil (trilha de pedras até a
     largada, flores e bandeirinhas) e, pedido do dono, uma **placa de ranking** física no lado direito do funil
-    (além do ranking na tela). Colossal pode passar por cima da cerca do cercado (fica assim). Pendente do dono:
-    Game Settings > Places > Server Size = 5.
+    (além do ranking na tela). Colossal pode passar por cima da cerca do cercado (fica assim).
+  - **2026-12-18 (dono) — 6 jogadores:** "pode ser 6, vamos de 6". Agora são **6 bases** em fila
+    (`BasesConfig.Count = 6`) e o place publicado foi ajustado para **serverSize = 6** pelo Open Cloud
+    (antes estava em 50).
 
 ## Decisões registradas
 

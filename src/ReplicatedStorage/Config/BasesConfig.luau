@@ -2,7 +2,7 @@
     BasesConfig.luau
     Bases dos jogadores e o começo do mapa (croqui do dono: docs/referencias-visuais/12-croqui-bases-e-inicio-da-rua.jpg).
 
-    - 5 bases em fila, lado a lado, todas viradas para o pátio em funil ("início da rua").
+    - 6 bases em fila (o croqui tinha 5; o dono passou para 6), lado a lado, todas viradas para o pátio em funil ("início da rua").
     - O funil afunila até a LARGADA (distância 0 da pista); dali a rua segue para a Floresta.
     - Cada base: cercadinho com os bichos capturados + jipe estacionado na frente (virado para o
       funil) + placa grande com o nome e a renda total $/s.
@@ -16,9 +16,9 @@
 local BasesConfig = {}
 
 -- Jogadores por servidor = quantidade de bases. (Players.MaxPlayers só muda nas configurações do
--- jogo no site/Studio: Game Settings > Places > Server Size = 5. O código aguenta mais gente: quem
+-- jogo: serverSize do place = 6, ajustado pelo Open Cloud em 2026-12-18. O código aguenta mais gente: quem
 -- passa do limite fica sem base, nasce no funil e vê o aviso.)
-BasesConfig.Count = 5
+BasesConfig.Count = 6 -- dono, 2026-12-18: servidor de 6 (serverSize do place = 6, ajustado pelo Open Cloud)
 
 -- Medidas de cada base (studs): largura (x) e profundidade (ao longo da pista)
 BasesConfig.Width = 40
@@ -56,13 +56,14 @@ BasesConfig.Colors = {
     Color3.fromRGB(70, 200, 90),
     Color3.fromRGB(55, 150, 245),
     Color3.fromRGB(170, 90, 235),
+    Color3.fromRGB(255, 120, 200),
 }
 BasesConfig.NeutralColor = Color3.fromRGB(140, 146, 160)
 
 -- ==================== BICHOS EXPOSTOS (desempenho) ====================
 -- Cada combinação bicho+variante+tamanho aparece uma vez no cercado (repetidos viram "x2", "x3").
 -- Só os de MAIOR renda aparecem; o resto continua contando na renda, mas não é desenhado.
--- 12 por base × 5 bases = no máximo 60 bichos (~700 peças) com o servidor cheio.
+-- 12 por base × 6 bases = no máximo 72 bichos (~840 peças) com o servidor cheio.
 BasesConfig.MaxShownAnimals = 12
 
 -- Cliente (BaseView): bichos passeiam só perto da câmera; longe ficam parados. Durante a viagem,

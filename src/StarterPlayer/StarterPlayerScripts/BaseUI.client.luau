@@ -251,7 +251,7 @@ local function refreshRanking()
     local board = track and track:FindFirstChild("RankingBoard", true)
     local gui = board and board:FindFirstChild("Ranking", true)
     if gui then
-        for i = 1, 5 do
+        for i = 1, BasesConfig.Count do
             local label = gui:FindFirstChild("Row" .. i)
             local entry = entries[i]
             if label then

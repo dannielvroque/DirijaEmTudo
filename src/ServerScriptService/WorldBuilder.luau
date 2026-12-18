@@ -890,7 +890,7 @@ local function buildFunnel(root, surfaceY)
         label.Name = i == 0 and "Title" or ("Row" .. i)
         label.LayoutOrder = i
         label.BackgroundTransparency = 1
-        label.Size = UDim2.new(0.94, 0, i == 0 and 0.2 or 0.13, 0)
+        label.Size = UDim2.new(0.94, 0, i == 0 and 0.18 or 0.115, 0)
         label.Text = i == 0 and "RANKING  $/s" or ""
         label.TextScaled = true
         label.Font = Enum.Font.FredokaOne
