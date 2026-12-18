@@ -492,8 +492,13 @@ local function tickRun(run, dt)
     -- (atributos mudados no cliente não replicam), então não servem para trapaça.
     local seat = run.seat
     local occupied = seat.Occupant ~= nil
-    local throttle = seat:GetAttribute("DebugThrottle") or (occupied and seat.Throttle) or 0
-    local steer = seat:GetAttribute("DebugSteer") or (occupied and seat.Steer) or 0
+    local throttle, steer = seat.ThrottleFloat, seat.SteerFloat
+    -- Celular: pedais e direção próprios chegam pelo DriveInput (o analógico padrão parava de acelerar)
+    if run.touchThrottle then
+        throttle, steer = run.touchThrottle, run.touchSteer
+    end
+    throttle = seat:GetAttribute("DebugThrottle") or (occupied and throttle) or 0
+    steer = seat:GetAttribute("DebugSteer") or (occupied and steer) or 0
 
     local now = os.clock()
     local boosting = now < run.turboUntil
@@ -742,6 +747,19 @@ function RunManager.Start(player)
         nextCheckpoint = nextCheckpoint(0),
     })
     return true
+end
+
+-- Pedais e direção do celular. Só entrada do jogador (não dá vantagem): valores fora de -1..1
+-- são cortados. Sem números, volta a ler o assento (teclado/controle)
+function RunManager.SetDriveInput(player, throttle, steer)
+    local run = activeRuns[player.UserId]
+    if not run then return end
+    if type(throttle) ~= "number" or type(steer) ~= "number" or throttle ~= throttle or steer ~= steer then
+        run.touchThrottle, run.touchSteer = nil, nil
+        return
+    end
+    run.touchThrottle = math.clamp(throttle, -1, 1)
+    run.touchSteer = math.clamp(steer, -1, 1)
 end
 
 -- Turbo: arrancada por alguns segundos, depois recarrega

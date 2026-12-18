@@ -114,6 +114,10 @@ Remotes.UseWinch.OnServerEvent:Connect(function(player)
     RunManager.UseWinch(player)
 end)
 
+Remotes.DriveInput.OnServerEvent:Connect(function(player, throttle, steer)
+    RunManager.SetDriveInput(player, throttle, steer)
+end)
+
 -- Bichos: descer e voltar ao jipe (as bolhas são ligadas no AnimalManager.Init)
 Remotes.ExitVehicle.OnServerEvent:Connect(function(player)
     RunManager.ExitVehicle(player)

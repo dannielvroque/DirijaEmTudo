@@ -99,6 +99,11 @@ Remotes.UseTurbo = getOrCreateEvent("UseTurbo")
 -- Cliente → Servidor: usar o guincho (desatola/desvira; o servidor checa usos e se está preso)
 Remotes.UseWinch = getOrCreateEvent("UseWinch")
 
+-- Cliente → Servidor: pedais e direção do celular (ver MobileDrive), só quando mudam. Confiável de
+-- propósito: um pacote perdido no 4G deixaria o jipe sem acelerar
+-- Args: throttle (number -1..1), steer (number -1..1); sem argumentos = voltou ao teclado/controle
+Remotes.DriveInput = getOrCreateEvent("DriveInput")
+
 -- Servidor → Cliente: progresso da corrida (HUD)
 -- Args: progress (table: distance, speed, fuel, maxFuel, biome, earned, nextCheckpoint)
 Remotes.RunProgress = getOrCreateEvent("RunProgress")
