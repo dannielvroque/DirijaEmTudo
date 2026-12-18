@@ -42,6 +42,25 @@ local function freezeCharacter(frozen)
     end
 end
 
+-- Controles do personagem (analógico e botão de pular no celular) desligados na garagem:
+-- o personagem fica parado e eles cobriam o menu. Voltam ao sair (o carro usa os mesmos controles).
+local controlsWanted = true
+local function setControlsEnabled(enabled)
+    controlsWanted = enabled
+    task.spawn(function()
+        -- No começo do jogo o PlayerModule pode ainda não ter chegado
+        local playerScripts = localPlayer:WaitForChild("PlayerScripts", 10)
+        local playerModule = playerScripts and playerScripts:WaitForChild("PlayerModule", 10)
+        if not playerModule or controlsWanted ~= enabled then return end
+        local ok, controls = pcall(function()
+            return require(playerModule):GetControls()
+        end)
+        if ok and controls then
+            if enabled then controls:Enable() else controls:Disable() end
+        end
+    end)
+end
+
 -- Esconde o personagem só para este jogador enquanto está na garagem (ele fica atrás do carro)
 local function hideCharacter(hidden)
     local character = localPlayer.Character
@@ -86,6 +105,7 @@ function GarageView.Show()
         displayCar.Parent = workspace
     end
     freezeCharacter(true)
+    setControlsEnabled(false)
 
     local target = GarageConfig.displayPosition + Vector3.new(0, 2.6, 0)
     local eye = GarageConfig.displayPosition + GarageConfig.cameraOffset
@@ -105,6 +125,7 @@ function GarageView.Hide()
     RunService:UnbindFromRenderStep(CAMERA_BIND)
     workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
     freezeCharacter(false)
+    setControlsEnabled(true)
     hideCharacter(false)
     if displayCar then
         displayCar.Parent = nil
@@ -115,6 +136,7 @@ localPlayer.CharacterAdded:Connect(function()
     if visible then
         task.wait(0.5)
         freezeCharacter(true)
+        setControlsEnabled(false)
     end
 end)
 
