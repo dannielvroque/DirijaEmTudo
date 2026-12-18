@@ -234,7 +234,7 @@ function BODIES.jipe(ctx, dims, config, opts)
     local cabinLength = cabinFront - cabinBack
     local cabinMid = (cabinFront + cabinBack) / 2
     -- Altura da cabine: cabeça e cabelo do motorista sentado cabem sob o teto
-    local cabinHeight = 3.5
+    local cabinHeight = 3.7
     local roofY = beltLine + cabinHeight
     local rackY = roofY + 0.55
     local front = LENGTH / 2
@@ -399,8 +399,9 @@ function BODIES.jipe(ctx, dims, config, opts)
         roof = CFrame.new(0, topY, cabinFront - 0.2),
         front = CFrame.new(0, base + 0.3, front + 0.75),
         -- Assento baixo: o personagem sentado mede ~3,7 studs do assento ao topo do cabelo
-        -- e precisa caber sob o teto (folga de ~0,2 stud com cabelo comum)
-        seat = CFrame.new(1.1, base + 0.4, -0.6),
+        -- e precisa caber sob o teto (folga de ~0,2 stud com cabelo comum). O assento fica onde
+        -- sempre esteve para não mexer no equilíbrio do carro na corrida.
+        seat = CFrame.new(1.1, base + 0.6, -0.6),
         sideY = base + 0.8,
     }
 end
