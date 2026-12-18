@@ -645,6 +645,35 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
     985 peças e a memória do terreno não caiu. Ganho pequeno hoje; reavaliar com Deserto/Neve (pista maior), aí com
     raio menor e os paredões/bases como modelos persistentes ou SLIM (precisa do lugar publicado com Team Create).
 
+- **2026-12-18**: **bichos mais reais e etiquetas do cercado** (dono: "arrumem esses animais... deixe eles mais
+  reais"; foto e600 com etiquetas embolando). Worktree a partir de `base_jogador`; **PAUSADO pelo coordenador** (o dono
+  pode trocar a temática para monstros). O que ficou pronto vale para qualquer criatura:
+  - **Desenho por receita, sem upload** (`Shared/AnimalMesh` + `Shared/AnimalModel`): cada bicho é uma receita no
+    `AnimalsConfig` (`mesh`: elipsoides e tubos afinados, cor por vértice) que o cliente transforma em **até 4
+    MeshParts** (corpo, patas A/B, cauda, orelhas ou asas) com `EditableMesh`, convertido logo em conteúdo fixo
+    (`CreateDataModelContentAsync`): no cliente a verba de EditableMesh é pequena (no Studio cabem ~8 de uma vez).
+    **686 a 1.880 triângulos por bicho** (teto 2 mil), sem textura, sem luz, sem SurfaceAppearance. Feito uma vez
+    por sessão (Normal ~1 s antes de desenhar as bases; Dourado e Arco-íris em segundo plano) e só clonado.
+  - **Variantes e tamanhos**: Dourado = rampa dourada nas cores + material Metal (Reflectance deixava a malha cinza);
+    Arco-íris = faixas de cor ao longo do corpo; brilho de 2 partículas/s como antes. Tamanhos pelo `ScaleTo` (o
+    cercado passa a escala extra no `Build`). `radius`/`height` do AnimalsConfig medidos na malha.
+  - **Movimento sem Humanoid**: `AnimalModel.Pose` move as até 4 peças com `BulkMoveTo` (trote em diagonal, pulo do
+    esquilo, coelho pulando, cauda abanando, orelhas, asas da coruja). 60 bichos = 0,28 ms por quadro. Na estrada só
+    perto da câmera (90 studs); no cercado só nos cercados "anim".
+  - **Reserva**: se `EditableMesh` falhar (no jogo publicado precisa ligar **"Allow Mesh / Image APIs"** em Game
+    Settings > Security), volta sozinho para as peças antigas. Atributo `DebugAnimalParts` no Workspace força as peças
+    (comparação de desempenho).
+  - **Etiquetas "$X/s"** (`BaseView`): menores (112×30 px), presas acima do bicho, nunca AlwaysOnTop; a cada 0,2 s
+    aparecem no máximo 4 (`BasesConfig.LabelMaxShown`), as dos bichos mais perto do jogador primeiro, e somem as que
+    encostariam em outra, ficariam no topo da tela (barra de dinheiro, `LabelTopMargin`) ou em cima de botões.
+  - **Desempenho** (Studio, PC, 6 bases cheias, A/B na mesma sessão): peças → **210 MeshParts no lugar de 686 peças**
+    nos bichos (Workspace 3.679 → 3.203); FPS 58–60 nos dois; quadro mediano 16,6–16,7 ms; render CPU 5,7–7,2 ms
+    (peças) × 5,5–5,8 ms (malhas), GPU 2,0–2,9 × 2,0–2,5; memória gráfica de peças 3,9 → 3,7 MB, malhas 2,8 → 2,7 MB.
+    Os picos de 180–290 ms apareceram nos dois casos (outras janelas do Studio abertas), não são dos bichos.
+  - Assets: **nenhum** (tudo gerado no jogo). Pesquisados na Creator Store e descartados (estilos diferentes entre si,
+    poucos bichos da lista, sem animação): "Bear/Lynx/Reindeer (Low Poly)" de PeppiIy, "Low Poly-Deer", "deer mesh",
+    "cow deer and fox", packs de fazenda. Fotos em `referencias-visuais/bichos-realistas/`.
+
 ## Notas técnicas (aprendidas na implementação)
 
 - **Bases (2026-12-18)**: o Roblox põe o personagem no SpawnLocation logo depois do `CharacterAdded`; para nascer

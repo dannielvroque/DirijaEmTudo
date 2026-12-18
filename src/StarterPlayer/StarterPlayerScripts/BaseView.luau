@@ -372,6 +372,16 @@ end
 function BaseView.Start()
     -- Malhas dos bichos prontas antes de desenhar os cercados (alguns quadros, uma vez só)
     AnimalModel.Preload()
+    -- Dourado e Arco-íris ficam prontos logo depois: refaz os cercados que têm algum
+    AnimalModel.VariantsReady:Connect(function()
+        for _, pen in pairs(pens) do
+            local raw = pen.plot:GetAttribute("Display") or ""
+            if string.find(raw, "dourado", 1, true) or string.find(raw, "arcoiris", 1, true) then
+                pen.key = nil
+                buildPen(pen)
+            end
+        end
+    end)
     folder = Instance.new("Folder")
     folder.Name = "BaseAnimals"
     folder.Parent = Workspace

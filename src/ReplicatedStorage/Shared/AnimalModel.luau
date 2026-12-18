@@ -6,8 +6,9 @@
     das bases (BaseView). Só no cliente.
 
     - A malha sai da receita do AnimalsConfig (animal.mesh) pelo AnimalMesh e vira MeshPart com
-      EditableMesh (sem upload). Cada bicho+variante é feito uma vez (Preload) e depois só clonado: os
-      clones dividem a mesma malha (memória de uma só).
+      EditableMesh (sem upload), logo convertido em conteúdo fixo (CreateDataModelContentAsync) para
+      não gastar a verba de EditableMesh do celular. Cada bicho+variante é feito uma vez (Preload) e
+      depois só clonado: os clones dividem a mesma malha (memória de uma só).
     - Se EditableMesh falhar (no jogo publicado precisa de "Allow Mesh / Image APIs" ligado nas
       configurações da experiência), cai no desenho antigo de peças (animal.parts) e o jogo segue igual.
     - O WorldPivot fica no chão, no meio do bicho; a frente é o +Z do modelo (o AnimalView vira o modelo).
@@ -34,7 +35,8 @@ local LABEL_MARGIN = 0.3   -- o ponto da etiqueta fica um pouco acima do topo do
 local templates = {}       -- animalId -> variantId -> Model (malha pronta, tamanho Normal)
 local meshMode = nil       -- nil = ainda não tentou; true = malhas; false = peças antigas
 local preloading = false
-local stats = { meshes = 0, triangles = {}, buildTime = 0 }
+local stats = { meshes = 0, triangles = {}, buildTime = 0, variantsTime = 0 }
+local variantsReady = Instance.new("BindableEvent")
 
 -- ==================== MALHA (EditableMesh) ====================
 
@@ -71,9 +73,19 @@ local function buildGroupPart(animal, variant, group, minV: Vector3, maxV: Vecto
         editable:SetFaceNormals(face, { normalIds[a], normalIds[b], normalIds[c] })
         editable:SetFaceColors(face, { colorIds[a], colorIds[b], colorIds[c] })
     end
-    local part = AssetService:CreateMeshPartAsync(Content.fromObject(editable), {
+    -- Malha pronta vira conteúdo fixo (opaco) e o EditableMesh é solto: no celular a verba de memória
+    -- de EditableMesh é pequena (no Studio cabem só ~8 de uma vez); o conteúdo fixo não conta nela
+    local content = Content.fromObject(editable)
+    local result, fixed = AssetService:CreateDataModelContentAsync(content)
+    if result == Enum.CreateContentResult.Success then
+        content = fixed
+    end
+    local part = AssetService:CreateMeshPartAsync(content, {
         CollisionFidelity = Enum.CollisionFidelity.Box,
     })
+    if result == Enum.CreateContentResult.Success then
+        editable:Destroy()
+    end
     setupPart(part)
     -- Dourado: material Metal (brilho de metal sem lavar a cor; Reflectance deixa a malha acinzentada)
     part.Material = variant.meshMaterial or Enum.Material.SmoothPlastic
@@ -113,8 +125,20 @@ local function buildTemplate(animalId: string, variant)
     return model
 end
 
--- Monta (uma vez) as malhas de todos os bichos e variantes. Pode demorar alguns quadros: chame no
--- começo do cliente, antes de desenhar bichos. Se falhar, fica no desenho antigo de peças.
+local function buildVariant(variant)
+    for _, animalId in ipairs(AnimalsConfig.Order) do
+        local animal = AnimalsConfig.Animals[animalId]
+        if animal.mesh then
+            templates[animalId] = templates[animalId] or {}
+            templates[animalId][variant.id] = buildTemplate(animalId, variant)
+            task.wait() -- um bicho por quadro: não trava a tela
+        end
+    end
+end
+
+-- Monta (uma vez) as malhas de todos os bichos. As do Normal ficam prontas antes de voltar (~1 s, uma
+-- vez por sessão); Dourado e Arco-íris continuam em segundo plano e avisam por VariantsReady.
+-- Se falhar, fica no desenho antigo de peças.
 function AnimalModel.Preload()
     if meshMode ~= nil or preloading then
         while preloading do task.wait() end
@@ -127,18 +151,7 @@ function AnimalModel.Preload()
     end
     preloading = true
     local started = os.clock()
-    local ok, err = pcall(function()
-        for _, animalId in ipairs(AnimalsConfig.Order) do
-            local animal = AnimalsConfig.Animals[animalId]
-            if animal.mesh then
-                templates[animalId] = {}
-                for _, variant in ipairs(AnimalsConfig.Variants) do
-                    templates[animalId][variant.id] = buildTemplate(animalId, variant)
-                end
-                task.wait() -- um bicho por quadro: não trava a tela
-            end
-        end
-    end)
+    local ok, err = pcall(buildVariant, AnimalsConfig.Variants[1])
     stats.buildTime = os.clock() - started
     if not ok then
         warn("[AnimalModel] malhas indisponíveis, usando peças: " .. tostring(err))
@@ -149,8 +162,25 @@ function AnimalModel.Preload()
     end
     meshMode = ok
     preloading = false
+    if ok then
+        task.spawn(function()
+            local okRest, errRest = pcall(function()
+                for index = 2, #AnimalsConfig.Variants do
+                    buildVariant(AnimalsConfig.Variants[index])
+                end
+            end)
+            stats.variantsTime = os.clock() - started
+            if not okRest then
+                warn("[AnimalModel] variantes sem malha, usando peças: " .. tostring(errRest))
+            end
+            variantsReady:Fire()
+        end)
+    end
     return meshMode
 end
+
+-- Sinal: malhas do Dourado e do Arco-íris prontas (quem já desenhou com peças pode refazer)
+AnimalModel.VariantsReady = variantsReady.Event
 
 -- ==================== PEÇAS ANTIGAS (reserva) ====================
 
