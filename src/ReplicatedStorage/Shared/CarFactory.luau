@@ -743,7 +743,10 @@ function CarFactory.Build(vehicleId, levels, options)
         table.insert(tires, { part = tire, front = spot[4] })
     end
 
-    model.WorldPivot = CFrame.new(0, 0, 0)
+    -- Pivô no chão, no centro do carro. Com PrimaryPart, o pivô do Model vem do PivotOffset
+    -- do chassi (WorldPivot é ignorado), então sem isto o PivotTo colocava o centro do
+    -- chassi no ponto pedido e as rodas afundavam no elevador da garagem.
+    chassis.PivotOffset = chassis.CFrame:ToObjectSpace(CFrame.new(0, 0, 0))
     return model, { chassis = chassis, tires = tires, radius = radius, stats = stats, stage = stage }
 end
 
