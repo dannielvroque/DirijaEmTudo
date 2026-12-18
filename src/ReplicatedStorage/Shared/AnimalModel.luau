@@ -28,8 +28,12 @@ local AnimalModel = {}
 local SPARKLE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 local EYE_COLOR = Color3.fromRGB(22, 22, 28)
 local PART_NAMES = {
-    body = "Body", legsA = "LegsA", legsB = "LegsB", tail = "Tail", ears = "Ears", wingL = "WingL", wingR = "WingR",
+    body = "Body", eyes = "Eyes", glow = "Glow", legsA = "LegsA", legsB = "LegsB", tail = "Tail", tailGlow = "TailGlow",
+    ears = "Ears", wingL = "WingL", wingR = "WingR",
 }
+local GROUP_ORDER = { "body", "eyes", "glow", "legsA", "legsB", "tail", "tailGlow", "ears", "wingL", "wingR" }
+local BLINK_TIME = 0.12    -- segundos de olho fechado
+local BLINK_EVERY = { 2.5, 5.5 }
 local LABEL_MARGIN = 0.3   -- o ponto da etiqueta fica um pouco acima do topo do bicho
 
 local templates = {}       -- animalId -> variantId -> Model (malha pronta, tamanho Normal)
@@ -50,7 +54,7 @@ local function setupPart(part: BasePart)
 end
 
 -- Faz o MeshPart de um grupo da receita (cores já da variante)
-local function buildGroupPart(animal, variant, group, minV: Vector3, maxV: Vector3): MeshPart
+local function buildGroupPart(animal, variant, group, minV: Vector3, maxV: Vector3, glow: boolean): MeshPart
     local editable = AssetService:CreateEditableMesh({})
     local low = Vector3.one * math.huge
     local high = -Vector3.one * math.huge
@@ -88,7 +92,8 @@ local function buildGroupPart(animal, variant, group, minV: Vector3, maxV: Vecto
     end
     setupPart(part)
     -- Dourado: material Metal (brilho de metal sem lavar a cor; Reflectance deixa a malha acinzentada)
-    part.Material = variant.meshMaterial or Enum.Material.SmoothPlastic
+    -- Partes que brilham (Neon, sem luz de verdade): cristais, olhos, vaga-lumes
+    part.Material = glow and Enum.Material.Neon or (variant.meshMaterial or Enum.Material.SmoothPlastic)
     part.Color = Color3.new(1, 1, 1)
     part.Reflectance = 0
     part.CFrame = CFrame.new(center)
@@ -102,11 +107,11 @@ local function buildTemplate(animalId: string, variant)
     local model = Instance.new("Model")
     model.Name = animal.name
     local triangles = 0
-    local order = { "body", "legsA", "legsB", "tail", "ears", "wingL", "wingR" }
-    for _, groupName in ipairs(order) do
+    for _, groupName in ipairs(GROUP_ORDER) do
         local group = groups[groupName]
         if group then
-            local part = buildGroupPart(animal, variant, group, minV, maxV)
+            local glow = groupName == "glow" or groupName == "tailGlow" or (groupName == "eyes" and animal.mesh.glowEyes == true)
+            local part = buildGroupPart(animal, variant, group, minV, maxV, glow)
             part.Name = PART_NAMES[groupName]
             part.Parent = model
             triangles += #group.tris / 3
@@ -291,7 +296,9 @@ function AnimalModel.Build(animalId, variantId, sizeId, extraScale)
         legacy = not (meshMode and template), recipe = recipe,
         phase = math.random() * 6, move = 0, clock = math.random() * 10, cframes = table.create(#parts),
         labelPoint = body:FindFirstChild("LabelPoint"),
+        eyes = model:FindFirstChild("Eyes"), nextBlink = math.random() * 3, blinking = false,
     }
+    if rig.eyes then rig.eyesSize = rig.eyes.Size end
     return model, parts, rig
 end
 
@@ -321,6 +328,22 @@ function AnimalModel.Pose(rig, root: CFrame, dt: number, moving: boolean, fast: 
     local lift = (recipe.lift or 0.12) * scale * move
     local pivots = recipe.pivots or {}
     local cframes = rig.cframes
+    -- Corpo inteiro: flutuar (sobe e desce), balançar (de um lado para o outro) e respirar
+    local float = (recipe.float or 0) * scale
+    local sway = (recipe.sway or 0) * (0.5 + move)
+    local bob = math.sin(clock * (recipe.floatRate or 2.2)) * float + float
+    root = root * CFrame.new(0, bob, 0) * CFrame.Angles(0, 0, math.sin(clock * 2.6 + phase * 0.5) * sway)
+    -- Piscar: olhos achatados por um instante
+    if rig.eyes and rig.eyesSize then
+        if not rig.blinking and clock >= rig.nextBlink then
+            rig.blinking = true
+            rig.eyes.Size = rig.eyesSize * Vector3.new(1, 0.15, 1)
+        elseif rig.blinking and clock >= rig.nextBlink + BLINK_TIME then
+            rig.blinking = false
+            rig.eyes.Size = rig.eyesSize
+            rig.nextBlink = clock + BLINK_EVERY[1] + math.random() * (BLINK_EVERY[2] - BLINK_EVERY[1])
+        end
+    end
     for i, part in ipairs(rig.parts) do
         local kind = rig.kinds[i]
         local offset = CFrame.identity
@@ -329,7 +352,7 @@ function AnimalModel.Pose(rig, root: CFrame, dt: number, moving: boolean, fast: 
             local c = math.cos(phase)
             if kind == "LegsB" then s, c = -s, -c end
             offset = CFrame.new(0, math.max(c, 0) * lift, s * stride)
-        elseif kind == "Tail" then
+        elseif kind == "Tail" or kind == "TailGlow" then
             local p = (pivots.tail or Vector3.zero) * scale
             local speed = (fast and 16 or 6) * (recipe.tailRate or 1)
             local amp = (recipe.tailAmp or 0.25) * (0.6 + 0.8 * move)

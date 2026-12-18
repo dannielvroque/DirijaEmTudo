@@ -166,6 +166,31 @@ local function loft(group: GroupData, points: { Vector3 }, radii: { any }, key: 
     end
 end
 
+-- Bloco (visual blocado): 6 faces com normais retas, 12 triângulos
+local CUBE_FACES = {
+    { Vector3.xAxis, Vector3.yAxis, Vector3.zAxis }, { -Vector3.xAxis, Vector3.yAxis, -Vector3.zAxis },
+    { Vector3.yAxis, Vector3.zAxis, Vector3.xAxis }, { -Vector3.yAxis, Vector3.zAxis, -Vector3.xAxis },
+    { Vector3.zAxis, Vector3.xAxis, Vector3.yAxis }, { -Vector3.zAxis, Vector3.xAxis, -Vector3.yAxis },
+}
+local function box(group: GroupData, center: Vector3, size: Vector3, key: string, rotation: Vector3?)
+    local rot = CFrame.new()
+    if rotation then
+        rot = CFrame.Angles(math.rad(rotation.X), math.rad(rotation.Y), math.rad(rotation.Z))
+    end
+    local half = size / 2
+    for _, face in ipairs(CUBE_FACES) do
+        local n, u, v = face[1], face[2], face[3]
+        local normal = rot:VectorToWorldSpace(n)
+        local ids = {}
+        for _, corner in ipairs({ { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } }) do
+            local localPoint = (n + u * corner[1] + v * corner[2]) * half
+            table.insert(ids, addVertex(group, center + rot:VectorToWorldSpace(localPoint), normal, key))
+        end
+        addTri(group, ids[1], ids[2], ids[3])
+        addTri(group, ids[1], ids[3], ids[4])
+    end
+end
+
 -- Gera os grupos da receita. Devolve { [grupo] = GroupData }, mínimo (Vector3) e máximo (Vector3)
 function AnimalMesh.Generate(recipe): ({ [string]: GroupData }, Vector3, Vector3)
     local groups: { [string]: GroupData } = {}
@@ -180,6 +205,8 @@ function AnimalMesh.Generate(recipe): ({ [string]: GroupData }, Vector3, Vector3
             ellipsoid(group, spec[3], spec[4], spec[5], spec[6], spec[7])
         elseif kind == "L" then
             loft(group, spec[3], spec[4], spec[5], spec[6])
+        elseif kind == "B" then
+            box(group, spec[3], spec[4], spec[5], spec[6])
         end
     end
     local minV = Vector3.one * math.huge
@@ -212,6 +239,9 @@ function AnimalMesh.VertexColor(animal, variant, key: string, position: Vector3,
     local shade = 0.8 + 0.2 * (normal.Y * 0.5 + 0.5)
     if key == "eye" then
         return EYE_COLOR
+    elseif key == "white" then
+        -- Branco do olho e brilhinho: igual em todas as variantes (o olhar continua expressivo)
+        return Color3.new(1, 1, 1)
     end
     local base = animal.colors[key] or animal.colors.main
     if variant and variant.rainbow then
