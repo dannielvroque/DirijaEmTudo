@@ -237,7 +237,7 @@ Ideia do dono: "tu vai andar com o carro e vai ver que apareceu algum bicho".
   aquele objetivo de pegar moeda, e só focado na caça aos bichos." A estrada não tem mais moedas para pegar
   (nem na pista nem nos grupos fora dela). **O dinheiro vem dos bichos:** cada bicho capturado rende moedas
   por segundo conforme a espécie (classe), a raridade e a variante. O passeio de jipe é o caminho até os
-  bichos. Decisão minha (coordenador), a confirmar com o dono: o checkpoint e a distância continuam dando um
+  bichos. Decisão do coordenador, **aprovada pelo dono**: o checkpoint e a distância continuam dando um
   prêmio pequeno no fim da viagem, para o jogador sem bichos não ficar travado no começo.
 
 ### 2. Nova Viagem (rebirth)
