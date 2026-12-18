@@ -395,6 +395,11 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
   5. **Baú por marco de distância** (500 m, 1.000 m...) com prêmio de dinheiro: nunca sorte paga.
   6. **Recomeço rápido:** acabou o combustível → resultado curto → "DE NOVO" em 1 toque.
   7. **Corrida contra o seu fantasma** (o melhor percurso) e **evento semanal** com pista especial.
+- **2026-12-18 (dono) — IDEIA: monstros no lugar de animais:** "Ao invés de pegue animais, seria capture os
+  monstros, daí os upgrades do carro, além dos que já tem, seriam armas para colocar no carro, estribos e essas
+  coisas! Daí ao invés de termos um cercadinho com animais, teríamos um cercadinho com os monstros capturados. Com
+  isso, podemos ter uma temática infinita dentro do jogo." (aguardando confirmação final do dono sobre nome e
+  direção; ver recomendação do coordenador na conversa)
 
 ## Decisões registradas
 
