@@ -53,9 +53,12 @@ local function hideCharacter(hidden)
     end
 end
 
+local displayGroundOffset = 0 -- altura do pivô (centro do chassi) acima do chão
+
+-- Rodas apoiadas no elevador: o pivô do carro é o centro do chassi, não o chão
 local function placeCar()
     if displayCar then
-        displayCar:PivotTo(CFrame.new(GarageConfig.displayPosition) * CFrame.Angles(0, angle, 0))
+        displayCar:PivotTo(CFrame.new(GarageConfig.displayPosition) * CFrame.Angles(0, angle, 0) * CFrame.new(0, displayGroundOffset, 0))
     end
 end
 
@@ -68,7 +71,9 @@ function GarageView.SetVehicle(state)
     if not state then return end
 
     local paint = CustomizationConfig.GetColor(state.colorId)
-    displayCar = CarFactory.Build(state.vehicleId, state.levels, { color = paint and paint.color })
+    local info
+    displayCar, info = CarFactory.Build(state.vehicleId, state.levels, { color = paint and paint.color })
+    displayGroundOffset = info.groundOffset
     displayCar.Name = "DisplayCar"
     placeCar()
     displayCar.Parent = visible and workspace or nil

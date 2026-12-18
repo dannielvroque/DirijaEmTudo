@@ -663,7 +663,8 @@ local WIDTH_PER_TIRE_LEVEL = 0.06
 -- ==================== API ====================
 
 -- Monta o veículo com o visual dos upgrades. options.color = cor da pintura (Color3).
--- Retorna o Model (PrimaryPart = Chassis, pivô no chão) e { chassis, tires = { {part, front} }, stats, stage }.
+-- Retorna o Model (PrimaryPart = Chassis, pivô no centro do chassi) e
+-- { chassis, tires = { {part, front} }, stats, stage, groundOffset } (groundOffset = altura do pivô acima do chão).
 -- O assento do motorista é o Attachment "SeatSpot" no chassi.
 function CarFactory.Build(vehicleId, levels, options)
     options = options or {}
@@ -755,11 +756,11 @@ function CarFactory.Build(vehicleId, levels, options)
         table.insert(tires, { part = tire, front = spot[4] })
     end
 
-    -- Pivô no chão, no centro do carro. Com PrimaryPart, o pivô do Model vem do PivotOffset
-    -- do chassi (WorldPivot é ignorado), então sem isto o PivotTo colocava o centro do
-    -- chassi no ponto pedido e as rodas afundavam no elevador da garagem.
-    chassis.PivotOffset = chassis.CFrame:ToObjectSpace(CFrame.new(0, 0, 0))
-    return model, { chassis = chassis, tires = tires, radius = radius, stats = stats, stage = stage }
+    -- Pivô do Model = centro do chassi (com PrimaryPart, Model.WorldPivot é ignorado).
+    -- O RunManager solta o carro a partir desse pivô; quem quer o carro apoiado no chão
+    -- (a garagem) soma groundOffset: altura do centro do chassi acima do chão.
+    local groundOffset = chassis.Position.Y
+    return model, { chassis = chassis, tires = tires, radius = radius, stats = stats, stage = stage, groundOffset = groundOffset }
 end
 
 return CarFactory
