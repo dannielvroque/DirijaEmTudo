@@ -258,7 +258,7 @@ function TrackLayout.Generate()
 
     local rng = Random.new(TrackLayout.SEED)
     local layout = { obstacles = {}, coins = {}, checkpoints = {}, decor = {}, features = {}, landmarks = {}, animalSpots = {},
-        stunts = {}, fuelCans = {}, segments = BiomesConfig.GetTrackSegments() }
+        fuelCans = {}, segments = BiomesConfig.GetTrackSegments() }
     local coinId = 0
 
     -- Estruturas fixas (ponte etc.) com uma folga onde não entram obstáculos
@@ -278,18 +278,6 @@ function TrackLayout.Generate()
                 length = feature.length or 20, biome = segment.id, river = feature.river,
             })
         end
-        -- Rampas e lombadas de manobra (posições fixas da config; não usam o sorteio)
-        local stuntCfg = segment.config.stunts
-        for _, item in ipairs(stuntCfg and stuntCfg.items or {}) do
-            local shape = stuntCfg[item.type == "bumps" and "bump" or "kicker"] or {}
-            local count = item.count or 1
-            local length = item.type == "bumps" and (count - 1) * (shape.gap or 11) + (shape.diameter or 16) or (shape.length or 12)
-            table.insert(layout.stunts, {
-                type = item.type, distance = segment.startDistance + item.distance, x = item.x or 0,
-                count = count, length = length, width = shape.width or 10, height = shape.height or 4,
-                diameter = shape.diameter, gap = shape.gap, offroad = item.offroad, biome = segment.id,
-            })
-        end
         -- Marcos fora da estrada: só posição (não entram no nearFeature, não usam o sorteio)
         for _, landmark in ipairs(segment.config.landmarks or {}) do
             local copy = table.clone(landmark)
@@ -298,19 +286,6 @@ function TrackLayout.Generate()
             table.insert(layout.landmarks, copy)
         end
     end
-
-    -- Perto de rampa/lombada não entra obstáculo (filtro depois do sorteio: as outras posições não mudam)
-    local function nearStunt(distance, x, margin)
-        for _, stunt in ipairs(layout.stunts) do
-            -- Folga maior antes (a reta de chegada) e depois (o pouso)
-            if distance > stunt.distance - stunt.length / 2 - margin - 18 and distance < stunt.distance + stunt.length / 2 + margin + 18
-                and math.abs(x - stunt.x) < stunt.width / 2 + margin then
-                return true
-            end
-        end
-        return false
-    end
-    layout.NearStunt = nearStunt
 
     for _, segment in ipairs(layout.segments) do
         local biome = segment.config
@@ -323,7 +298,7 @@ function TrackLayout.Generate()
             while d < segment.endDistance - 20 do
                 local kind = pickWeighted(rng, obstacleTypes).type
                 local obstacle = makeObstacle(rng, kind, d)
-                if not nearFeature(d) and not nearStunt(d, obstacle.x, 8) then
+                if not nearFeature(d) then
                     table.insert(layout.obstacles, obstacle)
                 end
                 d += (gen.obstacleEvery or 40) * rng:NextNumber(0.7, 1.3)
@@ -458,7 +433,7 @@ function TrackLayout.Generate()
                         obstacle = { type = "rock", distance = d, x = x, count = orng:NextInteger(2, 4), seed = orng:NextInteger(1, 1e6) }
                     end
                     obstacle.offroad = true
-                    if clear and not nearStunt(d, x, 12) then
+                    if clear then
                         table.insert(layout.obstacles, obstacle)
                     end
                     d += og.every * orng:NextNumber(0.7, 1.3)
@@ -481,7 +456,7 @@ function TrackLayout.Generate()
 
     -- ==================== GALÕES DE COMBUSTÍVEL ====================
     -- Sorteio próprio (não muda nada acima). O intervalo cresce de everyStart a everyEnd ao longo do
-    -- bioma; a lateral foge de pedra, tronco e lama da estrada e das rampas.
+    -- bioma; a lateral foge de pedra, tronco e lama da estrada.
     for _, segment in ipairs(layout.segments) do
         local fc = segment.config.fuelCans
         if fc then
@@ -492,7 +467,7 @@ function TrackLayout.Generate()
                 for attempt = 1, 40 do
                     if attempt % 8 == 0 then d += 12 end -- tudo ocupado aqui: um pouco mais à frente
                     local candidate = frng:NextNumber(-fc.lateral, fc.lateral)
-                    local blocked = nearStunt(d, candidate, 3)
+                    local blocked = false
                     for _, obstacle in ipairs(layout.obstacles) do
                         if not obstacle.offroad and obstacle.type ~= "puddle"
                             and math.abs(obstacle.distance - d) < 12 and math.abs(obstacle.x - candidate) < 7 then

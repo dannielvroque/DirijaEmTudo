@@ -189,7 +189,7 @@ local function suspendedWheel(chassis, tire, springLoad)
     tireWeld.Part1 = tire
     tireWeld.Parent = roller
 
-    return driveHinge(hub, roller), slide.Attachment0, roller
+    return driveHinge(hub, roller), slide.Attachment0
 end
 
 -- Peso baixo e invisível no chassi: centro de massa perto do chão, o jipe capota menos
@@ -288,11 +288,10 @@ local function buildCar(player, state, spawnFrame)
     local springLoad = sprungMass * Workspace.Gravity / #info.tires
 
     -- Rodas da frente viram; todas têm motor e suspensão
-    local driveHinges, steerHinges, rollers = {}, {}, {}
+    local driveHinges, steerHinges = {}, {}
     for _, wheel in ipairs(info.tires) do
-        local drive, mount, roller = suspendedWheel(chassis, wheel.part, springLoad)
+        local drive, mount = suspendedWheel(chassis, wheel.part, springLoad)
         table.insert(driveHinges, drive)
-        table.insert(rollers, roller)
         if wheel.front then
             table.insert(steerHinges, { attachment = mount, base = mount.CFrame, angle = 0 })
         end
@@ -304,28 +303,6 @@ local function buildCar(player, state, spawnFrame)
 
     addStability(chassis, state.stats.suspension)
 
-    -- Manobras (2026-12-18): no ar o jipe flutua um pouco e gira com acelerar/ré e virar, como no
-    -- jogo de referência. Quem liga e desliga é o cliente do motorista (dono da física, AirControl);
-    -- o servidor só cria desligado. Com as rodas no chão nada disso age.
-    local airAttachment = Instance.new("Attachment")
-    airAttachment.Name = "AirAttachment"
-    airAttachment.Parent = chassis
-    local airLift = Instance.new("VectorForce")
-    airLift.Name = "AirLift"
-    airLift.Attachment0 = airAttachment
-    airLift.RelativeTo = Enum.ActuatorRelativeTo.World
-    airLift.ApplyAtCenterOfMass = true
-    airLift.Force = Vector3.zero
-    airLift.Enabled = false
-    airLift.Parent = chassis
-    local airSpin = Instance.new("AngularVelocity")
-    airSpin.Name = "AirSpin"
-    airSpin.Attachment0 = airAttachment
-    airSpin.RelativeTo = Enum.ActuatorRelativeTo.Attachment0
-    airSpin.MaxTorque = TripConfig.Stunts.air.spinTorque
-    airSpin.AngularVelocity = Vector3.zero
-    airSpin.Enabled = false
-    airSpin.Parent = chassis
 
     -- Chama do turbo na traseira (acesa só durante a arrancada)
     local flamePart = Instance.new("Part")
@@ -352,7 +329,7 @@ local function buildCar(player, state, spawnFrame)
 
     car.Parent = getFolder("Runs")
 
-    return car, chassis, seat, driveHinges, steerHinges, info.radius, flame, info.groundOffset, rollers
+    return car, chassis, seat, driveHinges, steerHinges, info.radius, flame, info.groundOffset
 end
 
 -- ==================== REGRAS DA ESTRADA ====================
@@ -415,7 +392,6 @@ end
 -- o carro "pulou" (teleporte) nem logo depois do guincho. O cliente só desenha (FuelCans).
 
 local FUEL = TripConfig.Fuel
-local STUNTS = TripConfig.Stunts
 
 local function canWorldPosition(can)
     return TrackLayout.ToWorld(can.distance, can.x) + Vector3.new(0, surfaceY, 0)
@@ -446,116 +422,6 @@ local function nextFuelCan(run)
         end
     end
     return nil
-end
-
--- ==================== MANOBRAS ====================
--- O servidor detecta pela posição e rotação do chassi (a física é do cliente, mas replica): tempo
--- no ar (as 4 rodas sem chão embaixo, por raycast), giros completos e pouso de pé. Paga pouco
--- (TripConfig.Stunts.pay) e o combo multiplica. Anti-trapaça: só dirigindo na viagem, intervalo
--- mínimo entre pousos pagos, teto de tempo no ar, nada depois de guincho/teleporte, voo = nada.
-
-local function groundedWheels(run)
-    local count = 0
-    for _, roller in ipairs(run.rollers) do
-        local reach = roller.Size.Y / 2 + STUNTS.air.groundProbe
-        if Workspace:Raycast(roller.Position, Vector3.new(0, -reach, 0), run.rayParams) then
-            count += 1
-        end
-    end
-    return count
-end
-
-local function stuntPay(player, rule, units)
-    local base = rule.base * DataManager.MoneyMultiplier(player)
-    local fromIncome = AnimalManager.GetIncome(player) * rule.incomeSeconds -- renda já vem com o 2x
-    return (base + fromIncome) * units
-end
-
--- "1,8" (vírgula, como no resto do jogo)
-local function seconds(value)
-    return (string.format("%.1f", value):gsub("%.", ","))
-end
-
-local function landed(run, now)
-    local air = run.air
-    run.air = nil
-    local airTime = now - air.start
-    if airTime < STUNTS.air.minSeconds or airTime > STUNTS.air.voidSeconds then return end
-    if air.maxY - air.startY > STUNTS.air.maxRise then return end -- subiu demais: voo, não pulo
-    if now < run.warpBlockUntil or now - run.lastStuntAt < STUNTS.minInterval then return end
-
-    local player = run.player
-    local pay = STUNTS.pay
-    local tricks = {}
-    local paidAir = math.min(airTime, STUNTS.air.maxSeconds)
-    table.insert(tricks, { kind = "air", text = "NO AR " .. seconds(airTime) .. " s!", amount = stuntPay(player, pay.airPerSecond, paidAir) })
-
-    local full = 2 * math.pi
-    local function flips(angle)
-        return math.min(math.floor((math.abs(angle) + STUNTS.flip.tolerance) / full), STUNTS.flip.maxCount)
-    end
-    local pitchFlips, rollFlips = flips(air.pitch), flips(air.roll)
-    if pitchFlips > 0 then
-        -- Rotação positiva no X do chassi baixa o bico (+Z): mortal para a frente
-        local name = air.pitch > 0 and "MORTAL PARA A FRENTE" or "MORTAL PARA TRÁS"
-        table.insert(tricks, { kind = "flip", text = "GIRO! " .. name .. (pitchFlips > 1 and (" x" .. pitchFlips) or ""), amount = stuntPay(player, pay.flip, pitchFlips) })
-    end
-    if rollFlips > 0 then
-        table.insert(tricks, { kind = "flip", text = "GIRO! PIÃO DE LADO" .. (rollFlips > 1 and (" x" .. rollFlips) or ""), amount = stuntPay(player, pay.flip, rollFlips) })
-    end
-    if airTime >= STUNTS.landing.minAir and run.chassis.CFrame.UpVector.Y >= STUNTS.landing.minUp then
-        table.insert(tricks, { kind = "landing", text = "POUSO PERFEITO!", amount = stuntPay(player, pay.landing, 1) })
-    end
-
-    -- Combo: manobra dentro da janela soma; o multiplicador vale para esta manobra
-    local combo = STUNTS.combo
-    run.combo = (now - run.lastStuntAt <= combo.window) and run.combo + 1 or 1
-    local multiplier = math.min(1 + combo.step * (run.combo - 1), combo.maxMultiplier)
-    local sum = 0
-    for _, trick in ipairs(tricks) do
-        trick.amount = math.max(1, math.floor(trick.amount))
-        sum += trick.amount
-    end
-    local total = math.floor(sum * multiplier)
-    run.lastStuntAt = now
-    run.stuntCount += 1
-    local credited = DataManager.AddIncome(player, total)
-    run.stuntEarnings += credited
-    local data = DataManager.GetData(player)
-    if data then
-        Remotes.DataUpdated:FireClient(player, "coins", data.coins)
-    end
-    Remotes.StuntEvent:FireClient(player, {
-        tricks = tricks, total = credited, combo = run.combo, multiplier = multiplier, window = combo.window,
-    })
-end
-
--- Um quadro de manobras (só com o motorista no banco e depois da largada)
-local function updateStunts(run, now, occupied)
-    if not occupied or run.progress < 0 or now < run.warpBlockUntil then
-        run.air = nil
-    else
-        local cf = run.chassis.CFrame
-        if groundedWheels(run) == 0 then
-            local air = run.air
-            if not air then
-                run.air = { start = now, pitch = 0, roll = 0, lastCFrame = cf, startY = cf.Y, maxY = cf.Y }
-            else
-                local rx, _, rz = air.lastCFrame:ToObjectSpace(cf):ToEulerAnglesXYZ()
-                air.pitch += rx
-                air.roll += rz
-                air.lastCFrame = cf
-                air.maxY = math.max(air.maxY, cf.Y)
-            end
-        elseif run.air then
-            landed(run, now)
-        end
-    end
-    -- Combo acaba depois de alguns segundos sem manobra
-    if run.combo > 0 and now - run.lastStuntAt > STUNTS.combo.window then
-        run.combo = 0
-        Remotes.StuntEvent:FireClient(run.player, { comboEnded = true })
-    end
 end
 
 -- ==================== CORRIDA ====================
@@ -627,8 +493,6 @@ local function finishRun(run, reason)
         breakdown = {
             distance = fromDistance,
             checkpoints = run.checkpointEarnings,
-            stunts = run.stuntEarnings,       -- já creditado na hora de cada manobra
-            stuntCount = run.stuntCount,
             fuelCans = run.cansCount,
         },
         animals = animals,
@@ -760,14 +624,12 @@ local function tickRun(run, dt)
     end
     run.progress = progress
 
-    -- Anti-teleporte: o carro andou mais do que consegue num quadro = nada de galão nem manobra
+    -- Anti-teleporte: o carro andou mais do que consegue num quadro = galão não conta
     if (position - run.lastPosition).Magnitude > maxStep then
-        run.warpBlockUntil = now + STUNTS.blockAfterWarp
-        run.air = nil
+        run.warpBlockUntil = now + FUEL.blockAfterWarp
     end
     run.lastPosition = position
     collectFuelCans(run, position, now)
-    updateStunts(run, now, occupied)
 
     reachCheckpoints(run)
 
@@ -857,7 +719,7 @@ function RunManager.Start(player)
     local spawnFrame = BaseManager.ParkingCFrame(player)
         or (TrackLayout.FlatFrame(-30) + Vector3.new(0, surfaceY + 0.2, 0))
     BaseManager.SetOnTheRoad(player, true) -- o jipe parado some: o da corrida nasce no mesmo lugar
-    local ok, car, chassis, seat, driveHinges, steerHinges, radius, flame, groundOffset, rollers = pcall(buildCar, player, state, spawnFrame)
+    local ok, car, chassis, seat, driveHinges, steerHinges, radius, flame, groundOffset = pcall(buildCar, player, state, spawnFrame)
     if not ok then
         warn("[RunManager] Falha ao montar o carro: " .. tostring(car))
         BaseManager.SetOnTheRoad(player, false)
@@ -901,9 +763,7 @@ function RunManager.Start(player)
         checkpointEarnings = 0,
         startedAt = os.clock(),
         lastSent = 0,
-        -- Galões, manobras e recorde (TripConfig)
-        rollers = rollers,
-        rayParams = nil,
+        -- Galões e recorde (TripConfig)
         lastPosition = chassis.Position,
         progress = 0,
         recordLateral = 0,
@@ -911,17 +771,7 @@ function RunManager.Start(player)
         cansTaken = {},
         cansCount = 0,
         fuelFromCans = 0,
-        air = nil,
-        combo = 0,
-        lastStuntAt = -math.huge,
-        stuntEarnings = 0,
-        stuntCount = 0,
     }
-    local rayParams = RaycastParams.new()
-    rayParams.FilterType = Enum.RaycastFilterType.Exclude
-    rayParams.FilterDescendantsInstances = { getFolder("Runs"), character }
-    rayParams.IgnoreWater = false
-    run.rayParams = rayParams
     activeRuns[player.UserId] = run
 
     sitDriver(run, humanoid)
@@ -1046,8 +896,7 @@ function RunManager.UseWinch(player)
     end
 
     run.winchLeft -= 1
-    run.warpBlockUntil = os.clock() + STUNTS.blockAfterWarp -- guincho não paga manobra nem pega galão
-    run.air = nil
+    run.warpBlockUntil = os.clock() + FUEL.blockAfterWarp -- logo depois do guincho o galão não conta
     run.car:PivotTo(winchSpot(run, position))
     for _, part in ipairs(run.car:GetDescendants()) do
         if part:IsA("BasePart") then

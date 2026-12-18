@@ -185,13 +185,8 @@ local elapsed, sentThrottle, sentSteer = 0, nil, nil
 RunService.Heartbeat:Connect(function(dt)
     if not screenGui.Enabled then
         sentThrottle = nil
-        localPlayer:SetAttribute("TouchThrottle", nil)
-        localPlayer:SetAttribute("TouchSteer", nil)
         return
     end
-    -- Atributo local (não replica): o AirControl usa para girar o jipe no ar com os pedais da tela
-    localPlayer:SetAttribute("TouchThrottle", throttle)
-    localPlayer:SetAttribute("TouchSteer", steer)
     elapsed += dt
     -- DESCER verde só com o jipe quase parado
     if driverSeat then

@@ -160,33 +160,6 @@ BiomesConfig.Biomes = {
         -- TripConfig.Fuel. lateral = desvio máximo do meio da estrada (foge de pedra e tronco)
         fuelCans = { start = 150, everyStart = 180, everyEnd = 300, lateral = 7 },
 
-        -- Rampas e lombadas para manobras (TripConfig.Stunts paga). Distância a partir do início do
-        -- bioma; x = lateral (estrada vai até 14). kicker = rampa de pulo (peça); bumps = fileira de
-        -- lombadas baixas e redondas. Perto delas não nasce obstáculo da estrada nem do campo.
-        stunts = {
-            -- ~18°, larga: as 2 rodas de trás saem juntas da beirada (rampa estreita e de 24° fazia a
-            -- última roda dar um tranco de lado e o jipe nível 1 capotava, testado no Studio)
-            kicker = { width = 12, length = 12, height = 3.8 },
-            bump = { width = 12, diameter = 14, height = 1.6, gap = 11 },   -- ritmo (quica, quase nunca paga)
-            items = {
-                -- Estrada: duas rampas perto uma da outra dão combo para quem já tem motor bom
-                { type = "bumps", distance = 105, x = 0, count = 3 },
-                { type = "kicker", distance = 205, x = -6 },
-                { type = "kicker", distance = 300, x = 5 },
-                { type = "kicker", distance = 585, x = 5 },
-                { type = "bumps", distance = 830, x = 0, count = 4 },
-                { type = "kicker", distance = 960, x = -5 },
-                { type = "kicker", distance = 1050, x = 4 },
-                { type = "bumps", distance = 1290, x = 2, count = 3 },
-                { type = "kicker", distance = 1405, x = 4 },
-                -- Campo (perto dos bichos)
-                { type = "kicker", distance = 400, x = 46, offroad = true },
-                { type = "kicker", distance = 520, x = -48, offroad = true },
-                { type = "kicker", distance = 1110, x = 50, offroad = true },
-                { type = "kicker", distance = 1220, x = -55, offroad = true },
-            },
-        },
-
         -- Cercas de enfeite (trechos curtos, dos dois lados): largada e ponte. Não são barreira.
         -- (Antes da largada fica o funil das bases, com cerca própria: BasesConfig/WorldBuilder.)
         fenceSegments = { { 0, 40 }, { 664, 698 }, { 734, 768 } },

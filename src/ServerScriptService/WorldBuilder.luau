@@ -1246,49 +1246,6 @@ function OBSTACLES.puddle(root, item, surfaceY)
     puddle:SetAttribute("DriveEffect", "splash")
 end
 
--- Rampas e lombadas de manobra (TripConfig paga; posições no BiomesConfig.stunts). Peças simples e
--- lisas: o jipe roda em esferas, então rampa sem quina e lombada redonda não fazem tropeçar.
-local STUNTS = {}
-
--- Chão (relativo à largada) num ponto da pista: estrada plana ou relevo do campo
-local function groundAt(d, x)
-    return TrackLayout.ToWorld(d, x).Y
-end
-
-function STUNTS.kicker(root, item, surfaceY)
-    -- O pé fica no ponto mais baixo do chão embaixo da rampa (no campo o chão ondula): nada flutua
-    local half = item.length / 2
-    local low = math.min(groundAt(item.distance - half, item.x), groundAt(item.distance, item.x), groundAt(item.distance + half, item.x))
-    local center = TrackLayout.ToWorld(item.distance, item.x)
-    -- Na estrada a rampa acompanha a subida/descida dela; no campo fica nivelada (numa descida da
-    -- estrada a rampa do campo ficava quase plana e não lançava)
-    local heading = item.offroad and TrackLayout.FlatFrame(item.distance).Rotation or TrackLayout.Frame(item.distance).Rotation
-    local base = CFrame.new(center.X, surfaceY + low - 0.3, center.Z) * heading
-    local height = item.height + (groundAt(item.distance + half, item.x) - low) + 0.3
-    local ramp = part(root, "StuntRamp", Vector3.new(item.width, height, item.length), base * CFrame.new(0, height / 2, 0),
-        Color3.fromRGB(240, 170, 40), Enum.Material.WoodPlanks, { class = "WedgePart", collide = true })
-    ramp:SetAttribute("Stunt", true)
-    -- Faixas amarelo/vermelho na subida (só visual, sem colisão)
-    local slope = math.atan(height / item.length)
-    for i = -1, 1, 2 do
-        part(root, "StuntStripe", Vector3.new(1, 0.1, item.length * 1.02 / math.cos(slope) * 0.95), base * CFrame.new(i * item.width * 0.3, height / 2 + 0.06, 0) * CFrame.Angles(-slope, 0, 0),
-            C.Red, nil, { noShadow = true })
-    end
-end
-
-function STUNTS.bumps(root, item, surfaceY)
-    -- Cilindro deitado atravessado na estrada, quase todo enterrado: só a corcova aparece
-    local radius = item.diameter / 2
-    for i = 0, item.count - 1 do
-        local d = item.distance - (item.count - 1) * item.gap / 2 + i * item.gap
-        local pos = TrackLayout.ToWorld(d, item.x)
-        local cf = CFrame.new(pos.X, surfaceY + pos.Y - radius + item.height, pos.Z) * TrackLayout.FlatFrame(d).Rotation
-        part(root, "StuntBump", Vector3.new(item.width, item.diameter, item.diameter), cf,
-            i % 2 == 0 and Color3.fromRGB(150, 98, 58) or Color3.fromRGB(240, 170, 40), Enum.Material.Ground,
-            { shape = Enum.PartType.Cylinder, collide = true, noShadow = true })
-    end
-end
-
 local function buildTrack()
     local root = folder(Workspace, "Track")
     local layout = TrackLayout.Generate()
@@ -1386,12 +1343,6 @@ local function buildTrack()
     for _, spot in ipairs(layout.animalSpots) do
         clear(spot.distance, spot.x, 7)
     end
-    for _, stunt in ipairs(layout.stunts) do
-        if stunt.offroad then
-            -- Rampa do campo: sem árvore na subida nem no pouso
-            table.insert(clearings, { stunt.distance - stunt.length - 10, stunt.distance + stunt.length + 30, stunt.x - 12, stunt.x + 12 })
-        end
-    end
 
     -- Cenário (posições do TrackLayout, detalhes sorteados com semente fixa), agrupado em Models por faixa
     local decorRoot = folder(root, "Decor")
@@ -1436,13 +1387,6 @@ local function buildTrack()
         end
     end
 
-    local stuntRoot = folder(root, "Stunts")
-    for _, item in ipairs(layout.stunts) do
-        local builder = STUNTS[item.type]
-        if builder then
-            builder(stuntRoot, item, surfaceY)
-        end
-    end
 
     return surfaceY
 end

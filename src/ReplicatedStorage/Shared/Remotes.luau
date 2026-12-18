@@ -122,11 +122,6 @@ Remotes.RunResults = getOrCreateEvent("RunResults")
 -- Args: canId (number), added (number: segundos de combustível), fuel (number), maxFuel (number)
 Remotes.FuelCanCollected = getOrCreateEvent("FuelCanCollected")
 
--- Servidor → Cliente: manobra paga (o servidor detectou pela física replicada e creditou)
--- Args: info (table: tricks = { {kind, text, amount} }, total, combo, multiplier, window)
---       ou info.comboEnded = true quando o combo acaba
-Remotes.StuntEvent = getOrCreateEvent("StuntEvent")
-
 -- ==================== BICHOS (captura a pé) ====================
 
 -- (Descer do jipe é no cliente: o boneco é dele; o servidor passa a ver o banco vazio. Pelo servidor,
