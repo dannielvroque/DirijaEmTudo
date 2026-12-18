@@ -78,7 +78,7 @@ function TrackLayout.Generate()
     if cached then return cached end
 
     local rng = Random.new(TrackLayout.SEED)
-    local layout = { obstacles = {}, coins = {}, checkpoints = {}, decor = {}, features = {}, segments = BiomesConfig.GetTrackSegments() }
+    local layout = { obstacles = {}, coins = {}, checkpoints = {}, decor = {}, features = {}, landmarks = {}, segments = BiomesConfig.GetTrackSegments() }
     local coinId = 0
 
     -- Estruturas fixas (ponte etc.) com uma folga onde não entram obstáculos
@@ -95,8 +95,15 @@ function TrackLayout.Generate()
         for _, feature in ipairs(segment.config.features or {}) do
             table.insert(layout.features, {
                 type = feature.type, distance = segment.startDistance + feature.distance,
-                length = feature.length or 20, biome = segment.id,
+                length = feature.length or 20, biome = segment.id, river = feature.river,
             })
+        end
+        -- Marcos fora da estrada: só posição (não entram no nearFeature, não usam o sorteio)
+        for _, landmark in ipairs(segment.config.landmarks or {}) do
+            local copy = table.clone(landmark)
+            copy.distance = segment.startDistance + landmark.distance
+            copy.biome = segment.id
+            table.insert(layout.landmarks, copy)
         end
     end
 

@@ -228,6 +228,18 @@ Conteúdo novo = entrada nova de config (bioma, veículo, obstáculo, upgrade), 
   não a estrada; o Roblox reduz/desliga nos gráficos baixos. Peças do cenário: 553 → 1509 (Track 1379 → 2335;
   as cercas da fase 5 compensam). FPS no Studio: 60 (pior quadro 18 ms). Mud da paleta mais quente (86,56,32):
   a estrada perdeu o cinza. Fotos `07-fase4-*`.
+- **2026-12-18**: fase 5 (profundidade e ambiente) concluída. **Ponte de madeira** sobre um **rio de terreno**
+  (feature `bridge` com `river` no `BiomesConfig`): o canal é cavado só nas colunas do rio, serpenteia longe da
+  estrada, nasce num paredão com cachoeira e afina do outro lado. O tabuleiro colide, fica exatamente na altura
+  da pista e entra 2 studs na estrada em cada ponta: travessia testada sem degrau (altura do carro 3,58–3,66;
+  na estrada, 3,64). Corrimão de corda com parede invisível (o carro não cai no rio) e lampiões Neon, sem luz
+  dinâmica. **Cercas**: trilhos de 48 studs e postes a cada 16 (730 → 320 peças), com falha na ponte.
+  **Marcos fora da estrada** (`landmarks` no `BiomesConfig`, não afetam obstáculos e moedas): torre de vigia com
+  telhado vermelho, barraca, estandarte, placas "FLORESTA" e "PONTE" e dois paredões com cachoeira ao fundo.
+  **Bandeiras quadriculadas** cruzadas em cima de todos os arcos (painel com xadrez em SurfaceGui: 2 peças cada).
+  Cachoeiras: cortina de água (SmoothPlastic + ForceField animado), espuma e névoa leve (6 partículas/s cada).
+  O cenário evita a área do rio e dos marcos. Track: 2335 → 1913 peças (1,39x da original, 1379). Luzes: 9
+  (só as da garagem). FPS no Studio: 60 na estrada e na ponte. Fotos `08-fase5-*`.
 
 ## Notas técnicas (aprendidas na implementação)
 

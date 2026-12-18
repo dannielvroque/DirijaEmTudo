@@ -519,6 +519,86 @@ local function paintMud(item, ids)
     terrain:WriteVoxelChannels(region, VOXEL, { SolidMaterialIndex = voxels.SolidMaterialIndex, SolidOccupancy = voxels.SolidOccupancy })
 end
 
+-- Rio atravessando o vale (feature "bridge" com river): cava só as colunas do canal e dos barrancos,
+-- enche de água de terreno abaixo da pista. A ponte cobre o canal inteiro, então a pista não ganha degrau.
+local RIVER_BED = -9          -- nível do fundo (superfície ≈ nível + 2)
+local RIVER_WATER = -2.5      -- nível da água (superfície ≈ 0,5, abaixo do tabuleiro em 2)
+
+local function riverCenterZ(feature)
+    return TrackLayout.START.Z + feature.distance + feature.length / 2
+end
+
+local RIVER_MEANDER = 9       -- quanto o rio serpenteia longe da estrada (perto da ponte fica reto)
+
+-- Desvio do meio do rio em z e meia largura em cada x (o lado sem cachoeira afina até virar riacho)
+local function riverShape(river, x)
+    local away = smooth((math.abs(x) - 30) / 40)
+    local offset = math.sin(x / 37) * RIVER_MEANDER * away
+    local half = river.halfWidth
+    if river.waterfallSide and math.sign(x) ~= river.waterfallSide then
+        half *= 1 - 0.7 * smooth((math.abs(x) - (river.extent - 50)) / 50)
+    end
+    return offset, half
+end
+
+local function carveRiver(feature, biomeTerrain, stripMinZ, stripMaxZ, seed)
+    local river = feature.river
+    local ids = resolvePalette(biomeTerrain)
+    local hills = biomeTerrain.hills
+    local centerZ = riverCenterZ(feature)
+    local outer = river.halfWidth + river.bank
+    local extent = river.extent
+    local terrain = Workspace.Terrain
+
+    -- Altura máxima do chão original na área (para o tamanho da região)
+    local maxBase = 0
+    for x = -extent, extent, VOXEL do
+        for z = centerZ - outer - RIVER_MEANDER, centerZ + outer + RIVER_MEANDER, VOXEL do
+            local h = hills and hillHeight(x, z, hills, stripMinZ, stripMaxZ, seed) or 0
+            maxBase = math.max(maxBase, h)
+        end
+    end
+    local region = Region3.new(
+        Vector3.new(-extent, -3 * VOXEL, centerZ - outer - RIVER_MEANDER - VOXEL),
+        Vector3.new(extent, math.ceil(maxBase / VOXEL) * VOXEL + 2 * VOXEL, centerZ + outer + RIVER_MEANDER + VOXEL)
+    ):ExpandToGrid(VOXEL)
+    local voxels = terrain:ReadVoxelChannels(region, VOXEL, { "SolidMaterialIndex", "SolidOccupancy", "LiquidOccupancy" })
+    local size = voxels.Size
+    local min = region.CFrame.Position - region.Size / 2
+
+    for xi = 1, size.X do
+        local cx = min.X + (xi - 0.5) * VOXEL
+        local offset, half = riverShape(river, cx)
+        for zi = 1, size.Z do
+            local cz = min.Z + (zi - 0.5) * VOXEL
+            local base = (hills and math.abs(cx) > STRIP_HALF) and hillHeight(cx, cz, hills, stripMinZ, stripMaxZ, seed) or 0
+            local t = math.abs(cz - (centerZ + offset))
+            if t <= half + river.bank then
+                local level
+                if t <= half then
+                    level = RIVER_BED
+                else
+                    level = RIVER_BED + (base - RIVER_BED) * smooth((t - half) / river.bank)
+                end
+                local material = t <= half and ids.cliff or ids.edge
+                for yi = 1, size.Y do
+                    local cellBottom = min.Y + (yi - 1) * VOXEL
+                    local solid = math.clamp((level - cellBottom) / VOXEL, 0, 1)
+                    local liquid = math.clamp((RIVER_WATER - cellBottom) / VOXEL, 0, 1)
+                    voxels.SolidOccupancy[xi][yi][zi] = solid
+                    voxels.SolidMaterialIndex[xi][yi][zi] = solid > 0 and material or 0
+                    voxels.LiquidOccupancy[xi][yi][zi] = math.max(0, liquid - solid)
+                end
+            end
+        end
+    end
+    terrain:WriteVoxelChannels(region, VOXEL, {
+        SolidMaterialIndex = voxels.SolidMaterialIndex,
+        SolidOccupancy = voxels.SolidOccupancy,
+        LiquidOccupancy = voxels.LiquidOccupancy,
+    })
+end
+
 -- ==================== PISTA ====================
 
 local function fillRoad(startZ, length, roadMaterial, sideMaterial)
@@ -551,23 +631,248 @@ local function measureSurface()
     return SURFACE_FALLBACK
 end
 
--- Cerca de madeira dos dois lados da estrada (segura o carro na pista)
-local function buildFences(root, fromDistance, toDistance, surfaceY)
+-- ==================== AMBIENTE ====================
+-- Cercas, ponte, cachoeiras, torre de vigia, barraca, estandarte e placas.
+-- Sem luzes dinâmicas: lampiões e detalhes brilhantes usam Neon.
+
+local FENCE_POST_EVERY = 16
+local FENCE_RAIL_LENGTH = 48
+
+-- Cerca de madeira dos dois lados da estrada (segura o carro na pista).
+-- Trilhos longos e poucos postes: ~340 peças em vez de 730. gaps = trechos sem cerca (ponte)
+local function buildFences(root, fromDistance, toDistance, surfaceY, gaps)
+    local fences = Instance.new("Model")
+    fences.Name = "Fences"
+    fences.Parent = root
     local x = TrackLayout.ROAD_WIDTH / 2 + 0.8
-    local railLength = 30
-    for _, side in ipairs({ -1, 1 }) do
-        for d = fromDistance, toDistance, 6 do
-            local pos = TrackLayout.ToWorld(d, side * x)
-            part(root, "FencePost", Vector3.new(0.7, 2.6, 0.7), CFrame.new(pos.X, surfaceY + 1.3, pos.Z), C.Wood, Enum.Material.WoodPlanks, { collide = true })
+
+    -- Trechos contínuos de cerca (fora das falhas)
+    local runs = { { fromDistance, toDistance } }
+    for _, gap in ipairs(gaps or {}) do
+        local nextRuns = {}
+        for _, run in ipairs(runs) do
+            if gap[2] <= run[1] or gap[1] >= run[2] then
+                table.insert(nextRuns, run)
+            else
+                if gap[1] > run[1] then table.insert(nextRuns, { run[1], gap[1] }) end
+                if gap[2] < run[2] then table.insert(nextRuns, { gap[2], run[2] }) end
+            end
         end
-        for d = fromDistance, toDistance - 1, railLength do
-            local length = math.min(railLength, toDistance - d)
-            local pos = TrackLayout.ToWorld(d + length / 2, side * x)
-            for _, y in ipairs({ 0.9, 1.9 }) do
-                part(root, "FenceRail", Vector3.new(0.3, 0.35, length), CFrame.new(pos.X, surfaceY + y, pos.Z), C.WoodDark, Enum.Material.WoodPlanks, { collide = true })
+        runs = nextRuns
+    end
+
+    for _, side in ipairs({ -1, 1 }) do
+        for _, run in ipairs(runs) do
+            local a, b = run[1], run[2]
+            local d = a
+            while d <= b + 0.01 do
+                local pos = TrackLayout.ToWorld(d, side * x)
+                part(fences, "FencePost", Vector3.new(0.9, 3, 0.9), CFrame.new(pos.X, surfaceY + 1.5, pos.Z), C.Wood, Enum.Material.WoodPlanks, { collide = true })
+                d += FENCE_POST_EVERY
+            end
+            d = a
+            while d < b - 0.5 do
+                local length = math.min(FENCE_RAIL_LENGTH, b - d)
+                local pos = TrackLayout.ToWorld(d + length / 2, side * x)
+                for _, y in ipairs({ 1.0, 2.1 }) do
+                    part(fences, "FenceRail", Vector3.new(0.4, 0.5, length), CFrame.new(pos.X, surfaceY + y, pos.Z), C.WoodDark, Enum.Material.WoodPlanks, { collide = true })
+                end
+                d += length
             end
         end
     end
+end
+
+-- Bandeira quadriculada (painel com xadrez em SurfaceGui: 2 peças em vez de dezenas)
+local function checkeredFlag(parent, cframe, mirrored)
+    part(parent, "FlagPole", Vector3.new(0.25, 4.5, 0.25), cframe * CFrame.new(0, 2.25, 0), C.Dark, Enum.Material.Metal, { noShadow = true })
+    local panel = part(parent, "Flag", Vector3.new(2.6, 1.7, 0.08), cframe * CFrame.new((mirrored and -1 or 1) * 1.4, 3.6, 0), C.White, Enum.Material.Fabric, { noShadow = true })
+    for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+        local gui = Instance.new("SurfaceGui")
+        gui.Face = face
+        gui.CanvasSize = Vector2.new(6, 4)
+        gui.LightInfluence = 1
+        gui.Parent = panel
+        local grid = Instance.new("UIGridLayout")
+        grid.CellSize = UDim2.new(1 / 6, 0, 1 / 4, 0)
+        grid.CellPadding = UDim2.new(0, 0, 0, 0)
+        grid.Parent = gui
+        for row = 0, 3 do
+            for col = 0, 5 do
+                local cell = Instance.new("Frame")
+                cell.BorderSizePixel = 0
+                cell.BackgroundColor3 = ((row + col) % 2 == 0) and C.Dark or C.White
+                cell.Parent = gui
+            end
+        end
+    end
+end
+
+-- Ponte de madeira com corrimão de corda e lampiões (referências 07 e 09). O tabuleiro fica exatamente
+-- na altura da pista e passa 2 studs para dentro da estrada em cada ponta: sem degrau.
+local ROPE = Color3.fromRGB(214, 180, 120)
+
+local function buildBridge(root, feature, surfaceY)
+    local bridge = Instance.new("Model")
+    bridge.Name = "Bridge"
+    bridge.Parent = root
+    local fromZ = TrackLayout.START.Z + feature.distance - 2
+    local toZ = TrackLayout.START.Z + feature.distance + feature.length + 2
+    local length = toZ - fromZ
+    local centerZ = (fromZ + toZ) / 2
+    local halfWidth = TrackLayout.ROAD_WIDTH / 2 + 1
+    local deckThickness = 0.8
+
+    -- Tabuleiro: colide e aparece no raycast (os efeitos de pista não espirram água por baixo)
+    local deck = part(bridge, "Deck", Vector3.new(halfWidth * 2, deckThickness, length), CFrame.new(0, surfaceY - deckThickness / 2, centerZ),
+        Color3.fromRGB(150, 100, 58), Enum.Material.WoodPlanks, { collide = true, query = true })
+    deck.CastShadow = true
+    -- Vigas por baixo e tábuas mais escuras de enfeite
+    for _, x in ipairs({ -halfWidth + 2, halfWidth - 2 }) do
+        part(bridge, "Beam", Vector3.new(1.2, 1.4, length), CFrame.new(x, surfaceY - deckThickness - 0.7, centerZ), C.WoodDark, Enum.Material.Wood, { noShadow = true })
+    end
+    for i = 1, 4 do
+        local z = fromZ + i * length / 5
+        part(bridge, "Plank", Vector3.new(halfWidth * 2 - 0.2, 0.06, 1.2), CFrame.new(0, surfaceY + 0.03, z), Color3.fromRGB(118, 76, 42), Enum.Material.WoodPlanks, { noShadow = true })
+    end
+
+    for _, side in ipairs({ -1, 1 }) do
+        local x = side * (halfWidth - 0.5)
+        -- Postes do corrimão
+        local posts = 6
+        for i = 0, posts do
+            local z = fromZ + 1 + i * (length - 2) / posts
+            part(bridge, "RailPost", Vector3.new(0.9, 3.2, 0.9), CFrame.new(x, surfaceY + 1.6, z), C.WoodDark, Enum.Material.WoodPlanks)
+        end
+        -- Cordas
+        for _, y in ipairs({ 1.3, 2.6 }) do
+            part(bridge, "Rope", Vector3.new(length - 2, 0.3, 0.3), CFrame.new(x, surfaceY + y, centerZ) * CFrame.Angles(0, math.rad(90), 0),
+                ROPE, Enum.Material.Fabric, { shape = Enum.PartType.Cylinder, noShadow = true })
+        end
+        -- Parede invisível: segura o carro na ponte
+        local wall = part(bridge, "Guard", Vector3.new(0.6, 4, length), CFrame.new(x, surfaceY + 2, centerZ), C.White, nil, { collide = true, noShadow = true })
+        wall.Transparency = 1
+        -- Lampiões nas quatro pontas (Neon, sem luz dinâmica)
+        for _, z in ipairs({ fromZ - 1, toZ + 1 }) do
+            part(bridge, "LampPost", Vector3.new(0.6, 6, 0.6), CFrame.new(side * (halfWidth + 0.8), surfaceY + 3, z), C.Dark, Enum.Material.Metal, { collide = true })
+            part(bridge, "LampArm", Vector3.new(1.4, 0.3, 0.3), CFrame.new(side * (halfWidth + 0.3), surfaceY + 5.9, z), C.Dark, Enum.Material.Metal, { noShadow = true })
+            part(bridge, "Lamp", Vector3.new(0.8, 1, 0.8), CFrame.new(side * (halfWidth - 0.3), surfaceY + 5.3, z), Color3.fromRGB(255, 205, 110), Enum.Material.Neon, { noShadow = true })
+        end
+    end
+end
+
+-- Cachoeira: paredão de rocha, cortina de água animada (ForceField) e névoa leve na base
+local function waterfallSheet(parent, topCenter, height, width, facing)
+    -- facing = direção para onde a água "olha" (normal da cortina)
+    local look = CFrame.lookAt(topCenter - Vector3.new(0, height / 2, 0), topCenter - Vector3.new(0, height / 2, 0) + facing)
+    local sheet = part(parent, "WaterfallSheet", Vector3.new(width, height, 0.4), look, Color3.fromRGB(150, 205, 245), Enum.Material.SmoothPlastic, { noShadow = true })
+    sheet.Transparency = 0.15
+    local shimmer = part(parent, "WaterfallShimmer", Vector3.new(width * 0.9, height, 0.2), look * CFrame.new(0, 0, -0.35), Color3.fromRGB(235, 248, 255), Enum.Material.ForceField, { noShadow = true })
+    shimmer.Transparency = 0.2
+    -- Espuma e névoa na base (emissor do servidor, taxa baixa)
+    local foamPos = topCenter - Vector3.new(0, height, 0) + facing * 2
+    local foam = part(parent, "Foam", Vector3.new(0.4, width * 0.9, width * 0.9), CFrame.new(foamPos) * VERTICAL, C.White, Enum.Material.SmoothPlastic, { shape = Enum.PartType.Cylinder, noShadow = true })
+    foam.Transparency = 0.35
+    local attachment = Instance.new("Attachment")
+    attachment.Parent = foam
+    local mist = Instance.new("ParticleEmitter")
+    mist.Texture = "rbxasset://textures/particles/smoke_main.dds"
+    mist.Color = ColorSequence.new(Color3.fromRGB(240, 248, 255))
+    mist.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 6) })
+    mist.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.6), NumberSequenceKeypoint.new(1, 1) })
+    mist.Lifetime = NumberRange.new(1, 1.6)
+    mist.Rate = 6
+    mist.Speed = NumberRange.new(2, 4)
+    mist.SpreadAngle = Vector2.new(40, 40)
+    mist.EmissionDirection = Enum.NormalId.Right -- a espuma é um cilindro deitado: Right = para cima
+    mist.Parent = attachment
+end
+
+local LANDMARKS = {}
+
+-- Torre de vigia de madeira com telhado vermelho e lampião (referência 11)
+function LANDMARKS.watchtower(root, item, ground)
+    local tower = Instance.new("Model")
+    tower.Name = "Watchtower"
+    tower.Parent = root
+    local cf = CFrame.new(ground) * CFrame.Angles(0, math.rad(item.rotation or 0), 0)
+    local legH = 12
+    for _, offset in ipairs({ Vector3.new(-2.6, 0, -2.6), Vector3.new(2.6, 0, -2.6), Vector3.new(-2.6, 0, 2.6), Vector3.new(2.6, 0, 2.6) }) do
+        part(tower, "Leg", Vector3.new(0.8, legH, 0.8), cf * CFrame.new(offset + Vector3.new(0, legH / 2, 0)), C.WoodDark, Enum.Material.WoodPlanks)
+    end
+    part(tower, "Brace", Vector3.new(6.4, 0.4, 0.4), cf * CFrame.new(0, 4.5, -2.6) * CFrame.Angles(0, 0, math.rad(35)), C.WoodDark, Enum.Material.WoodPlanks, { noShadow = true })
+    part(tower, "Brace", Vector3.new(6.4, 0.4, 0.4), cf * CFrame.new(0, 4.5, 2.6) * CFrame.Angles(0, 0, math.rad(-35)), C.WoodDark, Enum.Material.WoodPlanks, { noShadow = true })
+    part(tower, "Platform", Vector3.new(7.4, 0.6, 7.4), cf * CFrame.new(0, legH, 0), C.Wood, Enum.Material.WoodPlanks)
+    for _, wall in ipairs({ { Vector3.new(7.4, 1.4, 0.4), Vector3.new(0, legH + 1, -3.5) }, { Vector3.new(7.4, 1.4, 0.4), Vector3.new(0, legH + 1, 3.5) },
+        { Vector3.new(0.4, 1.4, 6.6), Vector3.new(-3.5, legH + 1, 0) }, { Vector3.new(0.4, 1.4, 6.6), Vector3.new(3.5, legH + 1, 0) } }) do
+        part(tower, "Railing", wall[1], cf * CFrame.new(wall[2]), C.Wood, Enum.Material.WoodPlanks)
+    end
+    for _, offset in ipairs({ Vector3.new(-3.2, 0, -3.2), Vector3.new(3.2, 0, -3.2), Vector3.new(-3.2, 0, 3.2), Vector3.new(3.2, 0, 3.2) }) do
+        part(tower, "RoofPost", Vector3.new(0.4, 3.6, 0.4), cf * CFrame.new(offset + Vector3.new(0, legH + 2.1, 0)), C.WoodDark, Enum.Material.WoodPlanks, { noShadow = true })
+    end
+    -- Telhado de duas águas (cunhas)
+    local roofY = legH + 4.6
+    part(tower, "Roof", Vector3.new(8.6, 2.2, 4.6), cf * CFrame.new(0, roofY, -2.3), Color3.fromRGB(190, 54, 44), Enum.Material.SmoothPlastic, { class = "WedgePart" })
+    part(tower, "Roof", Vector3.new(8.6, 2.2, 4.6), cf * CFrame.new(0, roofY, 2.3) * CFrame.Angles(0, math.rad(180), 0), Color3.fromRGB(190, 54, 44), Enum.Material.SmoothPlastic, { class = "WedgePart" })
+    part(tower, "Lantern", Vector3.new(0.8, 1, 0.8), cf * CFrame.new(0, legH + 2.6, 0), Color3.fromRGB(255, 205, 110), Enum.Material.Neon, { noShadow = true })
+end
+
+-- Barraca laranja de acampamento
+function LANDMARKS.tent(root, item, ground)
+    local tent = Instance.new("Model")
+    tent.Name = "Tent"
+    tent.Parent = root
+    local cf = CFrame.new(ground) * CFrame.Angles(0, math.rad(item.rotation or 0), 0)
+    local orange = Color3.fromRGB(240, 140, 40)
+    part(tent, "TentSide", Vector3.new(6, 3.6, 2.6), cf * CFrame.new(0, 1.8, -1.3), orange, Enum.Material.Fabric, { class = "WedgePart" })
+    part(tent, "TentSide", Vector3.new(6, 3.6, 2.6), cf * CFrame.new(0, 1.8, 1.3) * CFrame.Angles(0, math.rad(180), 0), Color3.fromRGB(220, 120, 30), Enum.Material.Fabric, { class = "WedgePart" })
+    part(tent, "Door", Vector3.new(0.1, 2.4, 1.6), cf * CFrame.new(3.02, 1.2, 0), Color3.fromRGB(90, 50, 20), Enum.Material.Fabric, { noShadow = true })
+end
+
+-- Estandarte vermelho com montanha branca (referência 11)
+function LANDMARKS.banner(root, item, ground)
+    local banner = Instance.new("Model")
+    banner.Name = "Banner"
+    banner.Parent = root
+    part(banner, "Pole", Vector3.new(0.4, 9, 0.4), CFrame.new(ground + Vector3.new(0, 4.5, 0)), C.WoodDark, Enum.Material.Wood)
+    part(banner, "Arm", Vector3.new(0.3, 0.3, 3.2), CFrame.new(ground + Vector3.new(0, 8.6, 1.5)), C.WoodDark, Enum.Material.Wood, { noShadow = true })
+    local cloth = part(banner, "Cloth", Vector3.new(0.1, 4, 2.8), CFrame.new(ground + Vector3.new(0, 6.5, 1.6)), Color3.fromRGB(200, 40, 40), Enum.Material.Fabric)
+    surfaceText(cloth, item.x > 0 and Enum.NormalId.Left or Enum.NormalId.Right, { { text = "▲", height = 0.8, color = C.White } })
+end
+
+-- Placa de madeira com texto virado para a estrada
+function LANDMARKS.sign(root, item, ground)
+    local sign = Instance.new("Model")
+    sign.Name = "Sign"
+    sign.Parent = root
+    part(sign, "Post", Vector3.new(0.5, 4.5, 0.5), CFrame.new(ground + Vector3.new(0, 2.25, 0)), C.WoodDark, Enum.Material.Wood)
+    local board = part(sign, "Board", Vector3.new(0.3, 1.8, 5), CFrame.new(ground + Vector3.new(0, 4.2, 0)) * CFrame.Angles(0, math.rad(item.x > 0 and -20 or 20), 0),
+        C.Wood, Enum.Material.WoodPlanks)
+    surfaceText(board, item.x > 0 and Enum.NormalId.Left or Enum.NormalId.Right, { { text = item.text or "", height = 0.8, color = C.Yellow } })
+end
+
+-- Paredão de rocha (terreno) com cachoeira virada para a estrada. Núcleo de bloco + bolas de rocha
+-- nos cantos (silhueta orgânica). A cortina fica 3 studs à frente da face: o terreno arredonda a face
+-- do bloco para fora (grade de 4 studs) e engoliria uma cortina colada nela.
+function LANDMARKS.waterfall_cliff(root, item, ground)
+    local model = Instance.new("Model")
+    model.Name = "WaterfallCliff"
+    model.Parent = root
+    local height = item.height or 40
+    local facing = Vector3.new(item.x > 0 and -1 or 1, 0, 0)
+    local back = -facing.X
+    local terrain = Workspace.Terrain
+    terrain:FillBlock(CFrame.new(ground + Vector3.new(back * 11, height / 2 - 4, 0)), Vector3.new(22, height + 8, 30), Enum.Material.Limestone)
+    for _, dz in ipairs({ -12, 0, 12 }) do
+        terrain:FillBall(ground + Vector3.new(back * 13, height - 2, dz), 10, Enum.Material.Limestone)
+    end
+    for _, dz in ipairs({ -19, 19 }) do
+        terrain:FillBall(ground + Vector3.new(back * 8, 4, dz), 12, Enum.Material.Limestone)
+        terrain:FillBall(ground + Vector3.new(back * 10, height * 0.55, dz * 0.8), 9, Enum.Material.Limestone)
+    end
+    -- Laguinho na base
+    terrain:FillBlock(CFrame.new(ground + Vector3.new(facing.X * 7, -1, 0)), Vector3.new(14, 3, 16), Enum.Material.Water)
+    waterfallSheet(model, ground + Vector3.new(facing.X * 3, height - 2, 0), height - 2, 9, facing)
 end
 
 -- Arco neon atravessando a estrada
@@ -579,6 +884,10 @@ local function buildArch(root, distance, surfaceY, color, lines)
         part(root, "ArchPillar", Vector3.new(1, height, 1), CFrame.new(side * half, surfaceY + height / 2, pos.Z), color, Enum.Material.Neon, { noShadow = true })
     end
     local top = part(root, "ArchTop", Vector3.new(half * 2 + 1, 1.4, 1), CFrame.new(0, surfaceY + height, pos.Z), color, Enum.Material.Neon, { noShadow = true })
+    -- Bandeiras quadriculadas cruzadas nas pontas do arco (referências 08 e 11)
+    for _, side in ipairs({ -1, 1 }) do
+        checkeredFlag(root, CFrame.new(side * (half - 0.5), surfaceY + height + 0.7, pos.Z) * CFrame.Angles(0, 0, math.rad(-side * 18)), side < 0)
+    end
     if lines then
         local board = part(root, "ArchBoard", Vector3.new(14, 3, 0.4), CFrame.new(0, surfaceY + height + 2.2, pos.Z), C.Dark)
         surfaceText(board, Enum.NormalId.Front, lines)
@@ -799,7 +1108,8 @@ local function buildTrack()
     -- Colinas e montanhas até o horizonte, em volta da faixa plana (bioma do primeiro trecho)
     local stripMinZ = TrackLayout.START.Z - TrackLayout.BACK_LENGTH
     local stripMaxZ = TrackLayout.START.Z + total + 40
-    buildHills(first.terrain, stripMinZ, stripMaxZ, TrackLayout.SEED % 997 + 0.123)
+    local hillSeed = TrackLayout.SEED % 997 + 0.123
+    buildHills(first.terrain, stripMinZ, stripMaxZ, hillSeed)
 
     -- Grama animada do terreno (Terrain.Decoration) fica ligada no default.project.json: scripts do jogo
     -- não podem mudá-la ("lacking capability PluginOrOpenCloud"). Só aparece no material Grass.
@@ -813,10 +1123,57 @@ local function buildTrack()
         paintStrip(fromZ, toZ, resolvePalette(segment.config.terrain), TrackLayout.SEED % 991 + segment.index * 0.37)
     end
 
+    -- Rios embaixo das pontes (cava o canal depois de pintar a estrada)
+    for _, feature in ipairs(layout.features) do
+        if feature.river then
+            local biome = BiomesConfig.Biomes[feature.biome] or first
+            carveRiver(feature, biome.terrain, stripMinZ, stripMaxZ, hillSeed)
+        end
+    end
+
     local surfaceY = measureSurface()
     Workspace:SetAttribute("TrackSurfaceY", surfaceY)
 
-    buildFences(root, -TrackLayout.BACK_LENGTH, total, surfaceY)
+    local fenceGaps = {}
+    for _, feature in ipairs(layout.features) do
+        table.insert(fenceGaps, { feature.distance - 2, feature.distance + feature.length + 2 })
+    end
+    buildFences(root, -TrackLayout.BACK_LENGTH, total, surfaceY, fenceGaps)
+
+    -- Altura do chão em qualquer ponto (faixa plana ou colinas)
+    local function groundAt(x, z)
+        if first.terrain.hills and math.abs(x) > STRIP_HALF then
+            return surfaceY + hillHeight(x, z, first.terrain.hills, stripMinZ, stripMaxZ, hillSeed)
+        end
+        return surfaceY
+    end
+
+    -- Ponte sobre o rio, com a cachoeira onde o rio nasce
+    local landmarkRoot = Instance.new("Model")
+    landmarkRoot.Name = "Landmarks"
+    landmarkRoot.Parent = root
+    local clearings = {} -- áreas sem cenário: { distância mínima, máxima, x mínimo, máximo }
+    for _, feature in ipairs(layout.features) do
+        if feature.type == "bridge" then
+            buildBridge(root, feature, surfaceY)
+            table.insert(clearings, { feature.distance - 24, feature.distance + feature.length + 24, -math.huge, math.huge })
+            local river = feature.river
+            if river and river.waterfallSide then
+                local x = river.waterfallSide * (river.extent - 6) -- face do paredão dentro do canal
+                local z = riverCenterZ(feature) + riverShape(river, x)
+                LANDMARKS.waterfall_cliff(landmarkRoot, { x = x, height = 28 }, Vector3.new(x, RIVER_WATER + 2, z))
+            end
+        end
+    end
+    for _, item in ipairs(layout.landmarks) do
+        local builder = LANDMARKS[item.type]
+        if builder then
+            local pos = TrackLayout.ToWorld(item.distance, item.x)
+            builder(landmarkRoot, item, Vector3.new(pos.X, groundAt(pos.X, pos.Z), pos.Z))
+            local radius = item.type == "waterfall_cliff" and 32 or 12
+            table.insert(clearings, { item.distance - radius, item.distance + radius, item.x - radius, item.x + radius })
+        end
+    end
 
     -- Largada, checkpoints e fim
     buildArch(root, 0, surfaceY, Color3.fromRGB(80, 230, 90), { { text = "LARGADA", height = 0.9, color = C.Yellow } })
@@ -847,9 +1204,15 @@ local function buildTrack()
     local decorRoot = folder(root, "Decor")
     local rng = Random.new(TrackLayout.SEED + 1)
     local zoneModels = {}
-    local hills = first.terrain.hills
-    local hillSeed = TrackLayout.SEED % 997 + 0.123
     for index, item in ipairs(layout.decor) do
+        local cleared = false
+        for _, c in ipairs(clearings) do
+            if item.distance >= c[1] and item.distance <= c[2] and item.x >= c[3] and item.x <= c[4] then
+                cleared = true
+                break
+            end
+        end
+        if cleared then continue end
         local zone = item.zone or 0
         local model = zoneModels[zone]
         if not model then
@@ -860,9 +1223,9 @@ local function buildTrack()
         end
         local pos = TrackLayout.ToWorld(item.distance, item.x)
         -- Fora da faixa plana o chão sobe com as colinas (mesma conta do terreno); enterra um pouco o pé
-        local ground = surfaceY
-        if hills and math.abs(pos.X) > STRIP_HALF then
-            ground = surfaceY + hillHeight(pos.X, pos.Z, hills, stripMinZ, stripMaxZ, hillSeed) - 1.2
+        local ground = groundAt(pos.X, pos.Z)
+        if math.abs(pos.X) > STRIP_HALF then
+            ground -= 1.2 -- enterra um pouco o pé nas encostas
         end
         placeDecor(model, item, Vector3.new(pos.X, ground, pos.Z), rng)
         if index % 100 == 0 then

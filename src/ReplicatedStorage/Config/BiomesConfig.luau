@@ -129,7 +129,21 @@ BiomesConfig.Biomes = {
 
         -- Estruturas fixas (distância a partir do início do bioma)
         features = {
-            { type = "bridge", distance = 700, length = 32 }, -- ponte de madeira sobre o rio
+            -- Ponte de madeira sobre o rio. river: meia largura do canal, barranco, até onde o rio vai
+            -- para os lados (x) e de que lado fica a cachoeira (onde o rio nasce)
+            { type = "bridge", distance = 700, length = 32,
+                river = { halfWidth = 9, bank = 6, extent = 124, waterfallSide = -1 } },
+        },
+
+        -- Marcos fora da estrada (não afetam obstáculos nem moedas). x = lado e distância do meio da estrada
+        landmarks = {
+            { type = "watchtower", distance = 262, x = 26 },
+            { type = "tent", distance = 248, x = 34, rotation = -20 },
+            { type = "banner", distance = 274, x = 19 },
+            { type = "sign", distance = 640, x = -19, text = "PONTE" },
+            { type = "sign", distance = 12, x = -19, text = "FLORESTA" },
+            { type = "waterfall_cliff", distance = 1100, x = 178, height = 46 },
+            { type = "waterfall_cliff", distance = 380, x = -186, height = 38 },
         },
 
         -- Dificuldade progressiva (a cada X studs, aumenta)
