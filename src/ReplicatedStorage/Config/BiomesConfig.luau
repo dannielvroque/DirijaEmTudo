@@ -55,8 +55,8 @@ BiomesConfig.Biomes = {
                 grass = { material = Enum.Material.Grass, color = Color3.fromRGB(90, 148, 54) },
                 grassDark = { material = Enum.Material.LeafyGrass, color = Color3.fromRGB(70, 128, 46) },
                 cliff = { material = Enum.Material.Sandstone, color = Color3.fromRGB(124, 102, 78) }, -- barrancos
-                rock = { material = Enum.Material.Rock, color = Color3.fromRGB(128, 124, 118) },      -- paredões e topos
-                mud = { material = Enum.Material.Mud, color = Color3.fromRGB(62, 41, 26) },           -- lama (obstáculo)
+                rock = { material = Enum.Material.Limestone, color = Color3.fromRGB(150, 138, 120) }, -- paredões e topos (Rock refletia o céu e saía lilás)
+                mud = { material = Enum.Material.Mud, color = Color3.fromRGB(72, 47, 28) },           -- lama (obstáculo)
             },
 
             -- Colinas e montanhas fora da pista, até o horizonte (alturas em studs)

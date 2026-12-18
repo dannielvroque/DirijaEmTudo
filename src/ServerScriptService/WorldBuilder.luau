@@ -326,11 +326,11 @@ end
 local function stripMaterial(ids, cx, cz, seed)
     local ax = math.abs(cx)
     if ax <= 10 then
-        if ax == 6 and math.noise(cz / 30, cx / 7, seed) > -0.18 then
+        if ax == 6 and math.noise(cz / 30, cx / 7, seed) > 0.02 then
             return ids.ruts
         elseif math.noise(cx / 9.3, cz / 9.3, seed + 3.1) > 0.4 then
             return ids.pebbles
-        elseif math.noise(cx / 41, cz / 41, seed + 1.7) > 0.24 then
+        elseif math.noise(cx / 41, cz / 41, seed + 1.7) > 0.34 then
             return ids.roadDark
         end
         return ids.road

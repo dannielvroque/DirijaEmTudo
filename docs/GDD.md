@@ -200,6 +200,13 @@ Conteúdo novo = entrada nova de config (bioma, veículo, obstáculo, upgrade), 
   degrau é 0,06 stud. A paleta do chão e as alturas ficam em `BiomesConfig` (`terrain.palette` e `terrain.hills`).
   Fotos em `referencias-visuais/antes-depois/04-*` (comparar `03-ajuste-fino-depois-estrada.jpg` com
   `04-fase3-depois-estrada.jpg`). Próximas fases (3b em diante) aguardam o ok do dono: prioridade agora é a garagem.
+- **2026-12-18**: **fase 3 aprovada pelo dono**, com as fases 3b, 4, 5 e 7 liberadas (a 6, jipes, fica com a
+  frente da garagem). Ajustes pedidos: a rocha das colinas saía lilás (era o Rock refletindo o céu) e virou
+  Limestone em cinza quente; a estrada vista do alto tinha cinza demais (Mud escuro dominando): marcas de pneu
+  agora são intermitentes, os trechos escuros cobrem menos e a lama ficou um pouco mais quente. Fotos
+  `05-fase3-ajustes-*`. Critérios do dono para as próximas fases: celular de entrada é o alvo (PC é bônus),
+  legibilidade da estrada e dos obstáculos em tela pequena vem antes do cenário, e efeitos de pista curtos e
+  satisfatórios, nunca uma nuvem que tapa a visão.
 
 ## Notas técnicas (aprendidas na implementação)
 
