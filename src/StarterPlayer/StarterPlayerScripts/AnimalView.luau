@@ -3,9 +3,9 @@
     Desenha os bichos deste jogador e as bolhas do Lançador de Bolhas. Só visual: quem decide onde
     o bicho está, se a bolha acertou e se ele foi capturado é o servidor (AnimalManager).
 
-    - Bicho: Model de poucas peças (AnimalsConfig, até 12), ancoradas, sem colisão, sem sombra e
+    - Bicho: Model de até 4 MeshParts (Shared/AnimalModel), ancoradas, sem colisão, sem sombra e
       sem luz. Anda pelos trechos do servidor (AnimalMotion) com a hora do servidor; a altura vem de
-      um raio no terreno. Pulinho ao andar, vira para onde vai.
+      um raio no terreno. Vira para onde vai; perto da câmera as patas, a cauda e as orelhas mexem.
     - Etiqueta (BillboardGui) com nome e cor da raridade, só de perto (AnimalsConfig.Hunt.iconRange).
     - Bolha: 1 esfera ForceField. Voa reto; quando o servidor responde que acertou, curva até o bicho
       e chega na hora prevista. Presa: a bolha cresce em volta do bicho, flutua e estoura com brilho
@@ -31,6 +31,7 @@ local SPARKLE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 local BUBBLE_COLOR = Color3.fromRGB(150, 225, 255)
 local TRAP_RISE = 3          -- studs que o bicho sobe dentro da bolha
 local HIT_WRAP_TIME = 0.35   -- bolha que não prendeu fica isso em volta do bicho antes de estourar
+local POSE_RADIUS = 90       -- studs da câmera: mais perto que isso as patas e a cauda mexem
 
 local folder = nil
 local animals = {}           -- id -> { model, parts, config, legs, billboard, y, heading, popped, ... }
@@ -58,8 +59,8 @@ local function buildBillboard(animal, entry)
     local variant = AnimalsConfig.GetVariant(entry.variantId)
     local gui = Instance.new("BillboardGui")
     gui.Size = UDim2.fromOffset(150, 44)
-    -- Preso no corpo (primeira peça): sobe até acima da cabeça, sem girar junto
-    gui.StudsOffsetWorldSpace = Vector3.new(0, (animal.height - animal.parts[1][3].Y) * entry.scale + 1.3, 0)
+    -- Presa no ponto acima do bicho (LabelPoint do AnimalModel, já na escala do tamanho)
+    gui.StudsOffsetWorldSpace = Vector3.new(0, 1.0, 0)
     gui.AlwaysOnTop = true
     gui.MaxDistance = HUNT.iconRange
     gui.LightInfluence = 0
@@ -188,8 +189,8 @@ local function updateAnimal(entry, t, dt)
     if moving then
         local rate = leg.state == "flee" and 14 or 9
         entry.phase = (entry.phase or 0) + dt * rate
-        hop = math.abs(math.sin(entry.phase)) * (leg.state == "flee" and 0.45 or 0.25) * math.min(entry.config.height * entry.scale / 2, 1.2)
-        tilt = math.sin(entry.phase * 2) * 0.06
+        hop = math.abs(math.sin(entry.phase)) * (leg.state == "flee" and 0.45 or 0.25) * math.min(entry.config.height * entry.scale / 2, 1.2) * entry.hopFactor
+        tilt = math.sin(entry.phase * 2) * 0.06 * entry.hopFactor
     end
 
     local base = Vector3.new(position.X, y + hop, position.Z)
@@ -218,7 +219,10 @@ local function updateAnimal(entry, t, dt)
         end
     end
 
-    entry.model:PivotTo(cframe)
+    -- Patas, cauda, orelhas e asas (AnimalModel): bicho perto da câmera mexe tudo; longe só anda
+    local camera = Workspace.CurrentCamera
+    local near = not camera or (camera.CFrame.Position - base).Magnitude < POSE_RADIUS
+    AnimalModel.Pose(entry.rig, cframe, dt, near and moving, leg.state == "flee")
 end
 
 local function updateBubble(bubble, now, dt)
@@ -300,16 +304,18 @@ local function spawnAnimal(data)
     if animals[data.id] then animals[data.id].model:Destroy() end
     local config = AnimalsConfig.Animals[data.animalId]
     if not config then return end
-    local model = buildModel(data.animalId, data.variantId, data.sizeId)
+    local model, parts, rig = buildModel(data.animalId, data.variantId, data.sizeId)
     local first = data.legs[1]
     local entry = {
         id = data.id, animalId = data.animalId, variantId = data.variantId, config = config,
         sizeId = data.sizeId, scale = AnimalsConfig.GetSize(data.sizeId).scale,
-        model = model, legs = data.legs, y = first.from.Y,
+        model = model, parts = parts, rig = rig, legs = data.legs, y = first.from.Y,
+        hopFactor = AnimalModel.HopFactor(data.animalId),
         bubblesTotal = data.bubbles, bubblesLeft = data.bubbles,
     }
     entry.billboard = buildBillboard(config, entry)
-    entry.billboard.Parent = model:FindFirstChildWhichIsA("BasePart")
+    entry.billboard.Adornee = rig.labelPoint or parts[1]
+    entry.billboard.Parent = parts[1]
     refreshBubblesLabel(entry)
     model.Parent = folder
     animals[data.id] = entry
@@ -456,7 +462,7 @@ function AnimalView.Stats()
     local count, parts = 0, 0
     for _, entry in pairs(animals) do
         count += 1
-        parts += #entry.config.parts
+        parts += #entry.parts
     end
     return count, parts
 end

@@ -71,6 +71,11 @@ BasesConfig.MaxShownAnimals = 12
 BasesConfig.AnimateRadius = 110     -- studs da câmera até o cercado para os bichos andarem
 BasesConfig.HideRadius = 420        -- além disso (estrada adentro) os bichos das bases somem
 BasesConfig.LabelMaxDistance = 36   -- etiqueta "$X/s" em cima de cada bicho (só de perto: muitas poluem)
+-- Etiquetas sem embolar (dono, foto e600): no máximo LabelMaxShown, as dos bichos mais perto do jogador
+-- primeiro; uma etiqueta que encostaria em outra na tela, ou em cima da barra de dinheiro e dos botões, some.
+BasesConfig.LabelMaxShown = 4
+BasesConfig.LabelTopMargin = 84     -- pixels do topo da tela livres de etiqueta (barra de dinheiro)
+BasesConfig.LabelSize = Vector2.new(112, 30) -- tamanho da etiqueta em pixels
 -- No cercado os bichos ficam maiores que na estrada (todos na mesma proporção): assim o Colossal
 -- fica enorme ao lado do Pequeno, como na referência do dono
 BasesConfig.PenAnimalScale = 1.7

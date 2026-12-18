@@ -662,7 +662,7 @@ local function createScope(parent)
     ui.scopeRarity = UIStyle.Label(lens, { text = "", size = 30, align = Enum.TextXAlignment.Left, dims = UDim2.new(0.45, 0, 0, 34), pos = UDim2.new(0.5, 14, 0.5, -40), strokeThickness = 3 })
     ui.scopeRange = UIStyle.Label(lens, { text = "ALCANCE MÁXIMO: " .. BLASTER.range .. " m", size = 20, color = C.Red, dims = UDim2.new(1, 0, 0, 24), pos = UDim2.new(0.5, 0, 0.5, 60), anchor = Vector2.new(0.5, 0) })
     ui.scopeRange.Visible = false
-    UIStyle.Label(scope, { text = "Lance uma bolha num bicho!", size = 26, dims = UDim2.new(1, 0, 0, 30), pos = UDim2.new(0.5, 0, 0, 14), anchor = Vector2.new(0.5, 0) })
+    UIStyle.Label(scope, { text = "Lance uma bolha num monstro!", size = 26, dims = UDim2.new(1, 0, 0, 30), pos = UDim2.new(0.5, 0, 0, 14), anchor = Vector2.new(0.5, 0) })
 end
 
 local function createHud(parent)
@@ -758,7 +758,7 @@ local function step(dt)
             local rarity = AnimalsConfig.GetRarity(best.config.rarity)
             local variant = AnimalsConfig.GetVariant(best.entry.variantId)
             local name = best.config.name .. ((variant and variant.id ~= "normal") and (" " .. variant.name) or "")
-            ui.pillText.Text = "BICHO PERTO: " .. name .. " · " .. rarity.name .. " · " .. math.floor(bestDistance) .. " m"
+            ui.pillText.Text = "MONSTRO PERTO: " .. name .. " · " .. rarity.name .. " · " .. math.floor(bestDistance) .. " m"
             ui.pillText.TextColor3 = rarity.color
             ui.pillStroke.Color = rarity.color
             ui.pill.Visible = true

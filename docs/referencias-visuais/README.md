@@ -111,3 +111,21 @@ Fotos e vídeo do teste no Studio (5 bases cheias: o jogador + 4 jogadores de te
 - `15` a `18` — iPhone 14 e Galaxy A06 deitados (base e Loja)
 - `20-streaming-camera-interna.jpg` — teste do StreamingEnabled (câmera interna seguindo o jipe)
 - Vídeo (não versionado, 43 MB): `video-loja-sair-da-base-ate-a-largada-e-voltar.mp4`
+
+## bichos-realistas/ (2026-12-18, substituído pelos monstros)
+Bichos feitos por receita no próprio jogo (EditableMesh, sem asset de fora, sem licença a declarar).
+- `01a` a `01d` — os 8 bichos (Normal) na primeira versão (lobo e urso foram ajustados depois)
+- `02-variantes-normal-dourado-arcoiris.jpg` — Normal, Dourado e Arco-íris lado a lado
+- `10`, `11` — base cheia (6 bases) e etiquetas "$X/s" pequenas, no máximo 4, sem embolar
+- `20` a `24` — estrada: coelho, esquilo fugindo, raposa dourada, coelho preso na bolha, raposa andando
+- `30-tela-de-captura-coelho.jpg` — tela de captura com a malha no ViewportFrame
+- Vídeos (não versionados): `video-captura-coelho.mp4`, `video-raposa-andando-estrada.mp4` (scratchpad do agente)
+
+## monstros/ (2026-12-18, "Dirija por Tudo e Capture Monstros")
+Os 8 monstros da Floresta, feitos por receita no próprio jogo (EditableMesh): **nenhum asset de fora, nada a licenciar**.
+- `01` — Brotinho, Cogumelito, Corujão Sombrio e Musgão · `02` — Javacacto, Raposa-Lume, Lobo Cristal e Golem Ancião
+- `03` — Golem Ancião de frente (olhos e runas Neon) · `04` — Normal, Dourado e Arco-íris (Raposa-Lume, Corujão, Musgão)
+- `05` — tamanhos Pequeno, Normal, Grande, Gigante e Colossal (Cogumelito, escala do cercado)
+- `10`, `11`, `12` — base cheia com etiquetas pequenas sem embolar, título "E CAPTURE MONSTROS", cercado de perto
+- `20`, `21` — estrada: "MONSTRO PERTO: Brotinho" e Brotinho preso na bolha · `30` — tela de captura
+- Vídeos (não versionados, scratchpad do agente): `video-monstro-estrada-captura.mp4`, `video-cercado-monstros.mp4`
