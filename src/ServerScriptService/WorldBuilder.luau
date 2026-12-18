@@ -1387,6 +1387,7 @@ local function buildTrack()
         end
     end
 
+
     return surfaceY
 end
 

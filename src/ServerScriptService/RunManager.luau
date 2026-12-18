@@ -38,6 +38,8 @@ local DataManager = require(ServerScriptService:WaitForChild("DataManager"))
 local AnimalManager = require(ServerScriptService:WaitForChild("AnimalManager"))
 local AnimalsConfig = require(Config:WaitForChild("AnimalsConfig"))
 local BaseManager = require(ServerScriptService:WaitForChild("BaseManager"))
+local RecordBoard = require(ServerScriptService:WaitForChild("RecordBoard"))
+local TripConfig = require(Config:WaitForChild("TripConfig"))
 
 local RunManager = {}
 
@@ -301,6 +303,7 @@ local function buildCar(player, state, spawnFrame)
 
     addStability(chassis, state.stats.suspension)
 
+
     -- Chama do turbo na traseira (acesa só durante a arrancada)
     local flamePart = Instance.new("Part")
     flamePart.Name = "TurboFlame"
@@ -384,6 +387,43 @@ local function distanceCoins(distance)
     return math.floor(coins)
 end
 
+-- ==================== GALÕES ====================
+-- Só o servidor confere: distância do chassi ao galão, uma vez por viagem, e nunca num quadro em que
+-- o carro "pulou" (teleporte) nem logo depois do guincho. O cliente só desenha (FuelCans).
+
+local FUEL = TripConfig.Fuel
+
+local function canWorldPosition(can)
+    return TrackLayout.ToWorld(can.distance, can.x) + Vector3.new(0, surfaceY, 0)
+end
+
+local function collectFuelCans(run, position, now)
+    if now < run.warpBlockUntil then return end
+    for _, can in ipairs(TrackLayout.Generate().fuelCans) do
+        if not run.cansTaken[can.id] and math.abs(can.distance - run.progress) < 20 then
+            local offset = position - canWorldPosition(can)
+            if Vector3.new(offset.X, 0, offset.Z).Magnitude <= FUEL.pickupRadius and math.abs(offset.Y) < 7 then
+                run.cansTaken[can.id] = true
+                run.cansCount += 1
+                local added = math.min(run.maxFuel - run.fuel, run.maxFuel * FUEL.refill)
+                run.fuel += added
+                run.fuelFromCans += added
+                Remotes.FuelCanCollected:FireClient(run.player, can.id, added, run.fuel, run.maxFuel)
+            end
+        end
+    end
+end
+
+-- Próximo galão à frente (distância em metros até ele), ou nil
+local function nextFuelCan(run)
+    for _, can in ipairs(TrackLayout.Generate().fuelCans) do
+        if not run.cansTaken[can.id] and can.distance > run.progress - 2 then
+            return math.max(0, math.floor(can.distance - run.progress))
+        end
+    end
+    return nil
+end
+
 -- ==================== CORRIDA ====================
 
 -- Encerra a corrida: paga, salva, limpa e manda o resultado pro cliente
@@ -407,6 +447,11 @@ local function finishRun(run, reason)
     local total = fromDistance + run.checkpointEarnings
     local credited = total > 0 and DataManager.AddCoins(player, total) or 0
     local newRecord = DataManager.UpdateRecord(player, RUN.recordKey, distance)
+    if newRecord then
+        -- Bandeira "SEU RECORDE" no ponto exato onde o recorde foi feito
+        DataManager.SetRecordLateral(player, RUN.recordKey, run.recordLateral)
+        RecordBoard.Publish(player)
+    end
 
     local data = DataManager.GetData(player)
     if data then
@@ -448,6 +493,7 @@ local function finishRun(run, reason)
         breakdown = {
             distance = fromDistance,
             checkpoints = run.checkpointEarnings,
+            fuelCans = run.cansCount,
         },
         animals = animals,
         income = AnimalManager.GetIncome(player),
@@ -574,7 +620,25 @@ local function tickRun(run, dt)
     local maxStep = (run.maxLinearSpeed * 1.6 + 20) * dt + 0.5
     if progress > run.distance then
         run.distance = math.min(progress, run.distance + maxStep)
+        run.recordLateral = lateral -- onde o maior avanço aconteceu (bandeira de recorde)
     end
+    run.progress = progress
+
+    -- Anti-teleporte: andou mais do que o carro consegue desde a última posição recebida = teleporte.
+    -- A posição chega do cliente em rajadas (fica parada uns quadros e depois pula), então a conta usa o
+    -- tempo desde a última mudança, não o dt do quadro (com o dt, rajadas comuns bloqueavam o galão).
+    local moved = (position - run.lastPosition).Magnitude
+    local warped = false
+    if moved > 0.01 then
+        local allowed = (run.maxLinearSpeed * 1.6 + 20) * (now - run.lastMoveAt) + 1
+        warped = moved > allowed
+        run.lastPosition, run.lastMoveAt = position, now
+    end
+    if warped then
+        -- Teleporte de verdade: nada de galão por alguns segundos (senão bastava parar em cima dele)
+        run.warpBlockUntil = now + FUEL.blockAfterWarp
+    end
+    collectFuelCans(run, position, now)
 
     reachCheckpoints(run)
 
@@ -611,6 +675,7 @@ local function tickRun(run, dt)
             turboActive = boosting,
             turboReadyIn = math.max(0, run.turboReadyAt - now),
             winchLeft = run.winchLeft,
+            nextFuelCan = nextFuelCan(run),
         })
     end
 end
@@ -707,6 +772,15 @@ function RunManager.Start(player)
         checkpointEarnings = 0,
         startedAt = os.clock(),
         lastSent = 0,
+        -- Galões e recorde (TripConfig)
+        lastPosition = chassis.Position,
+        lastMoveAt = os.clock(),
+        progress = 0,
+        recordLateral = 0,
+        warpBlockUntil = 0,
+        cansTaken = {},
+        cansCount = 0,
+        fuelFromCans = 0,
     }
     activeRuns[player.UserId] = run
 
@@ -832,6 +906,7 @@ function RunManager.UseWinch(player)
     end
 
     run.winchLeft -= 1
+    run.warpBlockUntil = os.clock() + FUEL.blockAfterWarp -- logo depois do guincho o galão não conta
     run.car:PivotTo(winchSpot(run, position))
     for _, part in ipairs(run.car:GetDescendants()) do
         if part:IsA("BasePart") then

@@ -292,6 +292,13 @@ function DataManager.UpdateRecord(player, key, distance)
     return false
 end
 
+-- Lateral do ponto do recorde (bandeira "SEU RECORDE" no lugar exato). Fica em records[key .. "_x"]
+function DataManager.SetRecordLateral(player, key, lateral)
+    local data = playerCache[player.UserId]
+    if not data or type(lateral) ~= "number" or lateral ~= lateral then return end
+    data.records[key .. "_x"] = math.floor(lateral * 10 + 0.5) / 10
+end
+
 function DataManager.IsBiomeUnlocked(player, biomeId)
     local data = playerCache[player.UserId]
     return data ~= nil and table.find(data.unlockedBiomes, biomeId) ~= nil

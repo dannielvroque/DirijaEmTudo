@@ -155,6 +155,11 @@ BiomesConfig.Biomes = {
             },
         },
 
+        -- Galões de combustível na estrada (2026-12-18, referência "Subida de Colina"). O intervalo
+        -- cresce do começo ao fim do bioma: "dá ou não dá para chegar no próximo?". Quanto enche:
+        -- TripConfig.Fuel. lateral = desvio máximo do meio da estrada (foge de pedra e tronco)
+        fuelCans = { start = 150, everyStart = 180, everyEnd = 300, lateral = 7 },
+
         -- Cercas de enfeite (trechos curtos, dos dois lados): largada e ponte. Não são barreira.
         -- (Antes da largada fica o funil das bases, com cerca própria: BasesConfig/WorldBuilder.)
         fenceSegments = { { 0, 40 }, { 664, 698 }, { 734, 768 } },
