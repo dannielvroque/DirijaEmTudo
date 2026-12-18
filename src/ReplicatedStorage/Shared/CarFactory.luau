@@ -234,6 +234,62 @@ local function shiny(gold)
     return gold and Enum.Material.Metal or nil
 end
 
+-- ===== Cabine do jipe: retrovisores e painel (vistos pela câmera interna) =====
+-- Só peças simples: o espelho é uma placa clara, SEM reflexo de verdade (nada de ViewportFrame,
+-- câmera extra ou script atualizando). Todas sem sombra, sem colisão e sem massa (newPart).
+-- Medidas conferidas para não atravessar volante, para-brisa, colunas, snorkel e para-lamas.
+local MIRROR_GLASS = Color3.fromRGB(196, 214, 230) -- prata azulado claro
+local DRIVER_X, DRIVER_Z = 1.1, -0.6                -- banco do motorista (os espelhos viram para ele)
+local GAUGE_FACE = Color3.fromRGB(240, 240, 232)
+
+local function noShadow(part)
+    part.CastShadow = false
+    return part
+end
+
+local function buildJeepCabinDetails(ctx, beltLine, roofY, radius, hoodPlates)
+    -- Retrovisores laterais: poste em pé no canto do capô e braço reto até a moldura, espelho
+    -- virado para o motorista. O poste fica para dentro do para-lama e o braço passa por cima dele
+    -- (uma haste inclinada atravessava pneu e para-lama com os pneus gigantes e a suspensão baixa).
+    -- Ficam bem à frente da coluna e do snorkel (senão a coluna ou o snorkel tapam o da esquerda
+    -- na câmera interna) e acima do para-lama mesmo com os pneus gigantes.
+    local mirrorZ = 2.6
+    local mirrorY = math.max(beltLine + 0.8, radius * 2 + 0.9)
+    for _, side in ipairs({ -1, 1 }) do
+        -- Com as chapas de aço no capô (Blindagem 7+), o poste fica em cima da chapa
+        local postX, hoodTop = side * 2.25, beltLine + (hoodPlates and 0.4 or 0.3)
+        local housingPos = Vector3.new(side * 3.1, mirrorY, mirrorZ)
+        noShadow(box(ctx, "MirrorPost", Vector3.new(0.12, mirrorY - hoodTop, 0.12),
+            CFrame.new(postX, (hoodTop + mirrorY) / 2, mirrorZ), C.Dark))
+        noShadow(box(ctx, "MirrorArm", Vector3.new(math.abs(housingPos.X - postX), 0.12, 0.12),
+            CFrame.new((postX + housingPos.X) / 2, mirrorY, mirrorZ), C.Dark))
+        -- O -Z da moldura aponta para o banco do motorista
+        local housing = CFrame.lookAt(housingPos, Vector3.new(DRIVER_X, mirrorY, DRIVER_Z))
+        noShadow(box(ctx, "MirrorHousing", Vector3.new(0.8, 0.52, 0.25), housing, C.Dark))
+        noShadow(box(ctx, "MirrorGlass", Vector3.new(0.66, 0.4, 0.04), housing * CFrame.new(0, 0, -0.135),
+            MIRROR_GLASS, Enum.Material.Glass))
+    end
+
+    -- Retrovisor interno pendurado no teto, atrás do topo do para-brisa (pequeno e alto, para
+    -- não tapar a estrada na câmera interna)
+    local stemTop = roofY - 0.15
+    -- (virado só um pouco para o motorista: girado demais, a ponta encostava no para-brisa)
+    noShadow(box(ctx, "InnerMirrorStem", Vector3.new(0.1, 0.2, 0.1), CFrame.new(0, stemTop - 0.1, 0.6), C.Dark))
+    local innerMirror = CFrame.lookAt(Vector3.new(0, stemTop - 0.32, 0.6), Vector3.new(DRIVER_X * 0.4, stemTop - 0.32, -3))
+    noShadow(box(ctx, "InnerMirror", Vector3.new(0.62, 0.24, 0.1), innerMirror, C.Dark))
+    noShadow(box(ctx, "InnerMirrorGlass", Vector3.new(0.52, 0.16, 0.04), innerMirror * CFrame.new(0, 0, -0.055),
+        MIRROR_GLASS, Enum.Material.Glass))
+
+    -- Painel: faixa escura entre o volante e o para-brisa, com o velocímetro em cima, atrás do
+    -- volante e um pouco inclinado para o motorista (ponteiro fixo, sem nada atualizando)
+    noShadow(box(ctx, "Dashboard", Vector3.new(WIDTH - 0.8, 0.45, 0.3), CFrame.new(0, beltLine + 0.225, 0.84), C.Dark))
+    local gauge = CFrame.new(DRIVER_X, beltLine + 0.88, 0.85) * CFrame.Angles(math.rad(15), 0, 0)
+    noShadow(cylinder(ctx, "SpeedoHousing", 0.15, 0.6, gauge * ALONG_Z, C.Dark))
+    noShadow(cylinder(ctx, "SpeedoFace", 0.04, 0.48, gauge * CFrame.new(0, 0, -0.08) * ALONG_Z, GAUGE_FACE))
+    noShadow(box(ctx, "SpeedoNeedle", Vector3.new(0.04, 0.2, 0.02),
+        gauge * CFrame.new(0, 0, -0.105) * CFrame.Angles(0, 0, math.rad(-40)) * CFrame.new(0, 0.08, 0), C.Taillight))
+end
+
 function BODIES.jipe(ctx, dims, config, opts)
     local paint, mat = config.color, config.material
     local levels, stage = opts.levels, opts.stage
@@ -275,8 +331,8 @@ function BODIES.jipe(ctx, dims, config, opts)
         for _, z in ipairs({ cabinFront, -1.2, cabinBack }) do
             box(ctx, "Pillar", Vector3.new(0.3, cabinHeight, 0.3), CFrame.new(x, beltLine + cabinHeight / 2, z), paint, mat)
         end
-        box(ctx, "Mirror", Vector3.new(0.5, 0.4, 0.25), CFrame.new(x * 1.12, beltLine + 0.5, cabinFront + 0.2), C.Dark)
     end
+    buildJeepCabinDetails(ctx, beltLine, roofY, radius, armor.hoodPlates)
     box(ctx, "Roof", Vector3.new(WIDTH, 0.3, cabinLength + 0.3), CFrame.new(0, roofY, cabinMid), paint, mat)
     local windshield = box(ctx, "Windshield", Vector3.new(WIDTH - 0.6, cabinHeight - 0.3, 0.12),
         CFrame.new(0, beltLine + cabinHeight / 2 - 0.05, cabinFront + 0.05) * CFrame.Angles(math.rad(-8), 0, 0), C.Glass, Enum.Material.Glass)
