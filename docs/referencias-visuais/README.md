@@ -84,3 +84,6 @@ de Bolhas no lugar da arma real). Não copiar nomes, personagens, artes ou telas
 - `05-base-com-animais-e-renda.png` — base do jogador com os bichos expostos, cada um com a renda por segundo,
   barra com os bichos e dinheiro total com multiplicador. **Não reproduzir:** outros jogadores e as rendas deles
   na tela, chat e voz (regra "sem social").
+- `06-arma-colorida-na-mao-barra-de-bichos.png` — a arma na mão do boneco é colorida e de fantasia (não
+  realista), e a barra de baixo mostra a arma e os bichos com a renda de cada um. Para o nosso Lançador de
+  Bolhas: brinquedo colorido, grande e bem visível na mão.
