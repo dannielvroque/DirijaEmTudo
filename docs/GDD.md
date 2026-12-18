@@ -207,6 +207,16 @@ Conteúdo novo = entrada nova de config (bioma, veículo, obstáculo, upgrade), 
   `05-fase3-ajustes-*`. Critérios do dono para as próximas fases: celular de entrada é o alvo (PC é bônus),
   legibilidade da estrada e dos obstáculos em tela pequena vem antes do cenário, e efeitos de pista curtos e
   satisfatórios, nunca uma nuvem que tapa a visão.
+- **2026-12-18**: fase 3b (efeitos de pista) concluída. Novo `StarterPlayerScripts/DriveEffects.luau`, ligado
+  pelo `RunUI` (Start na largada, Stop no resultado): só no carro do próprio jogador, lê o chão embaixo das rodas
+  traseiras por raycast e emite partículas com taxa proporcional à velocidade, rajada curta ao entrar no material,
+  e desliga parado, no ar ou fora do material. Tudo por dados: `BiomesConfig.DriveEffects` (lama, terra, respingo,
+  poeira, neve) e `terrain.driveEffects` por bioma (Floresta: Mud → lama, Ground → terra, Water → respingo;
+  Deserto: Sand → poeira; Neve: Snow/Glacier → neve). Poças: continuam peças de Glass (a solução mais barata),
+  agora com `CanQuery` e atributo `DriveEffect = "splash"`, que tem prioridade sobre o material. Texturas do
+  próprio Roblox (`SquareParticle.png` para torrões e gotas blocadas, `smoke_main.dds` para poeira). Teto:
+  36 a 40 partículas/s por roda, 2 rodas, vida de 0,3 a 0,6 s (no máximo ~80/s e ~40 vivas por vez).
+  Fotos `06-fase3b-*`.
 
 ## Notas técnicas (aprendidas na implementação)
 

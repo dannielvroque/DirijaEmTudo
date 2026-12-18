@@ -24,6 +24,7 @@ local TrackLayout = require(Shared:WaitForChild("TrackLayout"))
 local Utils = require(Shared:WaitForChild("Utils"))
 
 local UIStyle = require(script.Parent:WaitForChild("UIStyle"))
+local DriveEffects = require(script.Parent:WaitForChild("DriveEffects")) -- lama/respingo nas rodas
 
 local RunUI = {}
 
@@ -316,6 +317,7 @@ function RunUI.Start(info)
         nextCheckpoint = info.nextCheckpoint, hp = 1, maxHp = 1, turboReadyIn = 0, winchLeft = 0,
     })
     showBanner("VAI!", C.Green)
+    DriveEffects.Start()
 end
 
 function RunUI.UpdateProgress(p)
@@ -355,6 +357,7 @@ end
 
 function RunUI.ShowResults(results)
     active = false
+    DriveEffects.Stop()
     ui.hud.Visible = false
     if spinConnection then
         spinConnection:Disconnect()
@@ -376,6 +379,7 @@ end
 
 function RunUI.Hide()
     active = false
+    DriveEffects.Stop()
     ui.hud.Visible = false
     ui.card.Visible = false
     clearCoins()

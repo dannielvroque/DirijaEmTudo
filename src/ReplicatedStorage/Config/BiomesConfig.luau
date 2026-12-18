@@ -55,7 +55,7 @@ BiomesConfig.Biomes = {
                 grass = { material = Enum.Material.Grass, color = Color3.fromRGB(90, 148, 54) },
                 grassDark = { material = Enum.Material.LeafyGrass, color = Color3.fromRGB(70, 128, 46) },
                 cliff = { material = Enum.Material.Sandstone, color = Color3.fromRGB(124, 102, 78) }, -- barrancos
-                rock = { material = Enum.Material.Limestone, color = Color3.fromRGB(150, 138, 120) }, -- paredões e topos (Rock refletia o céu e saía lilás)
+                rock = { material = Enum.Material.Limestone, color = Color3.fromRGB(128, 116, 100) }, -- paredões e topos (Rock refletia o céu e saía lilás)
                 mud = { material = Enum.Material.Mud, color = Color3.fromRGB(72, 47, 28) },           -- lama (obstáculo)
             },
 
@@ -63,6 +63,13 @@ BiomesConfig.Biomes = {
             hills = {
                 height = 16,          -- colinas perto da pista
                 mountainHeight = 120, -- montanhas ao fundo
+            },
+
+            -- Efeito das rodas por material do chão (nome do Enum.Material → efeito em BiomesConfig.DriveEffects)
+            driveEffects = {
+                Mud = "mud",       -- lama, trechos escuros e marcas de pneu
+                Ground = "dirt",   -- terra seca: pouquinho de poeira
+                Water = "splash",  -- água de terreno (rio)
             },
         },
 
@@ -141,6 +148,7 @@ BiomesConfig.Biomes = {
             baseColor = Color3.fromRGB(237, 201, 126),
             material = Enum.Material.Sand,
             ambientColor = Color3.fromRGB(255, 200, 100),
+            driveEffects = { Sand = "dust", Sandstone = "dust", Water = "splash" },
         },
 
         generation = {
@@ -196,6 +204,7 @@ BiomesConfig.Biomes = {
             baseColor = Color3.fromRGB(220, 230, 240),
             material = Enum.Material.Glacier,
             ambientColor = Color3.fromRGB(180, 200, 230),
+            driveEffects = { Snow = "snow", Glacier = "snow", Water = "splash" },
         },
 
         generation = {
@@ -358,6 +367,103 @@ BiomesConfig.Events = {
 -- Etapa 1 (validar a diversão): só a Floresta. Deserto e Neve entram na etapa 2.
 BiomesConfig.Track = {
     { biome = "floresta", length = 1500 },
+}
+
+-- ==================== EFEITOS DE PISTA ====================
+-- Partículas das rodas traseiras do carro do próprio jogador (só no cliente, StarterPlayerScripts/DriveEffects).
+-- Cada bioma diz qual efeito sai de cada material (terrain.driveEffects); uma peça pode forçar um efeito
+-- com o atributo DriveEffect (ex.: poças). Efeito novo = entrada nova aqui, sem mudar código.
+--   ratePerSpeed: partículas/s por stud/s de velocidade, por roda (limitado a maxRate)
+--   minSpeed: abaixo disso não emite; burst: rajada ao entrar no material
+--   Texturas do próprio Roblox (rbxasset://textures/particles/...)
+local SQUARE = "rbxasset://textures/particles/SquareParticle.png"
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+
+BiomesConfig.DriveEffects = {
+    -- Torrões de lama blocados voando para trás e caindo
+    mud = {
+        texture = SQUARE,
+        colors = { Color3.fromRGB(92, 60, 36), Color3.fromRGB(60, 40, 24) },
+        size = { 1.1, 0.5 },
+        lifetime = { 0.35, 0.6 },
+        speed = { 10, 18 },
+        spread = 28,
+        tilt = 35,                               -- graus para trás a partir da vertical
+        acceleration = Vector3.new(0, -60, 0),
+        drag = 1,
+        rotSpeed = { -260, 260 },
+        ratePerSpeed = 1.8,
+        maxRate = 36,
+        minSpeed = 4,
+        burst = 14,
+    },
+    -- Terra seca: só um sopro baixo e transparente, para não tapar a visão
+    dirt = {
+        texture = SMOKE,
+        colors = { Color3.fromRGB(176, 136, 96), Color3.fromRGB(150, 116, 82) },
+        size = { 0.8, 2.4 },
+        transparency = { 0.55, 1 },
+        lifetime = { 0.35, 0.55 },
+        speed = { 2, 4 },
+        spread = 30,
+        tilt = 60,
+        acceleration = Vector3.new(0, 1, 0),
+        drag = 3,
+        ratePerSpeed = 0.25,
+        maxRate = 7,
+        minSpeed = 8,
+    },
+    -- Respingo de água: gotas claras subindo e caindo, com rajada ao entrar na poça
+    splash = {
+        texture = SQUARE,
+        colors = { Color3.fromRGB(220, 240, 255), Color3.fromRGB(140, 195, 240) },
+        size = { 0.9, 0.35 },
+        transparency = { 0.15, 0.6 },
+        lifetime = { 0.3, 0.5 },
+        speed = { 11, 18 },
+        spread = 45,
+        tilt = 20,
+        acceleration = Vector3.new(0, -70, 0),
+        drag = 1,
+        lightEmission = 0.3,
+        ratePerSpeed = 2,
+        maxRate = 40,
+        minSpeed = 3,
+        burst = 20,
+    },
+    -- Deserto: poeira de areia (etapa 2)
+    dust = {
+        texture = SMOKE,
+        colors = { Color3.fromRGB(240, 214, 160), Color3.fromRGB(220, 190, 135) },
+        size = { 1, 3.2 },
+        transparency = { 0.45, 1 },
+        lifetime = { 0.4, 0.7 },
+        speed = { 3, 6 },
+        spread = 35,
+        tilt = 55,
+        acceleration = Vector3.new(0, 1.5, 0),
+        drag = 3,
+        ratePerSpeed = 0.5,
+        maxRate = 14,
+        minSpeed = 6,
+    },
+    -- Neve: spray branco blocado (etapa 2)
+    snow = {
+        texture = SQUARE,
+        colors = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(215, 230, 245) },
+        size = { 0.9, 0.4 },
+        transparency = { 0.05, 0.5 },
+        lifetime = { 0.35, 0.6 },
+        speed = { 8, 13 },
+        spread = 30,
+        tilt = 35,
+        acceleration = Vector3.new(0, -40, 0),
+        drag = 1.5,
+        ratePerSpeed = 1,
+        maxRate = 30,
+        minSpeed = 4,
+        burst = 8,
+    },
 }
 
 -- Próximo bioma anunciado no fim da pista ("em breve")

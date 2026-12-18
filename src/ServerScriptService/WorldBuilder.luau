@@ -662,9 +662,12 @@ end
 function OBSTACLES.puddle(root, item, surfaceY)
     local pos = TrackLayout.ToWorld(item.distance, item.x)
     local puddle = part(root, "Puddle", Vector3.new(0.1, item.radius * 2, item.radius * 1.4 * 2), CFrame.new(pos.X, surfaceY + 0.05, pos.Z) * VERTICAL,
-        C.Water, Enum.Material.Glass, { shape = Enum.PartType.Cylinder, noShadow = true })
+        C.Water, Enum.Material.Glass, { shape = Enum.PartType.Cylinder, noShadow = true, query = true })
     puddle.Transparency = 0.25
     puddle.Reflectance = 0.2
+    -- O DriveEffects (cliente) lê o chão por raycast: a poça é atravessável (CanCollide = false),
+    -- mas aparece no raycast e força o respingo de água
+    puddle:SetAttribute("DriveEffect", "splash")
 end
 
 local function buildTrack()
