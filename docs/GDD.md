@@ -239,7 +239,7 @@ raridade ou variante dos bichos; a sorte vem só de jogar (distância, upgrades,
 Robux ligado a esses sistemas, sem tocar em sorteio: cercado maior, bicho exclusivo com chance fixa e
 visível (comprado direto, não sorteado), 2x moedas, enfeites do cercado.
 
-## Ideia do dono em avaliação: mapa aberto (2026-12-18)
+## Mapa aberto (ideia do dono, feito na Floresta em 2026-12-18)
 
 "Dirija em tudo": tirar as cercas e deixar a área toda andável, com o limite nas montanhas ou num rio.
 O jogador continua indo para a frente (a distância conta só o avanço), e as moedas, obstáculos e bichos se
@@ -250,6 +250,27 @@ espalham pela área. Proposta do Claude:
 - Distância = maior avanço na direção da pista (voltar não conta); combustível já limita passear à toa
 - Moedas, obstáculos e bichos continuam data-driven (TrackLayout/BiomesConfig) e validados no servidor
 - Cuidados: desempenho no celular (mais área visível), subidas que capotam, guincho levando para a estrada
+
+**O que foi feito (2026-12-18):**
+- **Estrada com curvas, subidas e descidas**: a linha central é dado (`BiomesConfig.Route`, um ponto a cada
+  125 studs, spline Catmull-Rom). Raio mínimo de curva ~140 studs, inclinação máxima ~8° na estrada; a ponte
+  fica num trecho reto e plano. `TrackLayout.ToWorld(distância, lateral)` segue a curva e já devolve o chão
+  (estrada ou relevo); `Frame`/`FlatFrame` dão o referencial da estrada; `Project(posição)` devolve distância
+  e lateral. Moedas, obstáculos, arcos, ponte, placas e cenário usam isso sem caso especial.
+- **Corredor aberto** de ~170 a 230 studs de largura (`terrain.corridor`), sem cercas contínuas (só enfeite na
+  largada e na ponte, `fenceSegments`), limitado por **paredões** com um pé de rampa curto e parede íngreme
+  (`Shared/TerrainShape`, mesma conta no servidor e no cliente). Fora da estrada o campo ondula de leve.
+- **Rio** atravessando o vale na ponte, com **vau raso** (lateral 55) como atalho fora da estrada: 1,4 stud de
+  água, o jipe passa espirrando sem afundar.
+- **Fora da estrada** (`offroad` no BiomesConfig, sorteio próprio): grupos de moedas (93), obstáculos (25:
+  pedras, troncos, lama afundada no terreno) e 20 `animalSpots` (perto/longe, ainda sem bichos). Árvores do
+  campo com tronco sólido (só o tronco colide). Trilha de moedas e obstáculos da estrada não mudaram.
+- **RunManager**: distância = maior avanço pela estrada (`Project`; ré não soma, teleporte não rende metros);
+  moedas, lama e queda usam `Project`; moedas não contam num quadro em que o carro "pulou" mais do que anda
+  (anti-teleporte); **guincho** procura chão plano, sem água e sem obstáculo perto de onde o carro estava
+  (raycast + caixa livre) e só se não achar volta para a estrada. Física do carro não foi mexida.
+- **DriveEffects**: efeito de grama no campo (`Grass`/`LeafyGrass` → `grass`); raio sai 3 studs acima da
+  roda para achar a água do vau.
 
 ## Planejado para quando o projeto estiver mais maduro
 
@@ -365,6 +386,23 @@ espalham pela área. Proposta do Claude:
 - **2026-12-18**: dono aprovou a 2ª rodada da garagem (todo nível muda o jipe, estágios marcantes, comemoração
   na compra, layout de celular, chat desligado). Decisão: pneu maior **não** deixa o jipe mais rápido; a
   velocidade vem só do Motor (o giro das rodas é compensado pelo raio do pneu).
+- **2026-12-18**: **mapa aberto na Floresta** feito (ideia do dono + complemento "a estrada pode fazer curvas,
+  subidas, descidas, atravessando o rio, mas foco no desempenho"). Ver a seção "Mapa aberto". Testado no
+  Studio: o jipe nível 1 e o jipe no máximo (pneu de raio 2,45) não sobem o paredão (no máximo 8 studs além da
+  borda, no pé de rampa); batendo de frente a toda velocidade o jipe pode capotar no pé do paredão e o guincho
+  resolve; moedas fora da estrada são coletadas; guincho fora da estrada devolve de pé perto (desviando de
+  pedra); distância não sobe dando ré (446 → 446); descida do morro e ponte com o jipe nível 1 sem capotar
+  (lateral máx. 3 studs, ponte com 1° de inclinação); vau atravessado com respingo (34/s). Desempenho (Studio,
+  PC): peças na Track 1.913 → 1.523; peças no Workspace 2.011 → 1.621; instâncias no cliente 3.872 → 3.163;
+  memória gráfica do terreno 69,5 → 69,8 MB (horizonte reduzido de ±452 para ±384 para não crescer); voxels
+  4,3 → 3,2 MB; 60 FPS em todas as vistas, também na qualidade gráfica 1; nenhuma luz nova; partículas só no
+  carro local (máx. ~80/s). **Grama animada (`Terrain.Decoration`) continua ligada**: na qualidade gráfica 1 a
+  GPU gasta o mesmo com ela ligada ou desligada (o Roblox já não desenha a grama em gráficos baixos); no PC em
+  qualidade alta custa ~0,2 ms. **StreamingEnabled continua desligado**: testado com raio padrão, stream out
+  oportunista e modelos "Improved", reduziu a memória gráfica do terreno de 79 para 48 MB e a Track no cliente
+  (na garagem) de 1.523 para 722 peças, moedas e chão embaixo do carro apareceram, mas a câmera do Roblox
+  parou de acompanhar o jipe (ficou na largada) — risco grande; reavaliar junto com a câmera nova (CarCamera).
+  Fotos `10-mapa-aberto-*` (antes/depois do ponto fixo, vistas do alto, ponte e vau, quadros do vídeo da curva).
 
 ## Notas técnicas (aprendidas na implementação)
 
@@ -414,6 +452,17 @@ espalham pela área. Proposta do Claude:
   Deixe uns 3 studs de folga.
 - `Workspace.ExpandedTerrain = Enabled` continua no `default.project.json`, mas as cores próprias dos slots ainda
   não aparecem; a cor de reserva por material base segue valendo.
+- **Lateral positivo = +X do mundo no começo da pista = ESQUERDA de quem dirige para +Z** (no Roblox, olhando
+  para +Z, o +X fica à esquerda). Com a física nova do jipe, `DebugSteer` positivo vira para a direita do
+  motorista: num controle de teste que mira um ponto da estrada, use `steer = -erro` com o erro medido no
+  vetor `Vector3.yAxis:Cross(frente)`.
+- Terreno: a superfície do **sólido** fica ~2 studs acima do nível de preenchimento (célula cheia de −4 a 0 →
+  chão em 2), mas a superfície da **água** fica exatamente no nível do líquido. Um vau com fundo "1,4 abaixo da
+  água" na conta do sólido sai seco; desconte os 2 studs.
+- `TerrainShape` (Shared) é a fonte da altura do chão fora da estrada para servidor e cliente (moedas, cenário,
+  guincho). Rios e lamas são recortados só no WorldBuilder.
+- No Studio, disparar `StartRun` logo depois do Play (antes de a garagem terminar de abrir) pode deixar a câmera
+  presa em Scriptable na garagem; pelo botão JOGAR não acontece.
 - Teste de direção automático: o `DebugSteer` com controle proporcional não segura o carro em linha reta (ele
   puxa para um lado e capota na cerca). Para fotografar efeitos, a física do carro é do cliente: dá para fixar
   x e velocidade no cliente por quadro (só em teste). Teleportar o carro no meio da corrida não serve.
