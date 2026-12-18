@@ -1020,6 +1020,9 @@ function CarFactory.Build(vehicleId, levels, options)
     local seatSpot = Instance.new("Attachment")
     seatSpot.Name = "SeatSpot"
     seatSpot.CFrame = chassis.CFrame:ToObjectSpace(mounts.seat)
+    -- A carroceria sobe mais que o chassi com a suspensão (lift x physLift) e o banco segue o chassi:
+    -- a câmera interna soma essa diferença para os olhos não ficarem abaixo do painel (CarCamera)
+    seatSpot:SetAttribute("EyeLift", dims.lift - dims.physLift)
     seatSpot.Parent = chassis
 
     if isJeep then

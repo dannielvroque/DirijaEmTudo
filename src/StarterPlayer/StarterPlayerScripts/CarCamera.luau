@@ -114,8 +114,10 @@ local function eyeOffset(s)
             headPos = measured
         end
     end
-    local eye = headPos + EYE_FROM_HEAD
-    return Vector3.new(eye.X, math.clamp(eye.Y, seatPos.Y + MIN_EYE_HEIGHT, seatPos.Y + MAX_EYE_HEIGHT), eye.Z)
+    -- Suspensão alta: a carroceria (painel, capô) sobe mais que o banco; os olhos sobem junto
+    local lift = s.seatSpot:GetAttribute("EyeLift") or 0
+    local eye = headPos + EYE_FROM_HEAD + Vector3.new(0, lift, 0)
+    return Vector3.new(eye.X, math.clamp(eye.Y, seatPos.Y + lift + MIN_EYE_HEIGHT, seatPos.Y + lift + MAX_EYE_HEIGHT), eye.Z)
 end
 
 local function angleDelta(target, current)
