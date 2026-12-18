@@ -239,6 +239,10 @@ Ideia do dono: "tu vai andar com o carro e vai ver que apareceu algum bicho".
   por segundo conforme a espécie (classe), a raridade e a variante. O passeio de jipe é o caminho até os
   bichos. Decisão do coordenador, **aprovada pelo dono**: o checkpoint e a distância continuam dando um
   prêmio pequeno no fim da viagem, para o jogador sem bichos não ficar travado no começo.
+- **2026-12-18 (dono) — dinheiro em vez de moedas:** "Vamos trocar moedas por dinheiro mesmo, aquela notinha de
+  dinheiro que todos os jogos usam." A moeda do jogo passa a ser **dinheiro**: ícone de nota verde e o
+  símbolo **$** nos valores (ex.: $1.250, +$12/s). Os textos "moedas" viram "dinheiro" ou "$". Por dentro, o
+  campo salvo continua `coins` (renomear quebraria os saves e não muda nada para o jogador).
 
 ### 2. Nova Viagem (rebirth)
 Ao chegar a um marco, o jogador pode recomeçar os upgrades em troca de um **multiplicador permanente** de
