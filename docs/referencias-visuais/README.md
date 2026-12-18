@@ -69,3 +69,30 @@ Também na referência: **Bagageiro** (capacidade de carga) e **Snorkel** (atrav
 - Traseira: estepe na porta e lanternas quadradas vermelhas
 
 **Fora do escopo da regra "sem social" (não reproduzir):** lista de outros jogadores na corrida.
+
+## caca-referencia/ — jogo de caça a animais que o dono mostrou (2026-12-18)
+
+Referência de **mecânica**, não de visual: o nosso jogo mantém a identidade própria (jipe, biomas, Lançador
+de Bolhas no lugar da arma real). Não copiar nomes, personagens, artes ou telas desse jogo.
+
+- `01-tela-captura-nome-raridade-renda.png` — tela de captura: nome do bicho, raridade, tamanho, renda "+$/s",
+  opção de vender e "toque para continuar".
+- `02-captura-chance-1-em-12-tamanho.png` — destaque da chance do bicho ("1 em 12") e do tamanho (GRANDE).
+- `03-sorteio-sorte-dados.png` — animação de sorteio antes da revelação, com o multiplicador de sorte à vista.
+- `04-mira-luneta-botao-fogo.png` — mira de luneta com zoom, raridade do bicho na mira, botão FOGO grande e
+  alcance máximo.
+- `05-base-com-animais-e-renda.png` — base do jogador com os bichos expostos, cada um com a renda por segundo,
+  barra com os bichos e dinheiro total com multiplicador. **Não reproduzir:** outros jogadores e as rendas deles
+  na tela, chat e voz (regra "sem social").
+- `06-arma-colorida-na-mao-barra-de-bichos.png` — a arma na mão do boneco é colorida e de fantasia (não
+  realista), e a barra de baixo mostra a arma e os bichos com a renda de cada um. Para o nosso Lançador de
+  Bolhas: brinquedo colorido, grande e bem visível na mão.
+- `07-boneco-segurando-arma-com-duas-maos.png` — o boneco segura a arma com as duas mãos, apoiada no ombro e
+  mirando para a frente (dono: "precisamos pôr a arma na mão do boneco"). O nosso Lançador de Bolhas deve ser
+  segurado assim, a pé.
+
+## 12-croqui-bases-e-inicio-da-rua.jpg — desenho do dono (2026-12-18)
+
+Planta do começo do mapa: **5 bases (cercadinhos) em fila**, uma ao lado da outra, todas de frente para um
+**pátio em funil ("início da rua")** que afunila até a **linha vermelha = largada**. Dali sai a rua que vai para a
+Floresta e depois para os outros biomas. Sem praça central.

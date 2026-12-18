@@ -243,6 +243,21 @@ Ideia do dono: "tu vai andar com o carro e vai ver que apareceu algum bicho".
   dinheiro que todos os jogos usam." A moeda do jogo passa a ser **dinheiro**: ícone de nota verde e o
   símbolo **$** nos valores (ex.: $1.250, +$12/s). Os textos "moedas" viram "dinheiro" ou "$". Por dentro, o
   campo salvo continua `coins` (renomear quebraria os saves e não muda nada para o jogador).
+- **2026-12-18 (dono) — referência de caça:** o dono mostrou um jogo de caçar animais com arma ("na base tem
+  todos os animais ali, então é algo parecido com aquilo ali que eu quero fazer. Daí tem a mira e aí tem o tiro.
+  E olha como é que é a tela de captura"). Fotos em `docs/referencias-visuais/caca-referencia/`. O que entra
+  no nosso jogo, com visual próprio:
+  - **Mira com zoom (luneta)** do Lançador de Bolhas, com botão grande de atirar e a raridade do bicho na mira.
+  - **Tela de captura:** sorteio rápido com a sorte atual à vista, depois o bicho girando com nome, raridade,
+    variante, **tamanho**, chance ("1 em N") e renda "+$X/s", e o aviso "toque para continuar".
+  - **Tamanho do bicho** (ex.: Pequeno, Normal, Grande, Gigante, Colossal) como mais um multiplicador da renda,
+    sorteado no servidor, com as chances à vista.
+  - **Base/cercado com todos os bichos expostos**, cada um com a renda por segundo em cima.
+  - Fica de fora: ver outros jogadores e as rendas deles (regra "sem social"), arma realista e vender sorte.
+  - Dono, sobre a base: "Aqui é a base onde fica os cercadinhos com os bichos capturados. Vê que eles não têm
+    um tamanho igual, então eles podem ser gigante, pode ser pequeno, e cada um rende dinheiro por segundo."
+    Ou seja: na garagem, **cada bicho fica no seu cercadinho**, exposto no tamanho sorteado (um Colossal é
+    visivelmente enorme), com placa da renda por segundo. Próxima fase depois da captura.
 
 ### 2. Nova Viagem (rebirth)
 Ao chegar a um marco, o jogador pode recomeçar os upgrades em troca de um **multiplicador permanente** de
@@ -320,6 +335,33 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
     permitida" (atualizar `CLAUDE.md` junto)
   - Mudança técnica: hoje o carro da garagem é só do cliente; no pátio, os carros passam a ser do servidor
     (visíveis para todos)
+  - **2026-12-18 (dono) — vira a base com cercadinhos e entra antes:** "Essa base com cercadinhos pode ser no
+    mesmo estilo das fotos que mandei de referência, e precisamos ter mais uns 3 ou mais jogadores juntos, para
+    ter aquela competição." Ou seja: servidor com vários jogadores (4 a 6). Cada um tem a **sua base** lado a
+    lado com as dos outros: jipe + cercadinhos com os bichos no tamanho sorteado + placa com nome e renda total
+    "$/s". Ranking do servidor por renda. Estilo blocado e colorido como nas fotos (visual nosso). Continua sem
+    chat, voz, troca, roubo ou disputa direta; carros não colidem. A regra "sem social" passa a valer como
+    "sem interação direta; exibição passiva permitida" (CLAUDE.md atualizado).
+  - **2026-12-18 (dono) — planta das bases (croqui `docs/referencias-visuais/12-croqui-bases-e-inicio-da-rua.jpg`):**
+    "Nada de praça central. [...] 5 quadradinhos com um X dentro, cada quadradinho com X seria um cercadinho. Aí
+    teria um pedacinho de rua ali. E a partir daquela linha vermelha seria a nossa largada. Então vai ter o início
+    da rua ali que vai para a floresta, que vai para os outros biomas." Ou seja: **5 jogadores por servidor**, 5
+    bases em fila lado a lado, todas viradas para um pátio em funil (o "início da rua") que afunila até a
+    **largada**; a rua segue para a Floresta e os próximos biomas. Cada jogador sai da própria base, passa pelo
+    funil e cruza a largada.
+  - **2026-12-18 (dono) — sai a garagem:** "Eu acho que a gente nem precisaria ter uma garagem. Então eu vou ter
+    o cercadinho com os bichinhos ali dentro que foram capturados. E o Jeep vai ficar parado na frente do
+    cercadinho, ali onde tem aquela rua que vai afunilar. A gente pode remover a garagem, tudo que faz parte da
+    garagem. E os itens para fazer upgrade no carro, a gente pode ter um botão na tela, como se fosse um
+    botãozinho de lojinha. E ali aparece a opção de carro e fazer upgrade no carro. [...] Aí a gente vai ter bem
+    menos código, bem menos coisas para cuidar."
+    - Cada base = **cercadinho com os bichos** + **jipe estacionado na frente**, virado para o funil.
+    - **Remover a garagem inteira** (prédio, plataforma giratória, estações de upgrade, câmera da garagem e o
+      código ligado só a ela).
+    - **Botão "Loja" na tela** (como o das referências) abre um painel com o jipe, os upgrades e as cores. A
+      evolução visual do jipe continua: aparece no jipe estacionado na base.
+    - Decisão minha (coordenador): ao abrir a Loja, a câmera vai para o **jipe real estacionado** (mais leve que
+      uma cópia do jipe numa janela) e cada compra aparece nele na hora.
 
 ## Decisões registradas
 

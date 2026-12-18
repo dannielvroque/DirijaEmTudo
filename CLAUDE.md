@@ -72,7 +72,7 @@ src/
 2. **Segurança** — moedas/compras/desbloqueios SOMENTE no servidor
 3. **Performance** — poucos modelos bem feitos e reutilizáveis; StreamingEnabled
 4. **Cross-platform** — UI deve funcionar em PC, celular, tablet e console
-5. **Sem social** — zero chat, zero voz, zero interação entre jogadores (carros não colidem entre si)
+5. **Sem interação direta** — zero chat, zero voz, sem troca/roubo/disputa direta; carros não colidem. Exibição passiva permitida: bases dos outros jogadores lado a lado e ranking de renda do servidor (dono, 2026-12-18)
 6. **Data-driven** — conteúdo novo = entrada nova na config, sem mudar código
 7. **Visual** — Roblox low-poly/blocado, cores vivas; só peças, terreno e assets do Roblox
 
