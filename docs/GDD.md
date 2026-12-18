@@ -349,6 +349,19 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
     bases em fila lado a lado, todas viradas para um pátio em funil (o "início da rua") que afunila até a
     **largada**; a rua segue para a Floresta e os próximos biomas. Cada jogador sai da própria base, passa pelo
     funil e cruza a largada.
+  - **2026-12-18 (dono) — sai a garagem:** "Eu acho que a gente nem precisaria ter uma garagem. Então eu vou ter
+    o cercadinho com os bichinhos ali dentro que foram capturados. E o Jeep vai ficar parado na frente do
+    cercadinho, ali onde tem aquela rua que vai afunilar. A gente pode remover a garagem, tudo que faz parte da
+    garagem. E os itens para fazer upgrade no carro, a gente pode ter um botão na tela, como se fosse um
+    botãozinho de lojinha. E ali aparece a opção de carro e fazer upgrade no carro. [...] Aí a gente vai ter bem
+    menos código, bem menos coisas para cuidar."
+    - Cada base = **cercadinho com os bichos** + **jipe estacionado na frente**, virado para o funil.
+    - **Remover a garagem inteira** (prédio, plataforma giratória, estações de upgrade, câmera da garagem e o
+      código ligado só a ela).
+    - **Botão "Loja" na tela** (como o das referências) abre um painel com o jipe, os upgrades e as cores. A
+      evolução visual do jipe continua: aparece no jipe estacionado na base.
+    - Decisão minha (coordenador): ao abrir a Loja, a câmera vai para o **jipe real estacionado** (mais leve que
+      uma cópia do jipe numa janela) e cada compra aparece nele na hora.
 
 ## Decisões registradas
 
