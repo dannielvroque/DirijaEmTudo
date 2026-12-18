@@ -89,8 +89,12 @@ end
 -- Refaz os bichos de um cercado com o "Display" do servidor
 local function buildPen(pen)
     local raw = pen.plot:GetAttribute("Display") or "[]"
-    if raw == pen.key then return end
-    pen.key = raw
+    -- Etiquetas "$X/s" só nos bichos da própria base: as das vizinhas embolavam no fundo (Loja);
+    -- dos outros basta a placa com a renda total
+    local mine = pen.plot:GetAttribute("OwnerId") == localPlayer.UserId
+    local key = raw .. (mine and "|meu" or "")
+    if key == pen.key then return end
+    pen.key = key
     clearPen(pen)
     pen.frame = pen.plot:GetAttribute("PenCFrame")
     pen.size = pen.plot:GetAttribute("PenSize") or BasesConfig.Pen.size
@@ -111,9 +115,11 @@ local function buildPen(pen)
                 facing = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)).Unit,
                 target = nil, waitUntil = os.clock() + rng:NextNumber(0, IDLE[2]), phase = 0,
             }
-            local tag = label(entry)
-            tag.Adornee = parts[1]
-            tag.Parent = model
+            if mine then
+                local tag = label(entry)
+                tag.Adornee = parts[1]
+                tag.Parent = model
+            end
             placeAnimal(pen, animal)
             model.Parent = pen.mode ~= "hidden" and folder or nil
             table.insert(pen.animals, animal)
@@ -269,7 +275,10 @@ local function watchPlot(plot)
     plot:GetAttributeChangedSignal("Display"):Connect(function()
         buildPen(pen)
     end)
-    plot:GetAttributeChangedSignal("OwnerId"):Connect(refreshPrompt)
+    plot:GetAttributeChangedSignal("OwnerId"):Connect(function()
+        buildPen(pen) -- etiquetas só na própria base
+        refreshPrompt()
+    end)
     plot.ChildAdded:Connect(function(child)
         if child.Name == "Jeep" then task.defer(refreshPrompt) end
     end)

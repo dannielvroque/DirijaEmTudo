@@ -829,6 +829,78 @@ local function buildFunnel(root, surfaceY)
     end
     -- Faixa de largada pintada no chão do funil (a linha vermelha do croqui é o arco LARGADA)
     part(model, "StartStripe", Vector3.new(TrackLayout.ROAD_WIDTH, 0.12, 1.6), plazaFrame(-0.8, 0, surfaceY) * CFrame.new(0, 0.06, 0), C.White, nil, { noShadow = true })
+
+    -- Enfeites (o funil era um terrão vazio): trilha de pedras claras no meio, das bases até a
+    -- largada; flores junto às cercas; bandeirinhas nas bordas. Tudo sem colisão nem sombra (~60 peças)
+    local decor = Instance.new("Model")
+    decor.Name = "FunnelDecor"
+    decor.Parent = model
+    local rng = Random.new(1207)
+    for d = BasesConfig.RowFront + 8, -6, 7 do
+        part(decor, "PathStone", Vector3.new(3.2, 0.14, 2.2), plazaFrame(d, rng:NextNumber(-0.6, 0.6), surfaceY) * CFrame.new(0, 0.07, 0) * CFrame.Angles(0, rng:NextNumber(-0.3, 0.3), 0),
+            Color3.fromRGB(214, 200, 170), Enum.Material.Slate, { noShadow = true })
+    end
+    local FLOWERS = { Color3.fromRGB(255, 90, 120), Color3.fromRGB(255, 210, 60), Color3.fromRGB(245, 245, 250), Color3.fromRGB(170, 110, 255) }
+    local BUNTING = { C.Red, C.Yellow, Color3.fromRGB(60, 160, 255), Color3.fromRGB(80, 200, 90) }
+    for _, side in ipairs({ -1, 1 }) do
+        for i = 1, 6 do
+            local d = BasesConfig.RowFront * (i - 0.5) / 6
+            local inner = side * (BasesConfig.FunnelHalf(d) - 2.5)
+            for k = 1, 3 do
+                part(decor, "Flower", Vector3.new(1.1, 1.1, 1.1), plazaFrame(d + rng:NextNumber(-1.5, 1.5), inner + rng:NextNumber(-1, 1), surfaceY) * CFrame.new(0, 0.4 + k * 0.05, 0),
+                    FLOWERS[rng:NextInteger(1, #FLOWERS)], Enum.Material.SmoothPlastic, { noShadow = true })
+            end
+            if i % 2 == 0 then
+                local pole = plazaFrame(d, side * (BasesConfig.FunnelHalf(d) - 0.8), surfaceY)
+                part(decor, "FlagPole", Vector3.new(0.45, 10, 0.45), pole * CFrame.new(0, 5, 0), C.White, nil, { noShadow = true })
+                part(decor, "Flag", Vector3.new(0.15, 2.4, 3.6), pole * CFrame.new(0, 8.6, 1.8), BUNTING[(i / 2 + (side > 0 and 1 or 0)) % #BUNTING + 1], Enum.Material.Fabric, { noShadow = true })
+            end
+        end
+    end
+
+    -- Placa de ranking do servidor (pedido do dono): lado direito do funil para quem olha da base
+    -- para a largada (lateral negativa = direita do motorista). A frente (−Z) olha para as bases.
+    -- O servidor só monta a placa; o BaseUI (cliente) escreve os nomes e rendas, como no ranking da tela.
+    local rd = BasesConfig.RowFront * 0.62
+    local rankFrame = plazaFrame(rd, -(BasesConfig.FunnelHalf(rd) - 7), surfaceY) * CFrame.Angles(0, math.rad(-20), 0)
+    local rankModel = Instance.new("Model")
+    rankModel.Name = "RankingBoard"
+    rankModel.Parent = model
+    -- Grande: é lida de dentro das bases, a ~60 studs
+    for _, x in ipairs({ -10.5, 10.5 }) do
+        part(rankModel, "Post", Vector3.new(1, 19, 1), rankFrame * CFrame.new(x, 9.5, 0.5), C.WoodDark, Enum.Material.WoodPlanks, { collide = true })
+    end
+    local board = part(rankModel, "Board", Vector3.new(22, 13, 0.6), rankFrame * CFrame.new(0, 11.5, 0), C.Dark, nil, { collide = true })
+    part(rankModel, "Roof", Vector3.new(23.5, 0.7, 1.8), rankFrame * CFrame.new(0, 18.4, 0.2), C.Yellow, nil, {})
+    local gui = Instance.new("SurfaceGui")
+    gui.Name = "Ranking"
+    gui.Face = Enum.NormalId.Front
+    gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+    gui.PixelsPerStud = 24
+    gui.LightInfluence = 0
+    gui.MaxDistance = BasesConfig.SignMaxDistance
+    gui.Parent = board
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0, 4)
+    layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Parent = gui
+    for i = 0, BasesConfig.Count do
+        local label = Instance.new("TextLabel")
+        label.Name = i == 0 and "Title" or ("Row" .. i)
+        label.LayoutOrder = i
+        label.BackgroundTransparency = 1
+        label.Size = UDim2.new(0.94, 0, i == 0 and 0.2 or 0.13, 0)
+        label.Text = i == 0 and "RANKING  $/s" or ""
+        label.TextScaled = true
+        label.Font = Enum.Font.FredokaOne
+        label.TextColor3 = i == 0 and C.Yellow or C.White
+        label.TextXAlignment = i == 0 and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
+        label.Parent = gui
+        local stroke = Instance.new("UIStroke")
+        stroke.Thickness = 3
+        stroke.Parent = label
+    end
 end
 
 -- Um lote de base (sem dono): chão, faixa colorida, cercadinho, placa, vaga e ponto de nascer.

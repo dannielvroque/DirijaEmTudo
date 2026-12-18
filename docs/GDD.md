@@ -362,6 +362,11 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
       evolução visual do jipe continua: aparece no jipe estacionado na base.
     - Decisão minha (coordenador): ao abrir a Loja, a câmera vai para o **jipe real estacionado** (mais leve que
       uma cópia do jipe numa janela) e cada compra aparece nele na hora.
+  - **2026-12-18 (dono) — fase das bases aprovada**, com: etiquetas "$X/s" só nos bichos da própria base (as das
+    vizinhas embolavam; dos outros fica a placa com a renda total), enfeites no funil (trilha de pedras até a
+    largada, flores e bandeirinhas) e, pedido do dono, uma **placa de ranking** física no lado direito do funil
+    (além do ranking na tela). Colossal pode passar por cima da cerca do cercado (fica assim). Pendente do dono:
+    Game Settings > Places > Server Size = 5.
 
 ## Decisões registradas
 

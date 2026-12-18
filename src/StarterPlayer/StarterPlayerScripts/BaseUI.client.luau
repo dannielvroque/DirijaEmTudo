@@ -246,6 +246,20 @@ local function refreshRanking()
         row.name.TextColor3 = (entry and entry.me) and C.Gold or C.Text
         row.value.Text = entry and Utils.FormatIncome(entry.income) or ""
     end
+    -- Placa de ranking no funil (WorldBuilder monta, aqui só escreve)
+    local track = Workspace:FindFirstChild("Track")
+    local board = track and track:FindFirstChild("RankingBoard", true)
+    local gui = board and board:FindFirstChild("Ranking", true)
+    if gui then
+        for i = 1, 5 do
+            local label = gui:FindFirstChild("Row" .. i)
+            local entry = entries[i]
+            if label then
+                label.Text = entry and string.format("%d. %s   %s", i, entry.name, Utils.FormatIncome(entry.income)) or ""
+                label.TextColor3 = (entry and entry.me) and C.Gold or C.Text
+            end
+        end
+    end
 end
 
 -- ==================== LOJA ====================
