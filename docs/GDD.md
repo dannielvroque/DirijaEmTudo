@@ -659,8 +659,8 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
     raio menor e os paredões/bases como modelos persistentes ou SLIM (precisa do lugar publicado com Team Create).
 
 - **2026-12-18**: **bichos mais reais e etiquetas do cercado** (dono: "arrumem esses animais... deixe eles mais
-  reais"; foto e600 com etiquetas embolando). Worktree a partir de `base_jogador`; **PAUSADO pelo coordenador** (o dono
-  pode trocar a temática para monstros). O que ficou pronto vale para qualquer criatura:
+  reais"; foto e600 com etiquetas embolando). Worktree a partir de `base_jogador`; **substituído pelos monstros**
+  (entrada seguinte): os animais realistas não vão para o jogo, mas o sistema abaixo é o mesmo dos monstros:
   - **Desenho por receita, sem upload** (`Shared/AnimalMesh` + `Shared/AnimalModel`): cada bicho é uma receita no
     `AnimalsConfig` (`mesh`: elipsoides e tubos afinados, cor por vértice) que o cliente transforma em **até 4
     MeshParts** (corpo, patas A/B, cauda, orelhas ou asas) com `EditableMesh`, convertido logo em conteúdo fixo
@@ -686,6 +686,44 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
   - Assets: **nenhum** (tudo gerado no jogo). Pesquisados na Creator Store e descartados (estilos diferentes entre si,
     poucos bichos da lista, sem animação): "Bear/Lynx/Reindeer (Low Poly)" de PeppiIy, "Low Poly-Deer", "deer mesh",
     "cow deer and fox", packs de fazenda. Fotos em `referencias-visuais/bichos-realistas/`.
+
+- **2026-12-18**: **8 monstros originais da Floresta** (decisão do dono: "Dirija por Tudo e Capture Monstros").
+  Worktree a partir de `base_jogador`; aguarda o reteste e o ok do dono. Fotos em `referencias-visuais/monstros/`.
+  - **Os 8** (mesmas raridades e ids internos dos animais, para não quebrar os saves):
+
+    | Id interno | Monstro | Raridade | Como é | Mexe |
+    |---|---|---|---|---|
+    | coelho | **Brotinho** | Comum | bolinha de folha verde, dois brotos e um botão que brilha | pula, brotos balançam |
+    | esquilo | **Cogumelito** | Comum | cogumelo de chapéu vermelho com pintas que brilham | pula |
+    | coruja | **Corujão Sombrio** | Incomum | coruja roxa, olhos amarelos e joia no peito que brilham | flutua, bate as asas |
+    | javali | **Musgão** | Incomum | bloco de musgo com olhos, pernas de pedra, flores que brilham | balança, passinho |
+    | veado | **Javacacto** | Raro | javali de casca de cacto, espinhos e flor que brilham | trote, rabo abana |
+    | raposa | **Raposa-Lume** | Raro | raposa azul, cauda cheia de vaga-lumes que brilham | trote, cauda abana |
+    | lobo | **Lobo Cristal** | Épico | lobo azul-ardósia com cristais verdes que brilham | trote, cauda |
+    | urso | **Golem Ancião** | Lendário | golem de pedra e raízes, musgo, olhos e runas que brilham | passo pesado, balança |
+
+  - **Estilo**: fofo e colorido, olhos grandes com brilhinho, partes blocadas (Musgão, Golem) e partes que brilham
+    em **Neon** (sem luz dinâmica). Nada copiado de outro jogo (nomes e desenhos próprios; as runas do Golem são um
+    losango e rachaduras, sem símbolo de verdade).
+  - **Como é feito** (sem asset de fora, sem upload): receita no `AnimalsConfig` (`mesh`: elipsoides, tubos e blocos)
+    → `Shared/AnimalMesh` → `Shared/AnimalModel` (EditableMesh convertido em conteúdo fixo). **716 a 1.448
+    triângulos e 3 a 7 peças por monstro** (corpo, olhos, brilho, patas A/B, cauda, brilho da cauda, brotos ou asas).
+  - **Movimento barato** (`AnimalModel.Pose`, só no cliente, até 7 peças com `BulkMoveTo`): pular, flutuar
+    (`float`), balançar (`sway`), trote, cauda, brotos/asas e **olhos piscando** (achata a peça dos olhos por 0,12 s a
+    cada 2,5–5,5 s). Na estrada só perto da câmera (90 studs); no cercado só nos cercados perto da câmera.
+  - **Variantes e tamanhos**: Dourado (rampa dourada + Metal, partes Neon douradas) e Arco-íris (faixas de cor + brilho);
+    o branco dos olhos não muda. Tamanhos Pequeno a Colossal pelo `ScaleTo`. `radius`/`height` medidos na malha.
+  - **Textos**: "bicho/animal" → "monstro" no que o jogador vê (MONSTRO PERTO, "Capture N monstros", MONSTRO NOVO!,
+    "Seus monstros renderam", resultado da viagem, dica de teclas, passe 2x) e o título da tela virou
+    **"DIRIJA POR TUDO E CAPTURE MONSTROS"**. Por dentro tudo continua `animals`.
+  - **Etiquetas "$X/s"** do cercado: pequenas, no máximo 4, sem encostar uma na outra, fora da barra de dinheiro e dos
+    botões, nunca AlwaysOnTop (ver a entrada anterior).
+  - **Desempenho** (Studio, PC, 6 bases cheias): 60 FPS, quadro mediano 16,6 ms, p99 18,3 ms (igual ao antes), render
+    CPU 5,7–5,8 ms e GPU 2,3–2,7 ms; peças dos bichos nas bases 686 → 318 MeshParts (Workspace 3.679 → 3.311); memória
+    gráfica de peças 3,9 → 4,7 MB e de malhas 2,8 → 3,0 MB. Montagem das malhas ~1 s por sessão (Normal) + variantes
+    em segundo plano. Nenhuma luz nova; partículas só o brilho de sempre dos Dourado/Arco-íris.
+  - **Para o jogo publicado**: ligar **"Allow Mesh / Image APIs"** (Game Settings > Security). Sem isso, os monstros
+    caem no desenho antigo de peças (os animais de bolinha) e o jogo segue funcionando.
 
 ## Notas técnicas (aprendidas na implementação)
 
@@ -758,6 +796,12 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
 - Teste de direção automático: o `DebugSteer` com controle proporcional não segura o carro em linha reta (ele
   puxa para um lado e capota na cerca). Para fotografar efeitos, a física do carro é do cliente: dá para fixar
   x e velocidade no cliente por quadro (só em teste). Teleportar o carro no meio da corrida não serve.
+- **Malha gerada no cliente (2026-12-18)**: no cliente a verba de `EditableMesh` é minúscula (no Studio, só ~8 ao
+  mesmo tempo; o 9º falha com "memory budget"). Para muitas malhas: monte o EditableMesh, converta com
+  `AssetService:CreateDataModelContentAsync(Content.fromObject(em))` (devolve resultado + Content opaco), crie o
+  MeshPart com esse Content e dê `Destroy()` no EditableMesh. Clonar o MeshPart reaproveita a malha. Cor por vértice
+  (`AddColor`/`SetFaceColors`) aparece no MeshPart; `Reflectance` deixa a malha acinzentada (use Metal para dourado).
+  `BillboardGui` sem AlwaysOnTop aparece no `screen_capture`; com AlwaysOnTop não.
 - **Bichos e lançador (2026-12-18)**: o `execute_luau` do MCP desfaz mudanças de `CameraType` feitas durante a
   execução (volta para Scriptable); para testar a corrida, dispare `StartRun` e **retorne logo** (sem `task.wait`
   depois) ou use o botão JOGAR. No simulador de aparelhos, os cliques do `user_mouse_input` não chegam aos botões;
