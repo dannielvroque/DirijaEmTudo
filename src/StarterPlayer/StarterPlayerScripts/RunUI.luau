@@ -3,14 +3,15 @@
     Interface da corrida (referências 01 e 04): HUD, moedas da estrada, avisos e resultado.
 
     - Topo: bioma atual (pílula) e barra até o próximo checkpoint
-    - Canto superior direito: distância e dinheiro ganho
+    - Canto superior direito: distância, prêmio da viagem e renda dos bichos (+$X/s)
     - Canto inferior esquerdo: resistência e combustível
     - Canto inferior direito: velocímetro; ao lado, Turbo e Guincho
     - Embaixo, no centro: Desistir e Câmera (Atrás/Interna, ver CarCamera; tecla V, D-pad ↑ no controle;
       no celular o botão Câmera fica acima do Turbo)
-    - Moedas: desenhadas só para este jogador (posições do TrackLayout); o servidor valida a coleta
+    - Bichos e Lançador de Bolhas: HuntUI (a pé some Turbo/Guincho/Câmera e entram ATIRAR e VOLTAR)
+    - As moedas da estrada saíram em 2026-12-18: o dinheiro vem dos bichos (renda por segundo)
 
-    Não decide nada: mostra o que o servidor manda (RunProgress, CoinCollected, CheckpointReached, RunResults).
+    Não decide nada: mostra o que o servidor manda (RunProgress, CheckpointReached, RunResults, DataUpdated).
 ]]
 
 local GuiService = game:GetService("GuiService")
@@ -23,112 +24,23 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
-local TrackLayout = require(Shared:WaitForChild("TrackLayout"))
 local Utils = require(Shared:WaitForChild("Utils"))
 
 local UIStyle = require(script.Parent:WaitForChild("UIStyle"))
 local DriveEffects = require(script.Parent:WaitForChild("DriveEffects")) -- lama/respingo nas rodas
 local CarCamera = require(script.Parent:WaitForChild("CarCamera"))       -- câmera de trás / interna
+local HuntUI = require(script.Parent:WaitForChild("HuntUI"))             -- bichos a pé (bolhas)
 
 local RunUI = {}
 
 local C = UIStyle.Colors
-local SOUND_COIN = "rbxassetid://113730061669739" -- "Coin Pickup" (Creator Store, gratuito)
-local COIN_HEIGHT = 2.4
-local COIN_SPIN = math.rad(180)       -- graus por segundo
-local COIN_VISIBLE_RANGE = 160        -- só gira moedas perto do carro
 
 local localPlayer = Players.LocalPlayer
 local ui = {}
 local active = false
-local coins = {}                      -- coinId -> Part
-local coinFolder = nil
-local coinSound = nil
-local spinConnection = nil
 local callbacks = {}
-
--- ==================== MOEDAS ====================
-
-local function buildCoins()
-    if coinFolder then coinFolder:Destroy() end
-    coinFolder = Instance.new("Folder")
-    coinFolder.Name = "MyCoins"
-    coinFolder.Parent = Workspace
-    coins = {}
-
-    local surfaceY = Workspace:GetAttribute("TrackSurfaceY") or 2
-    for _, coin in ipairs(TrackLayout.Generate().coins) do
-        local position = TrackLayout.ToWorld(coin.distance, coin.x) + Vector3.new(0, surfaceY + COIN_HEIGHT, 0)
-
-        local part = Instance.new("Part")
-        part.Name = "Coin"
-        part.Shape = Enum.PartType.Cylinder
-        part.Size = Vector3.new(0.35, 2.2, 2.2)
-        part.Color = Color3.fromRGB(255, 196, 30)
-        part.Material = Enum.Material.SmoothPlastic
-        part.Anchored = true
-        part.CanCollide = false
-        part.CanQuery = false
-        part.CanTouch = false
-        part.CastShadow = false
-        part.CFrame = CFrame.new(position) * CFrame.Angles(0, math.rad(90), 0)
-        part.Parent = coinFolder
-
-        local face = Instance.new("Part")
-        face.Name = "CoinFace"
-        face.Shape = Enum.PartType.Cylinder
-        face.Size = Vector3.new(0.4, 1.5, 1.5)
-        face.Color = Color3.fromRGB(255, 230, 90)
-        face.Material = Enum.Material.Neon
-        face.Anchored = true
-        face.CanCollide = false
-        face.CanQuery = false
-        face.CanTouch = false
-        face.CastShadow = false
-        face.CFrame = part.CFrame
-        face.Parent = part
-
-        coins[coin.id] = part
-    end
-end
-
-local function clearCoins()
-    if coinFolder then
-        coinFolder:Destroy()
-        coinFolder = nil
-    end
-    coins = {}
-end
-
--- Gira as moedas próximas do jogador
-local function spinCoins(dt)
-    local character = localPlayer.Character
-    local root = character and character:FindFirstChild("HumanoidRootPart")
-    if not root then return end
-    local z = root.Position.Z
-    local turn = CFrame.Angles(0, COIN_SPIN * dt, 0)
-    for _, part in pairs(coins) do
-        if math.abs(part.Position.Z - z) < COIN_VISIBLE_RANGE then
-            local cf = CFrame.new(part.Position) * turn * part.CFrame.Rotation
-            part.CFrame = cf
-            part.CoinFace.CFrame = cf
-        end
-    end
-end
-
--- Moeda coletada: sobe, cresce e some
-local function popCoin(coinId)
-    local part = coins[coinId]
-    if not part then return end
-    coins[coinId] = nil
-    if coinSound then coinSound:Play() end
-    local info = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-    TweenService:Create(part, info, { CFrame = part.CFrame + Vector3.new(0, 3, 0), Transparency = 1, Size = part.Size * 1.6 }):Play()
-    TweenService:Create(part.CoinFace, info, { CFrame = part.CFrame + Vector3.new(0, 3, 0), Transparency = 1 }):Play()
-    task.delay(0.3, function()
-        part:Destroy()
-    end)
-end
+local income = 0                      -- dinheiro por segundo dos bichos (o servidor manda)
+local earned = 0                      -- prêmio da viagem até agora
 
 -- ==================== HUD ====================
 
@@ -166,8 +78,11 @@ local function createHud(screenGui)
     local distBox = pill(hud, { dims = UDim2.new(0, 190, 0, 78), pos = UDim2.new(1, -14, 0, 12), anchor = Vector2.new(1, 0) })
     UIStyle.Label(distBox, { text = "Distância", size = 15, color = C.Muted, dims = UDim2.new(1, 0, 0, 22), pos = UDim2.new(0, 0, 0, 4) })
     ui.distance = UIStyle.Label(distBox, { text = "0 m", size = 32, dims = UDim2.new(1, 0, 0, 36), pos = UDim2.new(0, 0, 0, 24) })
+    -- Prêmio da viagem (esquerda, com a nota verde) e renda dos bichos por segundo (direita)
     local earnBox = pill(hud, { dims = UDim2.new(0, 190, 0, 36), pos = UDim2.new(1, -14, 0, 96), anchor = Vector2.new(1, 0) })
-    ui.earned = UIStyle.Label(earnBox, { text = "+0", size = 20, color = C.Gold, dims = UDim2.new(1, 0, 1, 0) })
+    UIStyle.MoneyIcon(earnBox, 16, UDim2.new(0, 10, 0.5, -8))
+    ui.earned = UIStyle.Label(earnBox, { text = "+$0", size = 18, color = C.Money, align = Enum.TextXAlignment.Left, dims = UDim2.new(0.5, -10, 1, 0), pos = UDim2.new(0, 40, 0, 0) })
+    ui.income = UIStyle.Label(earnBox, { text = "+$0/s", size = 18, color = C.Money, align = Enum.TextXAlignment.Right, dims = UDim2.new(0.5, -10, 1, 0), pos = UDim2.new(1, -10, 0, 0), anchor = Vector2.new(1, 0) })
 
     -- Canto inferior esquerdo: resistência e combustível
     local gauges = pill(hud, { dims = UDim2.new(0, 260, 0, 92), pos = UDim2.new(0, 14, 1, -14), anchor = Vector2.new(0, 1) })
@@ -258,6 +173,7 @@ local function applyHudLayout(touch)
         ui.cameraButton.AnchorPoint = Vector2.new(1, 1)
         -- A dica encostava no Guincho em telas estreitas; no celular os botões já dizem o que fazem
         ui.hint.Visible = false
+        HuntUI.ApplyLayout(true)
     else
         ui.hudScale.Scale = 1
         ui.gauges.Position = UDim2.new(0, 14, 1, -14)
@@ -272,12 +188,21 @@ local function applyHudLayout(touch)
         ui.cameraButton.Position = UDim2.new(0.5, 70, 1, -14)
         ui.cameraButton.AnchorPoint = Vector2.new(0, 1)
         ui.hint.Visible = true
+        HuntUI.ApplyLayout(false)
     end
 end
 
+-- A pé (caçando bichos)
+local FOOT_HINTS = {
+    [Enum.PreferredInput.KeyboardAndMouse] = "Clique: bolha · F: bolha no bicho à frente · Q: mira com zoom · R: voltar ao jipe",
+    [Enum.PreferredInput.Gamepad] = "RT: bolha · LT: mira com zoom · Y: voltar ao jipe",
+    [Enum.PreferredInput.Touch] = "ATIRAR mira sozinho no bicho mais perto · MIRA dá zoom",
+}
+
 local function applyPreferredInput()
     local preferred = UserInputService.PreferredInput
-    ui.hint.Text = HINTS[preferred] or HINTS[Enum.PreferredInput.KeyboardAndMouse]
+    local hints = HuntUI.IsOnFoot() and FOOT_HINTS or HINTS
+    ui.hint.Text = hints[preferred] or hints[Enum.PreferredInput.KeyboardAndMouse]
     applyHudLayout(preferred == Enum.PreferredInput.Touch)
 end
 
@@ -312,7 +237,7 @@ local function createResults(screenGui)
 
     ui.resultDistance = UIStyle.Label(card, { text = "0 m", size = 46, color = C.Blue, dims = UDim2.new(1, 0, 0, 52), pos = UDim2.new(0, 0, 0, 44) })
     ui.resultRecord = UIStyle.Label(card, { text = "", size = 18, color = C.Green, dims = UDim2.new(1, 0, 0, 22), pos = UDim2.new(0, 0, 0, 96) })
-    ui.resultCoins = UIStyle.Label(card, { text = "+0", size = 32, color = C.Gold, dims = UDim2.new(1, 0, 0, 38), pos = UDim2.new(0, 0, 0, 122) })
+    ui.resultCoins = UIStyle.Label(card, { text = "+$0", size = 32, color = C.Money, dims = UDim2.new(1, 0, 0, 38), pos = UDim2.new(0, 0, 0, 122) })
     ui.resultBreakdown = UIStyle.Label(card, { text = "", size = 15, color = C.Muted, wrapped = true, dims = UDim2.new(1, -40, 0, 66), pos = UDim2.new(0, 20, 0, 162) })
     ui.resultUnlock = UIStyle.Label(card, { text = "", size = 20, color = C.Gold, dims = UDim2.new(1, -20, 0, 26), pos = UDim2.new(0, 10, 0, 232) })
     ui.resultReason = UIStyle.Label(card, { text = "", size = 15, color = C.Muted, wrapped = true, dims = UDim2.new(1, -40, 0, 40), pos = UDim2.new(0, 20, 0, 260) })
@@ -340,13 +265,17 @@ function RunUI.Create(newCallbacks)
     ui.hudScale = Instance.new("UIScale")
     ui.hudScale.Parent = screenGui
 
-    coinSound = Instance.new("Sound")
-    coinSound.SoundId = SOUND_COIN
-    coinSound.Volume = 0.5
-    coinSound.Parent = screenGui
-
     createHud(screenGui)
     createResults(screenGui)
+    HuntUI.Create(ui.hud, {
+        onFootChanged = RunUI.SetOnFoot,
+        notify = function(text)
+            ui.warning.Text = text
+            task.delay(1.5, function()
+                if ui.warning.Text == text then ui.warning.Text = "" end
+            end)
+        end,
+    })
     applyPreferredInput()
     UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(applyPreferredInput)
     GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(applyPreferredInput)
@@ -357,7 +286,7 @@ function RunUI.Create(newCallbacks)
     -- Atalhos: turbo, guincho e câmera (teclado e gamepad). Mesmo padrão de entrada do resto do
     -- projeto (UserInputService.InputBegan); o Input Action System ainda não está ligado no jogo.
     UserInputService.InputBegan:Connect(function(input, gameProcessed)
-        if not active or gameProcessed then return end
+        if not active or gameProcessed or HuntUI.IsOnFoot() then return end
         if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.ButtonX then
             Remotes.UseTurbo:FireServer()
         elseif input.KeyCode == Enum.KeyCode.G or input.KeyCode == Enum.KeyCode.ButtonY then
@@ -368,7 +297,12 @@ function RunUI.Create(newCallbacks)
     end)
 
     Remotes.RunProgress.OnClientEvent:Connect(RunUI.UpdateProgress)
-    Remotes.CoinCollected.OnClientEvent:Connect(popCoin)
+    Remotes.DataUpdated.OnClientEvent:Connect(function(key, value)
+        if key == "income" then
+            income = value
+            ui.income.Text = Utils.FormatIncome(income)
+        end
+    end)
     Remotes.CheckpointReached.OnClientEvent:Connect(function(_, bonus)
         showBanner("CHECKPOINT! +" .. bonus, C.Gold)
     end)
@@ -381,9 +315,8 @@ function RunUI.Start(info)
     ui.hud.Visible = true
     ui.biome.Text = string.upper(info.biome or "")
     ui.warning.Text = ""
-    buildCoins()
-    if spinConnection then spinConnection:Disconnect() end
-    spinConnection = RunService.RenderStepped:Connect(spinCoins)
+    income = info.income or income
+    ui.income.Text = Utils.FormatIncome(income)
     RunUI.UpdateProgress({
         distance = 0, speed = 0, fuel = info.maxFuel, maxFuel = info.maxFuel, earned = 0,
         nextCheckpoint = info.nextCheckpoint, hp = 1, maxHp = 1, turboReadyIn = 0, winchLeft = 0,
@@ -391,12 +324,14 @@ function RunUI.Start(info)
     showBanner("VAI!", C.Green)
     DriveEffects.Start()
     CarCamera.Start()
+    HuntUI.Start()
 end
 
 function RunUI.UpdateProgress(p)
     if not active then return end
     ui.distance.Text = Utils.FormatNumber(p.distance) .. " m"
-    ui.earned.Text = "+" .. Utils.FormatNumber(p.earned or 0)
+    earned = p.earned or 0
+    ui.earned.Text = "+" .. Utils.FormatMoney(earned)
     ui.speed.Text = tostring(p.speed or 0)
     ui.speedRing.Color = (p.turboActive and C.Orange) or C.Blue
     if p.biome then ui.biome.Text = string.upper(p.biome) end
@@ -430,21 +365,19 @@ end
 
 function RunUI.ShowResults(results)
     active = false
+    HuntUI.Stop()
     DriveEffects.Stop()
     CarCamera.Stop()
     ui.hud.Visible = false
-    if spinConnection then
-        spinConnection:Disconnect()
-        spinConnection = nil
-    end
-    clearCoins()
 
     local b = results.breakdown or {}
     ui.resultDistance.Text = Utils.FormatNumber(results.distance) .. " m"
     ui.resultRecord.Text = results.newRecord and "NOVO RECORDE!" or ("Recorde: " .. Utils.FormatNumber(results.record or 0) .. " m")
-    ui.resultCoins.Text = "+" .. Utils.FormatNumber(results.coins) .. " moedas"
-    ui.resultBreakdown.Text = string.format("Distância +%d   ·   Moedas na estrada +%d (%d)   ·   Checkpoints +%d",
-        b.distance or 0, b.pickups or 0, b.pickupCount or 0, b.checkpoints or 0)
+    ui.resultCoins.Text = "+" .. Utils.FormatMoney(results.coins)
+    local animals = results.animals or {}
+    local animalText = #animals > 0 and ("Bichos: " .. #animals .. " (" .. table.concat(animals, ", ") .. ")") or "Nenhum bicho desta vez: desça do jipe e use as bolhas!"
+    ui.resultBreakdown.Text = string.format("Distância +%s   ·   Checkpoints +%s\n%s   ·   Renda %s",
+        Utils.FormatMoney(b.distance or 0), Utils.FormatMoney(b.checkpoints or 0), animalText, Utils.FormatIncome(results.income or income))
     ui.resultUnlock.Text = (results.unlocked and #results.unlocked > 0) and ("BIOMA NOVO: " .. string.upper(table.concat(results.unlocked, ", "))) or ""
     ui.resultReason.Text = results.reason or ""
     ui.card.Visible = true
@@ -453,11 +386,20 @@ end
 
 function RunUI.Hide()
     active = false
+    HuntUI.Stop()
     DriveEffects.Stop()
     CarCamera.Stop()
     ui.hud.Visible = false
     ui.card.Visible = false
-    clearCoins()
+end
+
+-- A pé (HuntUI): some Turbo, Guincho e Câmera; a câmera interna dá lugar à padrão até sentar
+function RunUI.SetOnFoot(onFoot)
+    ui.turbo.Visible = not onFoot
+    ui.winch.Visible = not onFoot
+    ui.cameraButton.Visible = not onFoot
+    CarCamera.SetSuspended(onFoot)
+    applyPreferredInput()
 end
 
 return RunUI

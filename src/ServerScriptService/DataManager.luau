@@ -57,7 +57,8 @@ local DEFAULT_DATA = {
     -- Recordes (records.pista = maior distância na estrada)
     records = {},
 
-    -- Bichos capturados (álbum simples): animals[animalId] = { total = n, variants = { normal = n, ... } }
+    -- Bichos capturados (álbum simples): animals[animalId] = { total = n, variants = { normal = n, ... },
+    --   sizes = { grande = n, ... }, items = { ["dourado|grande"] = n, ... } }
     -- A raridade é fixa por bicho (AnimalsConfig), então bicho + variante bastam para contar tudo.
     -- A renda por segundo sai daqui (AnimalsConfig.TotalIncome), calculada só no servidor.
     animals = {},
@@ -305,17 +306,31 @@ end
 
 -- ==================== BICHOS ====================
 
--- Registra um bicho capturado. Retorna o total desse bicho e dessa variante (ou nil)
-function DataManager.AddAnimal(player, animalId, variantId)
+-- Registra um bicho capturado. Retorna o total desse bicho e dessa variante (ou nil).
+-- items["variante|tamanho"] guarda cada combinação: é dali que sai a renda e é o que o
+-- cercado (próxima fase) vai expor.
+function DataManager.AddAnimal(player, animalId, variantId, sizeId)
     local data = playerCache[player.UserId]
     if not data then return nil end
     local entry = data.animals[animalId]
     if not entry then
-        entry = { total = 0, variants = {} }
+        entry = { total = 0, variants = {}, sizes = {}, items = {} }
         data.animals[animalId] = entry
     end
+    entry.sizes = entry.sizes or {}
+    if not entry.items then
+        -- Álbum de antes dos tamanhos: o que já tinha conta como Normal
+        entry.items = {}
+        for oldVariant, count in pairs(entry.variants) do
+            entry.items[oldVariant .. "|normal"] = count
+        end
+    end
+    sizeId = sizeId or "normal"
     entry.total += 1
     entry.variants[variantId] = (entry.variants[variantId] or 0) + 1
+    entry.sizes[sizeId] = (entry.sizes[sizeId] or 0) + 1
+    local key = variantId .. "|" .. sizeId
+    entry.items[key] = (entry.items[key] or 0) + 1
     data.stats.animalsCaught = (data.stats.animalsCaught or 0) + 1
     return entry.total, entry.variants[variantId]
 end

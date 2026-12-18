@@ -430,7 +430,9 @@ local function finishRun(run, reason)
     for _, capture in ipairs(captures) do
         local animal = AnimalsConfig.Animals[capture.animalId]
         local variant = AnimalsConfig.GetVariant(capture.variantId)
-        table.insert(animals, (animal and animal.name or "?") .. ((variant and variant.id ~= "normal") and (" " .. variant.name) or ""))
+        local size = AnimalsConfig.GetSize(capture.sizeId)
+        table.insert(animals, (animal and animal.name or "?") .. ((variant and variant.id ~= "normal") and (" " .. variant.name) or "")
+            .. (size.id ~= "normal" and (" " .. size.name) or ""))
     end
 
     Remotes.RunResults:FireClient(player, {
@@ -745,6 +747,7 @@ function RunManager.Start(player)
         trackLength = run.trackLength,
         biome = BiomesConfig.GetSegmentAt(0).name,
         nextCheckpoint = nextCheckpoint(0),
+        income = AnimalManager.GetIncome(player), -- dinheiro por segundo dos bichos (HUD)
     })
     return true
 end

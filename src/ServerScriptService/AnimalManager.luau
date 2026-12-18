@@ -165,9 +165,9 @@ local function spawnAnimal(hunt, spot)
             forced = "comum"
             hunt.gaveFirst = true
         end
-        local animalId, variantId = AnimalsConfig.Roll(spot.biome, luck, hunt.rng, forced)
+        local animalId, variantId, sizeId = AnimalsConfig.Roll(spot.biome, luck, hunt.rng, forced)
         if not animalId then return end
-        roll = { animalId = animalId, variantId = variantId }
+        roll = { animalId = animalId, variantId = variantId, sizeId = sizeId, luck = luck }
         hunt.rolls[spot.index] = roll
     end
 
@@ -175,7 +175,8 @@ local function spawnAnimal(hunt, spot)
     local t = now()
     local animal = {
         id = hunt.nextId, spot = spot, animalId = roll.animalId, variantId = roll.variantId,
-        config = AnimalsConfig.Animals[roll.animalId],
+        sizeId = roll.sizeId, luck = roll.luck, config = AnimalsConfig.Animals[roll.animalId],
+        scale = AnimalsConfig.GetSize(roll.sizeId).scale, -- tamanho do alvo e do modelo
         bubblesLeft = AnimalsConfig.Bubbles(roll.animalId),
         legs = { { from = spot.position, to = spot.position, t0 = t, speed = 0, state = "idle" } },
         nextThink = t + hunt.rng:NextNumber(HUNT.idleTime[1], HUNT.idleTime[2]),
@@ -185,7 +186,7 @@ local function spawnAnimal(hunt, spot)
     spot.activeFor = spot.activeFor or {}
     spot.activeFor[hunt.player.UserId] = animal.id
     send(hunt, "spawn", {
-        id = animal.id, animalId = animal.animalId, variantId = animal.variantId,
+        id = animal.id, animalId = animal.animalId, variantId = animal.variantId, sizeId = animal.sizeId,
         bubbles = animal.bubblesLeft, legs = animal.legs,
     })
 end
@@ -306,9 +307,11 @@ local function capture(hunt, animal, hitTime)
     animal.trapped = true
     hunt.captured[animal.spot.index] = true
     local player = hunt.player
-    local total, variantCount = DataManager.AddAnimal(player, animal.animalId, animal.variantId)
+    local total, variantCount = DataManager.AddAnimal(player, animal.animalId, animal.variantId, animal.sizeId)
     AnimalManager.RefreshIncome(player)
-    table.insert(hunt.captures, { animalId = animal.animalId, variantId = animal.variantId })
+    table.insert(hunt.captures, { animalId = animal.animalId, variantId = animal.variantId, sizeId = animal.sizeId })
+    -- Para a tela de captura: a chance "1 em N" e a sorte com que foi sorteado
+    local oneIn = AnimalsConfig.OneIn(animal.spot.biome, animal.animalId, animal.variantId, animal.sizeId, animal.luck or 1)
 
     local delay = math.max(0, hitTime - now()) + HUNT.trapTime
     task.delay(delay, function()
@@ -317,9 +320,9 @@ local function capture(hunt, animal, hitTime)
         end
         if player.Parent then
             Remotes.AnimalUpdate:FireClient(player, "capture", {
-                id = animal.id, animalId = animal.animalId, variantId = animal.variantId,
-                total = total, variantCount = variantCount,
-                income = AnimalsConfig.IncomeOf(animal.animalId, animal.variantId) * DataManager.MoneyMultiplier(player),
+                id = animal.id, animalId = animal.animalId, variantId = animal.variantId, sizeId = animal.sizeId,
+                total = total, variantCount = variantCount, luck = animal.luck or 1, oneIn = oneIn,
+                income = AnimalsConfig.IncomeOf(animal.animalId, animal.variantId, animal.sizeId) * DataManager.MoneyMultiplier(player),
             })
         end
     end)
@@ -330,7 +333,8 @@ losParams.FilterType = Enum.RaycastFilterType.Exclude
 losParams.RespectCanCollide = true
 
 -- Uma bolha. direction vem do cliente (mira dele ou assistida); o resto é do servidor
-function AnimalManager.Shoot(player, direction, _targetHint)
+function AnimalManager.Shoot(player, direction, _targetHint, shotId)
+    shotId = type(shotId) == "number" and shotId or nil -- só ecoado de volta (casa a bolha visual)
     local hunt = hunts[player.UserId]
     if not hunt then return end
     if typeof(direction) ~= "Vector3" or direction.Magnitude < 0.5 or direction.Magnitude ~= direction.Magnitude then return end
@@ -357,18 +361,19 @@ function AnimalManager.Shoot(player, direction, _targetHint)
     for _, animal in pairs(hunt.active) do
         if not animal.trapped then
             -- Onde o bicho vai estar quando a bolha chegar (duas aproximações bastam)
-            local center = AnimalMotion.PositionAt(animal.legs, t) + Vector3.new(0, animal.config.height / 2, 0)
+            local height, radius = animal.config.height * animal.scale, animal.config.radius * animal.scale
+            local center = AnimalMotion.PositionAt(animal.legs, t) + Vector3.new(0, height / 2, 0)
             local arrive = t
             for _ = 1, 2 do
                 arrive = t + (center - origin).Magnitude / BLASTER.bubbleSpeed
-                center = AnimalMotion.PositionAt(animal.legs, arrive) + Vector3.new(0, animal.config.height / 2, 0)
+                center = AnimalMotion.PositionAt(animal.legs, arrive) + Vector3.new(0, height / 2, 0)
             end
             local offset = center - origin
             local along = offset:Dot(direction)
-            local reach = BLASTER.range + animal.config.radius
+            local reach = BLASTER.range + radius
             if along > 0 and along <= reach and along < bestAlong then
                 local perpendicular = (offset - direction * along).Magnitude
-                local size = math.max(animal.config.radius, animal.config.height / 2)
+                local size = math.max(radius, height / 2)
                 if perpendicular <= bubbleRadius + size + BLASTER.hitTolerance then
                     best, bestAlong, bestTime = animal, along, arrive
                 end
@@ -379,12 +384,12 @@ function AnimalManager.Shoot(player, direction, _targetHint)
     if best then
         -- Linha de visão: árvore, pedra ou morro no caminho estoura a bolha antes
         losParams.FilterDescendantsInstances = { character, Workspace:FindFirstChild("Runs") }
-        local blocked = Workspace:Raycast(origin, direction * math.max(bestAlong - best.config.radius - 0.5, 0.1), losParams)
+        local blocked = Workspace:Raycast(origin, direction * math.max(bestAlong - best.config.radius * best.scale - 0.5, 0.1), losParams)
         if blocked then best = nil end
     end
 
     if not best then
-        send(hunt, "shot", { hit = nil })
+        send(hunt, "shot", { shotId = shotId, hit = nil })
         return
     end
 
@@ -396,11 +401,11 @@ function AnimalManager.Shoot(player, direction, _targetHint)
             if best.legs[i].t0 >= bestTime then table.remove(best.legs, i) end
         end
         table.insert(best.legs, leg)
-        send(hunt, "shot", { hit = best.id, at = bestTime, result = "trap", left = 0, leg = leg })
+        send(hunt, "shot", { shotId = shotId, hit = best.id, at = bestTime, result = "trap", left = 0, leg = leg })
         capture(hunt, best, bestTime)
     else
         -- Escapou da bolha: foge mais rápido a partir do ponto do acerto
-        send(hunt, "shot", { hit = best.id, at = bestTime, result = "hit", left = best.bubblesLeft })
+        send(hunt, "shot", { shotId = shotId, hit = best.id, at = bestTime, result = "hit", left = best.bubblesLeft })
         flee(hunt, best, impact, origin, bestTime, 1.15)
     end
 end
@@ -469,8 +474,8 @@ function AnimalManager.Init(trackSurfaceY)
         end
     end)
 
-    Remotes.ShootBubble.OnServerEvent:Connect(function(player, direction, targetId)
-        AnimalManager.Shoot(player, direction, targetId)
+    Remotes.ShootBubble.OnServerEvent:Connect(function(player, direction, targetId, shotId)
+        AnimalManager.Shoot(player, direction, targetId, shotId)
     end)
 end
 

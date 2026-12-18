@@ -54,6 +54,7 @@ local SNAP_ANGLE = math.rad(60) -- giro brusco (capotou, guincho): pula direto, 
 
 local localPlayer = Players.LocalPlayer
 local mode = CarCamera.BEHIND
+local suspended = false  -- a pé (caçando bichos): a câmera interna sai e volta ao sentar
 local session = nil      -- { car, chassis, seatSpot, inside, ... }
 local listeners = {}
 
@@ -207,7 +208,7 @@ end
 local function apply()
     local s = session
     if not s or not s.chassis then return end
-    if mode == CarCamera.INSIDE then
+    if mode == CarCamera.INSIDE and not suspended then
         enterInside(s)
     else
         leaveInside(s)
@@ -252,6 +253,12 @@ function CarCamera.Toggle()
     apply()
     notify()
     return mode
+end
+
+-- A pé: devolve a câmera padrão (segue o boneco) sem trocar o modo escolhido; ao sentar, volta
+function CarCamera.SetSuspended(value)
+    suspended = value
+    apply()
 end
 
 function CarCamera.GetMode()

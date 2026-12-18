@@ -5,7 +5,8 @@
     jogos de carro de celular:
     - Polegar esquerdo: arrastar para os lados vira (analógico, a partir de onde o dedo encostou)
     - Polegar direito: pedais ACELERAR e RÉ (segurar)
-    - DESCER sai do jipe (o botão de pular some enquanto dirige)
+    - DESCER sai do jipe para pegar bichos a pé (o botão de pular some enquanto dirige). Fica verde
+      com o jipe quase parado; o servidor confere a velocidade e põe o boneco ao lado da porta
 
     Só aparece sentado no jipe da corrida e com toque como entrada preferida. Os valores vão para o
     servidor pelo DriveInput (RunManager.SetDriveInput); teclado e controle continuam pelo assento.
@@ -130,11 +131,13 @@ UserInputService.TouchEnded:Connect(function(input)
     refreshThrottle()
 end)
 
+local EXIT_MAX_SPEED = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("AnimalsConfig")).Hunt.exitMaxSpeed
+local exitLabel = exit:FindFirstChildWhichIsA("TextLabel")
+
 exit.MouseButton1Click:Connect(function()
     local humanoid = localPlayer.Character and localPlayer.Character:FindFirstChildOfClass("Humanoid")
     if humanoid and humanoid.SeatPart then
-        humanoid.Sit = false
-        humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+        Remotes.ExitVehicle:FireServer() -- o servidor avisa "Pare o jipe para descer" se estiver andando
     end
 end)
 
@@ -184,6 +187,13 @@ RunService.Heartbeat:Connect(function(dt)
         return
     end
     elapsed += dt
+    -- DESCER verde só com o jipe quase parado
+    if driverSeat then
+        local velocity = driverSeat.AssemblyLinearVelocity
+        local slow = Vector3.new(velocity.X, 0, velocity.Z).Magnitude <= EXIT_MAX_SPEED
+        exit.BackgroundColor3 = slow and C.Green or C.Gray
+        if exitLabel then exitLabel.Text = slow and "DESCER" or "PARE P/ DESCER" end
+    end
     local roundedSteer = math.round(steer / STEER_STEP) * STEER_STEP
     if elapsed >= SEND_INTERVAL and (throttle ~= sentThrottle or roundedSteer ~= sentSteer) then
         elapsed = 0

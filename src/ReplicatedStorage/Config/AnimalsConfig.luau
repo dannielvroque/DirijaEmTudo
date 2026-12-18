@@ -10,8 +10,10 @@
     - Bicho novo: entrada nova em Animals (biome, rarity, base de renda, tamanho e peças do modelo)
     - Chances: weight em Rarities/Variants. A sorte (Luck) cresce com a distância na viagem e puxa
       as chances para cima (luckPower: quanto cada raridade/variante ganha com a sorte)
-    - Renda: income (espécie) × Rarities[].incomeMultiplier × Variants[].incomeMultiplier;
-      repetidos somam só duplicateFactor da renda cada (coleção vale mais que repetir)
+    - Renda: income (espécie) × Rarities[].incomeMultiplier × Variants[].incomeMultiplier
+      × Sizes[].incomeMultiplier; repetidos (mesmo bicho, variante e tamanho) somam só
+      duplicateFactor da renda cada (coleção vale mais que repetir)
+    - Tamanho (Pequeno a Colossal): sorteado à parte, muda o modelo, o alvo e a renda
     - Lançador: Blaster (alcance, tamanho e velocidade da bolha, intervalo). Upgrades futuros mexem aqui
     - REGRA DO DONO: nunca vender sorte. Nada comprado com Robux muda estas chances.
 
@@ -49,6 +51,21 @@ AnimalsConfig.Variants = {
     { id = "arcoiris", name = "Arco-íris", weight = 2, luckPower = 1.5, incomeMultiplier = 10, rainbow = true, sparkle = true },
 }
 
+-- ==================== TAMANHOS ====================
+-- Sorteado à parte (servidor). scale = tamanho do modelo e do alvo; incomeMultiplier entra na renda.
+AnimalsConfig.Sizes = {
+    { id = "pequeno", name = "Pequeno", weight = 25, luckPower = 0, scale = 0.75, incomeMultiplier = 0.75,
+        color = Color3.fromRGB(170, 185, 220) },
+    { id = "normal", name = "Normal", weight = 50, luckPower = 0, scale = 1, incomeMultiplier = 1,
+        color = Color3.fromRGB(255, 255, 255) },
+    { id = "grande", name = "Grande", weight = 18, luckPower = 0.6, scale = 1.3, incomeMultiplier = 1.5,
+        color = Color3.fromRGB(90, 170, 255) },
+    { id = "gigante", name = "Gigante", weight = 6, luckPower = 1, scale = 1.7, incomeMultiplier = 2.5,
+        color = Color3.fromRGB(175, 90, 240) },
+    { id = "colossal", name = "Colossal", weight = 1, luckPower = 1.4, scale = 2.2, incomeMultiplier = 5,
+        color = Color3.fromRGB(255, 120, 60) },
+}
+
 -- ==================== SORTE ====================
 -- Sorte = base + distância × perStud (até max). Volta ao valor base em cada viagem.
 -- Com a Floresta de 1.500 studs: largada 1,0 · ponte (700) 2,4 · fim 4,0.
@@ -73,6 +90,14 @@ AnimalsConfig.Blaster = {
     cooldown = 0.5,         -- segundos entre bolhas (o servidor confere)
     aimAssistAngle = 40,    -- graus: mira assistida pega o bicho mais perto dentro deste cone
     hitTolerance = 1.5,     -- folga do acerto no servidor (atraso da rede)
+    scopeFov = 28,          -- luneta: campo de visão com zoom (o normal é 70)
+    scopeAssistAngle = 5,   -- graus: com a luneta, vai no bicho mais perto do centro dentro disto
+}
+
+-- ==================== TELA DE CAPTURA ====================
+AnimalsConfig.CaptureScreen = {
+    rollTime = 1.5,         -- segundos do sorteio rápido (com a sorte à vista)
+    autoClose = 10,         -- fecha sozinha se ninguém tocar
 }
 
 -- ==================== CAÇADA ====================
@@ -252,7 +277,7 @@ AnimalsConfig.Order = { "coelho", "esquilo", "coruja", "javali", "veado", "rapos
 
 -- ==================== FUNÇÕES ====================
 
-local rarityById, variantById = {}, {}
+local rarityById, variantById, sizeById = {}, {}, {}
 for index, rarity in ipairs(AnimalsConfig.Rarities) do
     rarity.index = index
     rarityById[rarity.id] = rarity
@@ -260,6 +285,10 @@ end
 for index, variant in ipairs(AnimalsConfig.Variants) do
     variant.index = index
     variantById[variant.id] = variant
+end
+for index, size in ipairs(AnimalsConfig.Sizes) do
+    size.index = index
+    sizeById[size.id] = size
 end
 for id, animal in pairs(AnimalsConfig.Animals) do
     animal.id = id
@@ -271,6 +300,10 @@ end
 
 function AnimalsConfig.GetVariant(id)
     return variantById[id]
+end
+
+function AnimalsConfig.GetSize(id)
+    return sizeById[id] or sizeById.normal
 end
 
 -- Sorte numa distância da viagem
@@ -293,13 +326,17 @@ local function chances(list, luck)
     return weights
 end
 
--- Chances visíveis (álbum/HUD): raridade e variante com a sorte dada
+-- Chances visíveis (álbum/HUD): raridade, variante e tamanho com a sorte dada
 function AnimalsConfig.RarityChances(luck)
     return chances(AnimalsConfig.Rarities, luck)
 end
 
 function AnimalsConfig.VariantChances(luck)
     return chances(AnimalsConfig.Variants, luck)
+end
+
+function AnimalsConfig.SizeChances(luck)
+    return chances(AnimalsConfig.Sizes, luck)
 end
 
 local function roll(list, luck, rng)
@@ -312,25 +349,44 @@ local function roll(list, luck, rng)
     return list[#list]
 end
 
--- Sorteia { animalId, variantId } num bioma com a sorte dada. Só o servidor chama.
+-- Bichos de um bioma com uma raridade
+local function animalsOf(biomeId, rarityId)
+    local options = {}
+    for _, id in ipairs(AnimalsConfig.Order) do
+        local animal = AnimalsConfig.Animals[id]
+        if animal.biome == biomeId and animal.rarity == rarityId then
+            table.insert(options, id)
+        end
+    end
+    return options
+end
+
+-- Sorteia bicho, variante e tamanho num bioma com a sorte dada. Só o servidor chama.
 -- Raridade primeiro; se o bioma não tiver bicho dessa raridade, desce até achar.
+-- Devolve animalId, variantId, sizeId (ou nil)
 function AnimalsConfig.Roll(biomeId, luck, rng, forceRarity)
     local rarity = forceRarity and rarityById[forceRarity] or roll(AnimalsConfig.Rarities, luck, rng)
     for index = rarity.index, 1, -1 do
-        local wanted = AnimalsConfig.Rarities[index].id
-        local options = {}
-        for _, id in ipairs(AnimalsConfig.Order) do
-            local animal = AnimalsConfig.Animals[id]
-            if animal.biome == biomeId and animal.rarity == wanted then
-                table.insert(options, id)
-            end
-        end
+        local options = animalsOf(biomeId, AnimalsConfig.Rarities[index].id)
         if #options > 0 then
             local variant = roll(AnimalsConfig.Variants, luck, rng)
-            return options[rng:NextInteger(1, #options)], variant.id
+            local size = roll(AnimalsConfig.Sizes, luck, rng)
+            return options[rng:NextInteger(1, #options)], variant.id, size.id
         end
     end
-    return nil, nil
+    return nil, nil, nil
+end
+
+-- Chance "1 em N" de sair exatamente este bicho, nesta variante e neste tamanho, com a sorte dada
+-- (o que a tela de captura mostra). Arredondada para inteiro, no mínimo 1.
+function AnimalsConfig.OneIn(biomeId, animalId, variantId, sizeId, luck)
+    local animal = AnimalsConfig.Animals[animalId]
+    if not animal then return 1 end
+    local options = animalsOf(biomeId, animal.rarity)
+    local chance = AnimalsConfig.RarityChances(luck)[animal.rarity] / math.max(#options, 1)
+        * (AnimalsConfig.VariantChances(luck)[variantId] or 1)
+        * (AnimalsConfig.SizeChances(luck)[sizeId] or 1)
+    return math.max(1, math.floor(1 / chance + 0.5))
 end
 
 -- Bolhas para prender e velocidade de fuga (o bicho pode sobrescrever a da raridade)
@@ -344,21 +400,43 @@ function AnimalsConfig.FleeSpeed(animalId)
     return animal.fleeSpeed or rarityById[animal.rarity].fleeSpeed
 end
 
--- Renda por segundo de um bicho capturado (uma unidade)
-function AnimalsConfig.IncomeOf(animalId, variantId)
+-- Renda por segundo de um bicho capturado (uma unidade):
+-- espécie × raridade × variante × tamanho
+function AnimalsConfig.IncomeOf(animalId, variantId, sizeId)
     local animal = AnimalsConfig.Animals[animalId]
     local variant = variantById[variantId]
     if not animal or not variant then return 0 end
     return animal.income * rarityById[animal.rarity].incomeMultiplier * variant.incomeMultiplier
+        * AnimalsConfig.GetSize(sizeId).incomeMultiplier
 end
 
--- Renda total do álbum salvo: album[animalId].variants[variantId] = quantidade
+-- Chave de um bicho no álbum salvo (variante + tamanho): "dourado|grande"
+function AnimalsConfig.ItemKey(variantId, sizeId)
+    return variantId .. "|" .. (sizeId or "normal")
+end
+
+function AnimalsConfig.SplitKey(key)
+    local variantId, sizeId = string.match(key, "^([^|]+)|?(.*)$")
+    return variantId, (sizeId ~= "" and sizeId) or "normal"
+end
+
+-- Renda total do álbum salvo: album[animalId].items["variante|tamanho"] = quantidade.
+-- Repetidos do mesmo bicho, variante e tamanho somam duplicateFactor cada.
+-- (Álbuns antigos só com .variants contam como tamanho Normal.)
 function AnimalsConfig.TotalIncome(album)
     local total = 0
     for animalId, entry in pairs(album or {}) do
-        for variantId, count in pairs(entry.variants or {}) do
+        local items = entry.items
+        if not items then
+            items = {}
+            for variantId, count in pairs(entry.variants or {}) do
+                items[AnimalsConfig.ItemKey(variantId, "normal")] = count
+            end
+        end
+        for key, count in pairs(items) do
             if count > 0 then
-                total += AnimalsConfig.IncomeOf(animalId, variantId) * (1 + AnimalsConfig.Income.duplicateFactor * (count - 1))
+                local variantId, sizeId = AnimalsConfig.SplitKey(key)
+                total += AnimalsConfig.IncomeOf(animalId, variantId, sizeId) * (1 + AnimalsConfig.Income.duplicateFactor * (count - 1))
             end
         end
     end

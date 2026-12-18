@@ -127,7 +127,8 @@ Remotes.ExitVehicle = getOrCreateEvent("ExitVehicle")
 Remotes.ReturnToVehicle = getOrCreateEvent("ReturnToVehicle")
 
 -- Cliente → Servidor: lançar uma bolha
--- Args: direction (Vector3, unitária), targetId (number ou nil: bicho da mira assistida, só dica)
+-- Args: direction (Vector3, unitária), targetId (number ou nil: bicho da mira assistida, só dica),
+--       shotId (number: o servidor só devolve no "shot", para o cliente casar com a bolha que lançou)
 -- O servidor usa a posição dele do personagem, confere intervalo, alcance, linha de visão e acerto
 Remotes.ShootBubble = getOrCreateEvent("ShootBubble")
 
