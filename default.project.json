@@ -2,43 +2,15 @@
   "name": "DirijaEmTudo",
   "tree": {
     "$className": "DataModel",
-    "ReplicatedStorage": {
-      "DirijaEmTudo": {
-        "$path": "src/shared"
-      },
-      "Config": {
-        "$path": "src/config"
-      }
-    },
-    "ServerScriptService": {
-      "DirijaEmTudo": {
-        "$path": "src/server"
-      }
-    },
+    "$ignoreUnknownInstances": true,
+    "Workspace": { "$className": "Workspace", "$ignoreUnknownInstances": true },
+    "Lighting": { "$className": "Lighting", "$ignoreUnknownInstances": true },
+    "ReplicatedStorage": { "$path": "src/ReplicatedStorage", "$ignoreUnknownInstances": true },
+    "ServerScriptService": { "$path": "src/ServerScriptService", "$ignoreUnknownInstances": true },
     "StarterPlayer": {
-      "StarterPlayerScripts": {
-        "$className": "StarterPlayerScripts",
-        "DirijaEmTudo": {
-          "$path": "src/client"
-        }
-      }
-    },
-    "Workspace": {
-      "$className": "Workspace",
-      "$properties": {
-        "StreamingEnabled": true,
-        "StreamingTargetRadius": 512,
-        "StreamingMinRadius": 128,
-        "StreamOutBehavior": "Opportunistic"
-      }
-    },
-    "Lighting": {
-      "$className": "Lighting",
-      "$properties": {
-        "Ambient": [150, 150, 160],
-        "Brightness": 2,
-        "ClockTime": 14
-      }
+      "$className": "StarterPlayer",
+      "$ignoreUnknownInstances": true,
+      "StarterPlayerScripts": { "$path": "src/StarterPlayer/StarterPlayerScripts", "$ignoreUnknownInstances": true }
     }
   }
 }
