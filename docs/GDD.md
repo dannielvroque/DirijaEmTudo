@@ -239,6 +239,18 @@ raridade ou variante dos bichos; a sorte vem só de jogar (distância, upgrades,
 Robux ligado a esses sistemas, sem tocar em sorteio: cercado maior, bicho exclusivo com chance fixa e
 visível (comprado direto, não sorteado), 2x moedas, enfeites do cercado.
 
+## Ideia do dono em avaliação: mapa aberto (2026-12-18)
+
+"Dirija em tudo": tirar as cercas e deixar a área toda andável, com o limite nas montanhas ou num rio.
+O jogador continua indo para a frente (a distância conta só o avanço), e as moedas, obstáculos e bichos se
+espalham pela área. Proposta do Claude:
+- **Corredor aberto**: largura de ~150 a 250 studs, limitado por montanhas íngremes e rio (sem parede invisível)
+- **A estrada continua** como caminho rápido e seguro (melhor aderência, trilha de moedas); **fora dela** fica
+  mais lento (grama, lama, subidas), mas é onde estão os bichos e as moedas escondidas: risco × recompensa
+- Distância = maior avanço na direção da pista (voltar não conta); combustível já limita passear à toa
+- Moedas, obstáculos e bichos continuam data-driven (TrackLayout/BiomesConfig) e validados no servidor
+- Cuidados: desempenho no celular (mais área visível), subidas que capotam, guincho levando para a estrada
+
 ## Planejado para quando o projeto estiver mais maduro
 
 - **Pátio de garagens ("fazenda") visível para os outros jogadores** — aprovado pelo dono em 2026-12-18.

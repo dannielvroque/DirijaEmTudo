@@ -58,10 +58,12 @@ local RUN = {
     motorRadPerSecond = 11,            -- velocidade angular das rodas no speed 1
     motorTorque = 14000,               -- forte demais empina o jipe e ajuda a capotar no impacto
     motorMaxAcceleration = 50,         -- rad/s²: arrancada sem tranco
-    steerMaxAngle = 30,                -- graus
-    steerSpeed = 4,                    -- rad/s com que as rodas da frente viram
+    steerMaxAngle = 24,                -- graus, com o carro quase parado
+    steerMinAngleFactor = 0.45,        -- na velocidade máxima a roda vira só 45% do ângulo (menos sensível)
+    steerSpeed = 1.8,                  -- rad/s com que as rodas da frente viram (virar devagar = mais controle)
+    steerReturnSpeed = 3,              -- rad/s com que as rodas voltam ao centro ao soltar A/D
     uprightTorquePerSuspension = 6000, -- força que mantém o carro em pé, por ponto de suspensão
-    mudBaseFactor = 0.25,              -- força do motor na lama com pneus nível 1
+    mudBaseFactor = 0.5,               -- força do motor na lama com pneus nível 1 (0,25 freava demais)
     mudFactorPerGrip = 0.45,           -- quanto cada ponto de aderência acima de 1 recupera
     speedDisplayFactor = 1.3,          -- studs/s -> "km/h" do HUD
     impactThreshold = 9,               -- queda de velocidade num quadro (studs/s) que conta como batida
@@ -498,8 +500,11 @@ local function tickRun(run, dt)
         hinge.AngularVelocity = throttle * run.motorSpeed * power
     end
     -- Steer positivo (D) vira para a direita (rotação negativa no eixo vertical)
-    local target = -steer * math.rad(RUN.steerMaxAngle)
-    local step = RUN.steerSpeed * dt
+    -- Quanto mais rápido, menos a roda vira: um toque em A/D não joga o carro na cerca
+    local speedRatio = math.clamp(speed / math.max(run.maxLinearSpeed, 1), 0, 1)
+    local angleFactor = 1 - (1 - RUN.steerMinAngleFactor) * speedRatio
+    local target = -steer * math.rad(RUN.steerMaxAngle) * angleFactor
+    local step = (steer == 0 and RUN.steerReturnSpeed or RUN.steerSpeed) * dt
     for _, wheel in ipairs(run.steerHinges) do
         local angle = wheel.angle + math.clamp(target - wheel.angle, -step, step)
         if angle ~= wheel.angle then
