@@ -6,6 +6,9 @@
     COMO AJUSTAR:
     - Preço: baseCost (nível 2) e costGrowth (multiplica a cada nível). Equilíbrio de 2026-12-18:
       o mais barato (~$100) sai em 2–3 min com o primeiro bicho Comum ($1/s); conta no GDD
+    - Reequilíbrio (dono, 2026-12-18: "comprei tudo e sobrou muito dinheiro"): costGrowth 1,45 → 2,3
+      (10 níveis) e 1,75 → 3,2 (5 níveis). Jipe inteiro no máximo: ~$61 mil → ~$1,3 milhão. O começo
+      não muda (baseCost igual); o meio e o fim viram horas de caça, não minutos
     - Força: perLevel (quanto o stat cresce por nível, em relação ao base)
     - Upgrade novo: entrada nova aqui + o efeito no RunManager e o visual no CarFactory
 ]]
@@ -23,7 +26,7 @@ UpgradesConfig.Upgrades = {
         perLevel = 0.12,
         maxLevel = 10,
         baseCost = 120,
-        costGrowth = 1.45,
+        costGrowth = 2.3,
         color = Color3.fromRGB(235, 64, 64),
     },
     pneus = {
@@ -33,7 +36,7 @@ UpgradesConfig.Upgrades = {
         perLevel = 0.15,
         maxLevel = 10,
         baseCost = 120,
-        costGrowth = 1.45,
+        costGrowth = 2.3,
         color = Color3.fromRGB(45, 150, 245),
     },
     suspensao = {
@@ -43,7 +46,7 @@ UpgradesConfig.Upgrades = {
         perLevel = 0.15,
         maxLevel = 10,
         baseCost = 150,
-        costGrowth = 1.45,
+        costGrowth = 2.3,
         color = Color3.fromRGB(150, 80, 230),
     },
     tanque = {
@@ -53,7 +56,7 @@ UpgradesConfig.Upgrades = {
         perLevel = 0.25,
         maxLevel = 10,
         baseCost = 100,
-        costGrowth = 1.45,
+        costGrowth = 2.3,
         color = Color3.fromRGB(60, 200, 80),
     },
     blindagem = {
@@ -63,7 +66,7 @@ UpgradesConfig.Upgrades = {
         perLevel = 0.2,
         maxLevel = 10,
         baseCost = 180,
-        costGrowth = 1.45,
+        costGrowth = 2.3,
         color = Color3.fromRGB(80, 160, 255),
     },
     turbo = {
@@ -73,7 +76,7 @@ UpgradesConfig.Upgrades = {
         perLevel = 0.12,
         maxLevel = 10,
         baseCost = 250,
-        costGrowth = 1.5,
+        costGrowth = 2.3,
         color = Color3.fromRGB(255, 140, 30),
     },
     guincho = {
@@ -83,7 +86,7 @@ UpgradesConfig.Upgrades = {
         perLevel = 1,
         maxLevel = 5,
         baseCost = 300,
-        costGrowth = 1.8,
+        costGrowth = 3.2,
         color = Color3.fromRGB(230, 50, 50),
     },
     iluminacao = {
@@ -93,7 +96,7 @@ UpgradesConfig.Upgrades = {
         perLevel = 1,
         maxLevel = 5,
         baseCost = 200,
-        costGrowth = 1.7,
+        costGrowth = 3.2,
         color = Color3.fromRGB(255, 210, 40),
     },
 }
