@@ -28,10 +28,12 @@ local AnimalModel = {}
 local SPARKLE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 local EYE_COLOR = Color3.fromRGB(22, 22, 28)
 local PART_NAMES = {
-    body = "Body", eyes = "Eyes", glow = "Glow", legsA = "LegsA", legsB = "LegsB", tail = "Tail", tailGlow = "TailGlow",
-    ears = "Ears", wingL = "WingL", wingR = "WingR",
+    body = "Body", eyes = "Eyes", glow = "Glow", jaw = "Jaw", legsA = "LegsA", legsB = "LegsB", tail = "Tail",
+    tailGlow = "TailGlow", ears = "Ears", wingL = "WingL", wingR = "WingR",
 }
-local GROUP_ORDER = { "body", "eyes", "glow", "legsA", "legsB", "tail", "tailGlow", "ears", "wingL", "wingR" }
+local GROUP_ORDER = { "body", "eyes", "glow", "jaw", "legsA", "legsB", "tail", "tailGlow", "ears", "wingL", "wingR" }
+local GROWL_EVERY = { 4, 9 }  -- segundos entre rosnados (sozinho)
+local GROWL_TIME = 0.95       -- duração do rosnado (abre a boca, tranco para a frente, treme)
 local BLINK_TIME = 0.12    -- segundos de olho fechado
 local BLINK_EVERY = { 2.5, 5.5 }
 local LABEL_MARGIN = 0.3   -- o ponto da etiqueta fica um pouco acima do topo do bicho
@@ -110,7 +112,7 @@ local function buildTemplate(animalId: string, variant)
     for _, groupName in ipairs(GROUP_ORDER) do
         local group = groups[groupName]
         if group then
-            local glow = groupName == "glow" or groupName == "tailGlow" or (groupName == "eyes" and animal.mesh.glowEyes == true)
+            local glow = groupName == "glow" or groupName == "tailGlow" or (groupName == "eyes" and animal.mesh.glowEyes ~= false)
             local part = buildGroupPart(animal, variant, group, minV, maxV, glow)
             part.Name = PART_NAMES[groupName]
             part.Parent = model
@@ -297,8 +299,14 @@ function AnimalModel.Build(animalId, variantId, sizeId, extraScale)
         phase = math.random() * 6, move = 0, clock = math.random() * 10, cframes = table.create(#parts),
         labelPoint = body:FindFirstChild("LabelPoint"),
         eyes = model:FindFirstChild("Eyes"), nextBlink = math.random() * 3, blinking = false,
+        nextGrowl = 1 + math.random() * GROWL_EVERY[2], growlAt = -10,
+        glows = {},
     }
     if rig.eyes then rig.eyesSize = rig.eyes.Size end
+    -- Partes que brilham pulsam (cor do Neon multiplicada de 70% a 100%)
+    for _, part in ipairs(parts) do
+        if part.Material == Enum.Material.Neon then table.insert(rig.glows, part) end
+    end
     return model, parts, rig
 end
 
@@ -332,7 +340,27 @@ function AnimalModel.Pose(rig, root: CFrame, dt: number, moving: boolean, fast: 
     local float = (recipe.float or 0) * scale
     local sway = (recipe.sway or 0) * (0.5 + move)
     local bob = math.sin(clock * (recipe.floatRate or 2.2)) * float + float
-    root = root * CFrame.new(0, bob, 0) * CFrame.Angles(0, 0, math.sin(clock * 2.6 + phase * 0.5) * sway)
+    -- Rosnado: de tempos em tempos (e quando foge, AnimalModel.Growl) abre a boca, dá um tranco e treme
+    if clock >= rig.nextGrowl then
+        rig.growlAt = clock
+        rig.nextGrowl = clock + GROWL_EVERY[1] + math.random() * (GROWL_EVERY[2] - GROWL_EVERY[1])
+    end
+    local g = clock - rig.growlAt
+    local growl = 0
+    if g >= 0 and g < GROWL_TIME then
+        growl = g < 0.12 and g / 0.12 or (g > GROWL_TIME - 0.2 and (GROWL_TIME - g) / 0.2 or 1)
+    end
+    local breath = math.sin(clock * 2.4) -- respiração pesada
+    local lunge = growl * 0.14 * scale
+    local shake = math.sin(clock * 55) * 0.035 * growl
+    root = root * CFrame.new(0, bob + (breath * 0.5 + 0.5) * 0.025 * scale, lunge)
+        * CFrame.Angles(breath * 0.02 + growl * 0.08, shake, math.sin(clock * 2.6 + phase * 0.5) * sway + shake)
+    -- Brilho pulsando (mais forte no rosnado)
+    if #rig.glows > 0 then
+        local level = math.clamp(0.78 + 0.22 * math.sin(clock * 3.2) + growl * 0.3, 0, 1)
+        local color = Color3.new(level, level, level)
+        for _, part in ipairs(rig.glows) do part.Color = color end
+    end
     -- Piscar: olhos achatados por um instante
     if rig.eyes and rig.eyesSize then
         if not rig.blinking and clock >= rig.nextBlink then
@@ -352,6 +380,10 @@ function AnimalModel.Pose(rig, root: CFrame, dt: number, moving: boolean, fast: 
             local c = math.cos(phase)
             if kind == "LegsB" then s, c = -s, -c end
             offset = CFrame.new(0, math.max(c, 0) * lift, s * stride)
+        elseif kind == "Jaw" then
+            local p = (pivots.jaw or Vector3.zero) * scale
+            local open = (recipe.jawOpen or 0.12) * (0.7 + 0.3 * breath) + (recipe.jawGrowl or 0.5) * growl
+            offset = around(p, CFrame.Angles(open, 0, 0))
         elseif kind == "Tail" or kind == "TailGlow" then
             local p = (pivots.tail or Vector3.zero) * scale
             local speed = (fast and 16 or 6) * (recipe.tailRate or 1)
@@ -374,6 +406,13 @@ function AnimalModel.Pose(rig, root: CFrame, dt: number, moving: boolean, fast: 
         cframes[i] = root * offset * rig.rest[i]
     end
     Workspace:BulkMoveTo(rig.parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+-- Rosna agora (ex.: o jogador chegou perto e o monstro bufa antes de fugir)
+function AnimalModel.Growl(rig)
+    if rig and not rig.legacy and rig.clock - rig.growlAt > GROWL_TIME then
+        rig.growlAt = rig.clock
+    end
 end
 
 -- Quanto o corpo pula ao andar (o coelho pula todo; quem tem patas mexendo pula pouco)

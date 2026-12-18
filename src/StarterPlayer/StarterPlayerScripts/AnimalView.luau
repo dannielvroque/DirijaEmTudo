@@ -176,6 +176,12 @@ local function updateAnimal(entry, t, dt)
     local position = AnimalMotion.LegPosition(leg, t)
     local y = groundY(entry, position.X, position.Z)
 
+    -- Começou a fugir (alguém chegou perto): rosna e dá o tranco antes de correr
+    if leg.state ~= entry.lastState then
+        if leg.state == "flee" then AnimalModel.Growl(entry.rig) end
+        entry.lastState = leg.state
+    end
+
     local heading = AnimalMotion.Heading(leg)
     local moving = heading ~= nil and t < AnimalMotion.LegEnd(leg) and leg.state ~= "trapped"
     if moving then
