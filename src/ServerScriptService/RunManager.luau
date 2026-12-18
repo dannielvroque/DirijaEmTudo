@@ -38,6 +38,7 @@ local RUN = {
     recordKey = "pista",               -- chave em data.records
     spawnAfterRun = CFrame.new(0, 4, -18),
     dropHeight = 0.5,                  -- o carro nasce com as rodas um pouco acima do chão e assenta
+    winchLift = 1,                     -- folga extra ao guinchar (o lugar pode ter lama afundada ou pedra)
     -- Suspensão (studs e massas do Roblox)
     hubMass = 2,                       -- massa do cubo de cada roda
     suspensionSag = 0.35,              -- quanto a mola comprime só com o peso do carro
@@ -306,7 +307,7 @@ local function buildCar(player, state)
 
     car.Parent = getFolder("Runs")
 
-    return car, chassis, seat, driveHinges, steerHinges, info.radius, flame
+    return car, chassis, seat, driveHinges, steerHinges, info.radius, flame, info.groundOffset
 end
 
 -- ==================== REGRAS DA ESTRADA ====================
@@ -574,7 +575,7 @@ function RunManager.Start(player)
         return false
     end
 
-    local ok, car, chassis, seat, driveHinges, steerHinges, radius, flame = pcall(buildCar, player, state)
+    local ok, car, chassis, seat, driveHinges, steerHinges, radius, flame, groundOffset = pcall(buildCar, player, state)
     if not ok then
         warn("[RunManager] Falha ao montar o carro: " .. tostring(car))
         notify(player, "RUN", "Não foi possível montar o carro")
@@ -592,6 +593,7 @@ function RunManager.Start(player)
         driveHinges = driveHinges,
         steerHinges = steerHinges,
         flame = flame,
+        groundOffset = groundOffset,
         motorSpeed = motorSpeed,
         maxLinearSpeed = motorSpeed * radius * turboBoost,
         grip = state.stats.grip,
@@ -664,8 +666,9 @@ function RunManager.UseWinch(player)
 
     run.winchLeft -= 1
     local x = math.clamp(position.X - TrackLayout.START.X, -TrackLayout.LANE_HALF + 3, TrackLayout.LANE_HALF - 3)
-    -- O pivô do carro fica no chão, então o alvo é o ponto da estrada (orientação de pé, para a frente)
-    run.car:PivotTo(CFrame.new(TrackLayout.START.X + x, surfaceY + RUN.dropHeight, position.Z + 8))
+    -- O pivô do carro é o centro do chassi: soma a altura do jipe (groundOffset), senão ele nasce
+    -- enterrado no chão. De pé e virado para a frente da pista.
+    run.car:PivotTo(CFrame.new(TrackLayout.START.X + x, surfaceY + run.groundOffset + RUN.winchLift, position.Z + 8))
     for _, part in ipairs(run.car:GetDescendants()) do
         if part:IsA("BasePart") then
             part.AssemblyLinearVelocity = Vector3.zero
