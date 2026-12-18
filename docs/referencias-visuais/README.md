@@ -87,3 +87,6 @@ de Bolhas no lugar da arma real). Não copiar nomes, personagens, artes ou telas
 - `06-arma-colorida-na-mao-barra-de-bichos.png` — a arma na mão do boneco é colorida e de fantasia (não
   realista), e a barra de baixo mostra a arma e os bichos com a renda de cada um. Para o nosso Lançador de
   Bolhas: brinquedo colorido, grande e bem visível na mão.
+- `07-boneco-segurando-arma-com-duas-maos.png` — o boneco segura a arma com as duas mãos, apoiada no ombro e
+  mirando para a frente (dono: "precisamos pôr a arma na mão do boneco"). O nosso Lançador de Bolhas deve ser
+  segurado assim, a pé.
