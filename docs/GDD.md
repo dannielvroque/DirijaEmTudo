@@ -254,6 +254,10 @@ Ideia do dono: "tu vai andar com o carro e vai ver que apareceu algum bicho".
     sorteado no servidor, com as chances à vista.
   - **Base/cercado com todos os bichos expostos**, cada um com a renda por segundo em cima.
   - Fica de fora: ver outros jogadores e as rendas deles (regra "sem social"), arma realista e vender sorte.
+  - Dono, sobre a base: "Aqui é a base onde fica os cercadinhos com os bichos capturados. Vê que eles não têm
+    um tamanho igual, então eles podem ser gigante, pode ser pequeno, e cada um rende dinheiro por segundo."
+    Ou seja: na garagem, **cada bicho fica no seu cercadinho**, exposto no tamanho sorteado (um Colossal é
+    visivelmente enorme), com placa da renda por segundo. Próxima fase depois da captura.
 
 ### 2. Nova Viagem (rebirth)
 Ao chegar a um marco, o jogador pode recomeçar os upgrades em troca de um **multiplicador permanente** de
