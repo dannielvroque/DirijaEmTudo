@@ -53,7 +53,9 @@ UpgradesConfig.Upgrades = {
         name = "Tanque",
         description = "Mais combustível para ir mais longe.",
         stat = "fuel",
-        perLevel = 0.25,
+        -- 0,25 → 0,15 com os galões (2026-12-18): o galão enche 30% do tanque, então o Tanque
+        -- conta duas vezes; no nível 10 o tanque tem 106 s (antes 146 s). Conta no GDD
+        perLevel = 0.15,
         maxLevel = 10,
         baseCost = 100,
         costGrowth = 2.3,

@@ -118,6 +118,10 @@ Remotes.CheckpointReached = getOrCreateEvent("CheckpointReached")
 -- Args: results (table: distance, coins, breakdown, newRecord, record, reason, unlocked)
 Remotes.RunResults = getOrCreateEvent("RunResults")
 
+-- Servidor → Cliente: pegou um galão (o servidor conferiu a distância; o cliente some com ele)
+-- Args: canId (number), added (number: segundos de combustível), fuel (number), maxFuel (number)
+Remotes.FuelCanCollected = getOrCreateEvent("FuelCanCollected")
+
 -- ==================== BICHOS (captura a pé) ====================
 
 -- (Descer do jipe é no cliente: o boneco é dele; o servidor passa a ver o banco vazio. Pelo servidor,

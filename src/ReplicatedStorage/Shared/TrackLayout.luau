@@ -257,7 +257,8 @@ function TrackLayout.Generate()
     if cached then return cached end
 
     local rng = Random.new(TrackLayout.SEED)
-    local layout = { obstacles = {}, coins = {}, checkpoints = {}, decor = {}, features = {}, landmarks = {}, animalSpots = {}, segments = BiomesConfig.GetTrackSegments() }
+    local layout = { obstacles = {}, coins = {}, checkpoints = {}, decor = {}, features = {}, landmarks = {}, animalSpots = {},
+        fuelCans = {}, segments = BiomesConfig.GetTrackSegments() }
     local coinId = 0
 
     -- Estruturas fixas (ponte etc.) com uma folga onde não entram obstáculos
@@ -449,6 +450,38 @@ function TrackLayout.Generate()
                         distance = dd, x = side * orng:NextNumber(spot.from, spot.to), zone = spot.zone, biome = segment.id,
                     })
                 end
+            end
+        end
+    end
+
+    -- ==================== GALÕES DE COMBUSTÍVEL ====================
+    -- Sorteio próprio (não muda nada acima). O intervalo cresce de everyStart a everyEnd ao longo do
+    -- bioma; a lateral foge de pedra, tronco e lama da estrada.
+    for _, segment in ipairs(layout.segments) do
+        local fc = segment.config.fuelCans
+        if fc then
+            local frng = Random.new(TrackLayout.SEED + 303 + segment.index)
+            local d = segment.startDistance + fc.start
+            while d < segment.endDistance - 20 do
+                local x = nil
+                for attempt = 1, 40 do
+                    if attempt % 8 == 0 then d += 12 end -- tudo ocupado aqui: um pouco mais à frente
+                    local candidate = frng:NextNumber(-fc.lateral, fc.lateral)
+                    local blocked = false
+                    for _, obstacle in ipairs(layout.obstacles) do
+                        if not obstacle.offroad and obstacle.type ~= "puddle"
+                            and math.abs(obstacle.distance - d) < 12 and math.abs(obstacle.x - candidate) < 7 then
+                            blocked = true
+                        end
+                    end
+                    if not blocked then
+                        x = candidate
+                        break
+                    end
+                end
+                table.insert(layout.fuelCans, { id = #layout.fuelCans + 1, distance = d, x = x or 0, biome = segment.id })
+                local t = (d - segment.startDistance) / segment.length
+                d += fc.everyStart + (fc.everyEnd - fc.everyStart) * t
             end
         end
     end

@@ -732,8 +732,56 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
   - **Para o jogo publicado**: ligar **"Allow Mesh / Image APIs"** (Game Settings > Security). Sem isso, os monstros
     caem no desenho antigo de peças (os animais de bolinha) e o jogo segue funcionando.
 
+- **2026-12-18**: **galões e bandeiras de recorde implementados** (ideias 1 e 3 da referência "Subida de Colina";
+  worktree a partir de `base_jogador`; aguarda o reteste do coordenador e o ok do dono). Valores em
+  `Config/TripConfig.luau`, posições em `BiomesConfig.Biomes.floresta.fuelCans`. Vídeo em
+  `docs/referencias-visuais/galoes/`.
+  - **Manobras e rampas: REJEITADAS pelo dono (2026-12-18)** — "Não achei legal esse negócio de manobra." A ideia 2
+    (tempo no ar, giro e pouso pagando $ com combo, o jipe flutuando no ar, rampas e lombadas na estrada e no campo)
+    chegou a ser feita e testada e **saiu inteira**: o jipe voltou à física de antes no ar (gravidade normal), não há
+    rampas nem lombadas, nem bônus de manobra. No reteste o jipe também ficou preso no campo perto de uma rampa ou de
+    um tronco. Não trazer de volta sem o dono pedir.
+  - **Galões**: 6 na estrada da Floresta (de ~150 m a ~1.340 m); o intervalo cresce de ~180 para ~300 m
+    (`everyStart`/`everyEnd`) e a lateral foge de pedra, tronco e lama. Cada um enche **30% do tanque cheio** (sem
+    passar do máximo). **Só o servidor** confere (centro do chassi a até 6,5 studs, uma vez por viagem, nunca num
+    quadro de "teleporte" nem até 2,5 s depois do guincho). O cliente desenha só os 3 mais perto (4 peças cada, sem
+    colisão, sem sombra, reaproveitados) e cada galão some só para quem pegou. HUD: linha "Próximo galão  X m" no
+    quadro do combustível (vermelha com o tanque abaixo de 25%) e aviso "GALÃO! +30% COMBUSTÍVEL".
+  - **Conta do combustível** (combustível = segundos acelerando; jipe nível 1 anda 17 studs/s, nível 10 ~35):
+    | | Tanque | Galão enche | Floresta inteira em linha reta | Sobra no fim (reto) |
+    |---|---|---|---|---|
+    | Nível 1 | 45 s | 13,5 s | 88 s | ~29 s |
+    | Tanque 4 + Motor 4 | 65 s | 19,5 s | ~66 s | sobra muito |
+    | Tudo no 10 | 106 s (antes 146) | 32 s | ~43 s | nunca acaba na estrada |
+    Em linha reta o nível 1 já termina a Floresta, mas cada ida a um monstro fora da estrada (lateral 20–78, no campo
+    o jipe anda ~10–12 studs/s) custa 5–15 s e a lama com pneu 1 dobra o gasto: com 4 ou 5 paradas de caça o tanque
+    nível 1 acaba entre ~900 e 1.200 m (estimativa, não medida com caça de verdade). O tanque base continua 45 s; o
+    upgrade **Tanque** caiu de +25% para **+15% por nível**, porque agora conta duas vezes (tanque maior e galão maior).
+    O limite de 240 s por viagem continua.
+  - **Bandeiras de recorde**: o recorde continua em `records.pista` e agora guarda a **lateral** em `records.pista_x`
+    (o ponto exato onde o maior avanço aconteceu). O servidor publica em `ReplicatedStorage.RecordFlags` (um
+    Configuration por jogador: distância, lateral, nome de exibição) e o cliente desenha: dourada "SEU RECORDE  N m" e
+    azuis com o nome dos outros (até 6), 2 peças + 1 nome cada, sem colisão, sem toque, sem raycast (exibição passiva,
+    regra 5). Ao passar: "PASSOU O SEU RECORDE!" / "PASSOU ANA!"; a 120 m da próxima, a linha do checkpoint vira
+    "Faltam 36 m para passar Ana".
+  - **Anti-teleporte do galão**: a posição do jipe chega do cliente em rajadas; a conta "andou mais do que consegue"
+    usa o tempo desde a última posição recebida (com o dt do quadro, rajadas comuns bloqueavam o galão e o jogador
+    passava por cima sem pegar). Teleporte de verdade ou guincho: 2,5 s sem galão.
+  - **Desempenho** (Studio, PC, bases cheias com `fill 20`, com os monstros novos): na base 3.262 peças no cliente,
+    60 FPS, pior quadro 19,3 ms; dirigindo 3.287 peças, 60 FPS, pior quadro 19,2 ms (p99 18,7). Peças desta fase:
+    bandeiras 2 cada e galões 12 (só na viagem). Nenhuma luz nem partícula nova.
+  - **Celular**: iPhone 14 e Galaxy A06 deitados, sem sobreposição; no toque o aviso do galão/bandeira fica a 1/3 da
+    tela, longe dos botões do MobileDrive.
+  - **Fica para depois**: missões em sequência, baú por marco, recomeço rápido e fantasma (ideias 4 a 7).
+
 ## Notas técnicas (aprendidas na implementação)
 
+- **Galões e bandeiras (2026-12-18)**: `require` de um módulo do servidor no `execute_luau` cria outra cópia (cache
+  de dados separado): para testar use os DebugHooks: `Bases:Invoke("levels", 10)` (todos os upgrades),
+  `("flag", {name, distance, lateral})` (bandeira de jogador falso) e `("record", {distance, lateral})`. Teleportar o
+  jipe bloqueia o galão por 2,5 s (anti-teleporte): espere antes de passar por ele. Sem as rampas, com a gravidade
+  normal o jipe quase não sai do chão numa rampa de peça: um pulo "de verdade" exigiria mexer na física no ar (foi
+  feito e rejeitado).
 - **Bases (2026-12-18)**: o Roblox põe o personagem no SpawnLocation logo depois do `CharacterAdded`; para nascer
   na base, espere o `HumanoidRootPart` e mova no quadro seguinte. `Players.MaxPlayers` é só leitura em script.
   Com `CharacterAutoLoads = false` (no `default.project.json` e no GameInit), quem carrega o personagem é o

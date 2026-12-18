@@ -31,6 +31,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local DataManager = require(ServerScriptService:WaitForChild("DataManager"))
 local GarageManager = require(ServerScriptService:WaitForChild("GarageManager"))
 local RunManager = require(ServerScriptService:WaitForChild("RunManager"))
+local RecordBoard = require(ServerScriptService:WaitForChild("RecordBoard"))
 local AnimalManager = require(ServerScriptService:WaitForChild("AnimalManager"))
 local WorldBuilder = require(ServerScriptService:WaitForChild("WorldBuilder"))
 local BaseManager = require(ServerScriptService:WaitForChild("BaseManager"))
@@ -106,6 +107,7 @@ local function onPlayerAdded(player)
     end
 
     GarageManager.SendState(player)
+    RecordBoard.Publish(player) -- bandeira de recorde na estrada (todos veem, ninguém interage)
     AnimalManager.OnPlayerAdded(player) -- renda por segundo dos bichos já capturados
     -- Renda do tempo fora (fica pendente até o jogador tocar em Coletar)
     AnimalManager.ComputeOffline(player, DataManager.TakeLastSeen(player))
@@ -132,6 +134,7 @@ end
 local function onPlayerRemoving(player)
     -- Antes de salvar: a corrida em andamento entra no resultado
     RunManager.Cancel(player, "Saiu do jogo")
+    RecordBoard.Remove(player)
     AnimalManager.OnPlayerRemoving(player)
     BaseManager.Release(player) -- a base volta a ficar vazia e neutra
     DataManager.OnPlayerLeaving(player)
@@ -395,6 +398,27 @@ if RunService:IsStudio() then
             local pending = AnimalManager.ComputeOffline(player, DataManager.TakeLastSeen(player))
             Remotes.DataUpdated:FireClient(player, "offline", pending)
             return pending and pending.amount or 0
+        elseif command == "flag" then
+            -- Bandeira de recorde de um jogador falso: arg = { name, distance, lateral } (distance nil apaga)
+            RecordBoard.SetFake(arg.name, arg.distance, arg.lateral)
+            return true
+        elseif command == "levels" then
+            -- Todos os upgrades do primeiro jogador no nível arg (1 = jipe novo, 10 = máximo)
+            local player, data = firstPlayerData()
+            if not data then return false end
+            for upgradeId, upgrade in pairs(require(ReplicatedStorage.Config.UpgradesConfig).Upgrades) do
+                DataManager.SetUpgradeLevel(player, "jipe", upgradeId, math.clamp(arg or 1, 1, upgrade.maxLevel))
+            end
+            GarageManager.SendState(player)
+            return true
+        elseif command == "record" then
+            -- Muda o recorde do primeiro jogador: arg = { distance, lateral }
+            local player, data = firstPlayerData()
+            if not data then return false end
+            data.records.pista = arg.distance
+            data.records.pista_x = arg.lateral or 0
+            RecordBoard.Publish(player)
+            return true
         elseif command == "coins" then
             local player, data = firstPlayerData()
             if not data then return false end
