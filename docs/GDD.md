@@ -383,7 +383,7 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
     estiver no máximo): Nova Viagem (rebirth), vagas do cercado, upgrades do Lançador e o próximo bioma.
 - **2026-12-18 (dono) — referência "Subida de Colina" (Hill Climb Racing, Fingersoft):** "ver se a gente consegue
   pegar algumas ideias dele, principalmente a parte de fazer o jogador ficar jogando." O que segura o jogador lá e
-  como entraria aqui (ideias, a aprovar uma a uma):
+  como entraria aqui. **Dono aprovou 1, 2 e 3** (galões, manobras com combo, bandeiras de recorde):
   1. **Galões de combustível na estrada:** a viagem dura o quanto o jogador consegue chegar ao próximo galão
      ("dá ou não dá?"). Dá sentido a dirigir bem, sem voltar às moedas.
   2. **Manobras pagam:** tempo no ar, giro e "aterrissou de pé" dão bônus de dinheiro e sobem um combo com
