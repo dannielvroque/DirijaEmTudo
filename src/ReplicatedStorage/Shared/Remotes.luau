@@ -103,9 +103,7 @@ Remotes.UseWinch = getOrCreateEvent("UseWinch")
 -- Args: progress (table: distance, speed, fuel, maxFuel, biome, earned, nextCheckpoint)
 Remotes.RunProgress = getOrCreateEvent("RunProgress")
 
--- Servidor → Cliente: moeda da estrada coletada (o cliente some com ela)
--- Args: coinId (number), value (number)
-Remotes.CoinCollected = getOrCreateEvent("CoinCollected")
+-- (As moedas da estrada saíram em 2026-12-18: o dinheiro vem dos bichos, da distância e dos checkpoints)
 
 -- Servidor → Cliente: checkpoint alcançado
 -- Args: index (number), bonus (number)
@@ -114,6 +112,23 @@ Remotes.CheckpointReached = getOrCreateEvent("CheckpointReached")
 -- Servidor → Cliente: resultado da corrida
 -- Args: results (table: distance, coins, breakdown, newRecord, record, reason, unlocked)
 Remotes.RunResults = getOrCreateEvent("RunResults")
+
+-- ==================== BICHOS (captura a pé) ====================
+
+-- Cliente → Servidor: descer do jipe (o servidor confere se está quase parado)
+Remotes.ExitVehicle = getOrCreateEvent("ExitVehicle")
+
+-- Cliente → Servidor: voltar ao jipe (senta pelo sitDriver, de qualquer ponto da coleira)
+Remotes.ReturnToVehicle = getOrCreateEvent("ReturnToVehicle")
+
+-- Cliente → Servidor: lançar uma bolha
+-- Args: direction (Vector3, unitária), targetId (number ou nil: bicho da mira assistida, só dica)
+-- O servidor usa a posição dele do personagem, confere intervalo, alcance, linha de visão e acerto
+Remotes.ShootBubble = getOrCreateEvent("ShootBubble")
+
+-- Servidor → Cliente: bichos deste jogador (só ele vê os dele)
+-- Args: kind ("spawn" | "move" | "remove" | "shot" | "capture" | "clear"), data (table)
+Remotes.AnimalUpdate = getOrCreateEvent("AnimalUpdate")
 
 -- ==================== DADOS ====================
 

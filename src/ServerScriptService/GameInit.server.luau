@@ -28,12 +28,14 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local DataManager = require(ServerScriptService:WaitForChild("DataManager"))
 local GarageManager = require(ServerScriptService:WaitForChild("GarageManager"))
 local RunManager = require(ServerScriptService:WaitForChild("RunManager"))
+local AnimalManager = require(ServerScriptService:WaitForChild("AnimalManager"))
 local WorldBuilder = require(ServerScriptService:WaitForChild("WorldBuilder"))
 
 -- ==================== MUNDO ====================
 
 local surfaceY = WorldBuilder.Build()
 RunManager.Init(surfaceY)
+AnimalManager.Init(surfaceY)
 
 -- ==================== JOGADOR ENTROU ====================
 
@@ -58,7 +60,8 @@ local function onPlayerAdded(player)
     end
 
     GarageManager.SendState(player)
-    print("[GameInit] Jogador conectado: " .. player.Name .. " | Moedas: " .. data.coins)
+    AnimalManager.OnPlayerAdded(player) -- renda por segundo dos bichos já capturados
+    print("[GameInit] Jogador conectado: " .. player.Name .. " | Dinheiro: " .. data.coins)
 end
 
 -- ==================== JOGADOR SAIU ====================
@@ -66,6 +69,7 @@ end
 local function onPlayerRemoving(player)
     -- Antes de salvar: a corrida em andamento entra no resultado
     RunManager.Cancel(player, "Saiu do jogo")
+    AnimalManager.OnPlayerRemoving(player)
     DataManager.OnPlayerLeaving(player)
     print("[GameInit] Jogador desconectou: " .. player.Name)
 end
@@ -110,6 +114,15 @@ Remotes.UseWinch.OnServerEvent:Connect(function(player)
     RunManager.UseWinch(player)
 end)
 
+-- Bichos: descer e voltar ao jipe (as bolhas são ligadas no AnimalManager.Init)
+Remotes.ExitVehicle.OnServerEvent:Connect(function(player)
+    RunManager.ExitVehicle(player)
+end)
+
+Remotes.ReturnToVehicle.OnServerEvent:Connect(function(player)
+    RunManager.ReturnToVehicle(player)
+end)
+
 -- ==================== DADOS ====================
 
 Remotes.GetPlayerData.OnServerInvoke = function(player)
@@ -119,6 +132,7 @@ Remotes.GetPlayerData.OnServerInvoke = function(player)
     -- Só o que a UI precisa; nada de dados internos
     return {
         coins = data.coins,
+        income = AnimalManager.GetIncome(player), -- dinheiro por segundo dos bichos
         vehicle = GarageManager.GetVehicleState(player),
         record = data.records.pista or 0,
         unlockedBiomes = data.unlockedBiomes,

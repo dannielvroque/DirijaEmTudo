@@ -3,7 +3,7 @@
     Garagem no servidor: veículo equipado, upgrades e compra de veículos.
 
     SEGURANÇA: o cliente só pede "melhorar X", "comprar Y" ou "equipar Y".
-    Posse, nível máximo, preço e moedas são checados aqui.
+    Posse, nível máximo, preço e dinheiro são checados aqui.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -62,7 +62,7 @@ function GarageManager.SetColor(player, colorId)
 
     if not DataManager.OwnsColor(player, colorId) then
         if entry.price > 0 and not DataManager.SpendCoins(player, entry.price) then
-            notify(player, "PAINT", "Moedas insuficientes")
+            notify(player, "PAINT", "Dinheiro insuficiente")
             return false
         end
         DataManager.AddColor(player, colorId)
@@ -82,7 +82,7 @@ function GarageManager.SendState(player)
     end
 end
 
--- Melhora o veículo equipado em um nível, cobrando moedas
+-- Melhora o veículo equipado em um nível, cobrando dinheiro
 function GarageManager.Upgrade(player, upgradeId)
     local state = GarageManager.GetVehicleState(player)
     if not state or not VehicleStats.GetUpgrade(upgradeId) then
@@ -97,7 +97,7 @@ function GarageManager.Upgrade(player, upgradeId)
         return false
     end
     if not DataManager.SpendCoins(player, cost) then
-        notify(player, "UPGRADE", "Moedas insuficientes")
+        notify(player, "UPGRADE", "Dinheiro insuficiente")
         return false
     end
 
@@ -119,7 +119,7 @@ function GarageManager.BuyVehicle(player, vehicleId)
         return false
     end
     if (vehicle.price or 0) > 0 and not DataManager.SpendCoins(player, vehicle.price) then
-        notify(player, "SHOP", "Moedas insuficientes")
+        notify(player, "SHOP", "Dinheiro insuficiente")
         return false
     end
 

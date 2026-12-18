@@ -8,7 +8,7 @@
     3. O jogo ativa/desativa automaticamente por data
 
     TIPOS DE EVENTO:
-    - bonus_coins: multiplica moedas
+    - bonus_coins: multiplica o dinheiro (o campo interno continua "coins")
     - exclusive_biome: bioma temporário
     - exclusive_part: peça exclusiva do evento
     - discount: desconto na loja
@@ -23,7 +23,7 @@ EventsConfig.Events = {
     natal_2025 = {
         active = true,
         name = "Natal na Neve",
-        description = "Moedas 2x + Bioma Polo Norte exclusivo!",
+        description = "Dinheiro 2x + Bioma Polo Norte exclusivo!",
         icon = "rbxassetid://ICON_NATAL",
         bannerColor = Color3.fromRGB(220, 20, 60),
 

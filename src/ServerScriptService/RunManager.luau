@@ -5,11 +5,15 @@
 
     - Motor, direção, combustível e estabilidade (suspensão)
     - Lama: o motor perde força se os pneus forem fracos
-    - Moedas da estrada e checkpoints (posições do TrackLayout)
+    - Checkpoints (posições do TrackLayout)
     - Distância (com limite de velocidade, para teleporte não render metros)
+    - Descer do jipe e voltar (captura de bichos a pé, ver AnimalManager): a pé o combustível não
+      gasta e o relógio da viagem para; o jogador fica a no máximo AnimalsConfig.Hunt.leash do jipe
     - Fim da corrida, recompensa, recorde e biomas alcançados
 
-    O cliente só mostra o HUD, desenha as moedas e manda "desistir".
+    As moedas da estrada saíram em 2026-12-18 (pedido do dono): o dinheiro vem da renda dos bichos;
+    a viagem paga só um prêmio pequeno de distância e checkpoints, para quem ainda não tem bicho.
+    O cliente só mostra o HUD e manda "desistir".
 ]]
 
 local RunService = game:GetService("RunService")
@@ -29,6 +33,8 @@ local CarFactory = require(Shared:WaitForChild("CarFactory"))
 local TrackLayout = require(Shared:WaitForChild("TrackLayout"))
 local GarageManager = require(ServerScriptService:WaitForChild("GarageManager"))
 local DataManager = require(ServerScriptService:WaitForChild("DataManager"))
+local AnimalManager = require(ServerScriptService:WaitForChild("AnimalManager"))
+local AnimalsConfig = require(Config:WaitForChild("AnimalsConfig"))
 
 local RunManager = {}
 
@@ -50,11 +56,12 @@ local RUN = {
     ballastMass = 30,                  -- peso baixo que segura o jipe em pé
     driverMass = 14,                   -- massa aproximada do avatar sentado (medida no Studio)
     ballastHeight = 0.6,               -- altura do peso em relação ao centro da roda (1 = no eixo)
-    fuelIdleRate = 0.15,               -- consumo parado (em relação ao consumo andando)
+    fuelIdleRate = 0.15,               -- consumo parado com o motorista no banco (a pé: zero)
     maxSeconds = 240,
     fallBelow = -25,                   -- abaixo do chão da pista = caiu
     progressInterval = 0.2,
-    coinRadius = 4.5,                  -- distância do centro do carro para pegar a moeda
+    exitSpeedTolerance = 1.5,          -- folga do "quase parado" no servidor (atraso da rede)
+    leashTeleport = 25,                -- além da coleira + isto, o servidor traz o personagem de volta
     motorRadPerSecond = 11,            -- velocidade angular das rodas no speed 1
     motorTorque = 14000,               -- forte demais empina o jipe e ajuda a capotar no impacto
     motorMaxAcceleration = 50,         -- rad/s²: arrancada sem tranco
@@ -74,6 +81,7 @@ local RUN = {
 local TURBO = UpgradesConfig.Turbo
 
 local activeRuns = {} -- userId -> run
+local keepNearCar -- definida mais abaixo (usa doorSpot)
 local surfaceY = 0
 
 -- ==================== HELPERS ====================
@@ -338,24 +346,6 @@ local function mudFactor(grip)
     return math.clamp(RUN.mudBaseFactor + RUN.mudFactorPerGrip * (grip - 1), RUN.mudBaseFactor, 1)
 end
 
--- Pega moedas perto do carro (cada moeda só uma vez por corrida)
-local function collectCoins(run, position)
-    local layout = TrackLayout.Generate()
-    local distance, x = TrackLayout.Project(position) -- moedas da estrada e do campo (x = lateral)
-    for _, coin in ipairs(layout.coins) do
-        if not run.collected[coin.id] and math.abs(coin.distance - distance) <= RUN.coinRadius then
-            if math.abs(coin.x - x) <= RUN.coinRadius then
-                run.collected[coin.id] = true
-                local biome = BiomesConfig.Biomes[coin.biome]
-                local value = biome and biome.rewards.coinValue or 1
-                run.coinEarnings += value
-                run.coinCount += 1
-                Remotes.CoinCollected:FireClient(run.player, coin.id, value)
-            end
-        end
-    end
-end
-
 -- Checkpoints alcançados pela distância
 local function reachCheckpoints(run)
     local layout = TrackLayout.Generate()
@@ -408,15 +398,15 @@ local function finishRun(run, reason)
         end
     end
 
+    local captures = AnimalManager.EndRun(player)
     local fromDistance = distanceCoins(distance)
-    local total = fromDistance + run.coinEarnings + run.checkpointEarnings
+    local total = fromDistance + run.checkpointEarnings
     local credited = total > 0 and DataManager.AddCoins(player, total) or 0
     local newRecord = DataManager.UpdateRecord(player, RUN.recordKey, distance)
 
     local data = DataManager.GetData(player)
     if data then
         data.stats.totalRuns += 1
-        data.stats.coinsCollected += run.coinCount
         data.totalDistance += distance
         Remotes.DataUpdated:FireClient(player, "coins", data.coins)
         Remotes.DataUpdated:FireClient(player, "record", data.records[RUN.recordKey] or 0)
@@ -436,20 +426,59 @@ local function finishRun(run, reason)
         character:PivotTo(RUN.spawnAfterRun)
     end
 
+    local animals = {}
+    for _, capture in ipairs(captures) do
+        local animal = AnimalsConfig.Animals[capture.animalId]
+        local variant = AnimalsConfig.GetVariant(capture.variantId)
+        table.insert(animals, (animal and animal.name or "?") .. ((variant and variant.id ~= "normal") and (" " .. variant.name) or ""))
+    end
+
     Remotes.RunResults:FireClient(player, {
         distance = distance,
         coins = credited,
         breakdown = {
             distance = fromDistance,
-            pickups = run.coinEarnings,
-            pickupCount = run.coinCount,
             checkpoints = run.checkpointEarnings,
         },
+        animals = animals,
+        income = AnimalManager.GetIncome(player),
         newRecord = newRecord,
         record = data and math.floor(data.records[RUN.recordKey] or 0) or distance,
         reason = reason,
         unlocked = unlocked,
     })
+end
+
+-- Ao lado da porta do motorista, no chão (descer do jipe e coleira)
+local function doorSpot(run)
+    local chassis = run.chassis
+    local seatSpot = chassis:FindFirstChild("SeatSpot")
+    local seatLocal = seatSpot and seatSpot.Position or Vector3.zero
+    local side = seatLocal.X >= 0 and 1 or -1
+    local halfWidth = run.car:GetExtentsSize().X / 2
+    local point = chassis.CFrame:PointToWorldSpace(Vector3.new(side * (halfWidth + 2.5), 0, seatLocal.Z))
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = { getFolder("Runs"), run.player.Character }
+    local hit = Workspace:Raycast(point + Vector3.new(0, 20, 0), Vector3.new(0, -60, 0), params)
+    local ground = hit and hit.Position or point
+    -- Olhando para a frente do jipe (o +Z do chassi)
+    local forward = chassis.CFrame:VectorToWorldSpace(Vector3.zAxis)
+    forward = Vector3.new(forward.X, 0, forward.Z).Unit
+    local stand = ground + Vector3.new(0, 3, 0)
+    return CFrame.lookAt(stand, stand + forward)
+end
+
+-- Coleira: o cliente avisa e puxa de volta com suavidade (HuntUI). Aqui é só a rede de segurança:
+-- muito além do limite (lag ou trapaça), o personagem volta para a porta do jipe.
+keepNearCar = function(run)
+    local character = run.player.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local offset = root.Position - run.chassis.Position
+    if Vector3.new(offset.X, 0, offset.Z).Magnitude > AnimalsConfig.Hunt.leash + RUN.leashTeleport then
+        character:PivotTo(doorSpot(run))
+    end
 end
 
 -- Um quadro da corrida
@@ -472,9 +501,14 @@ local function tickRun(run, dt)
         run.flame.Enabled = boosting
     end
 
+    -- A pé (banco vazio) o jipe fica estacionado: não gasta combustível e o relógio da viagem para
     local moving = math.abs(throttle) > 0.1
-    local burn = moving and (boosting and RUN.turboFuelRate or 1) or RUN.fuelIdleRate
+    local burn = moving and (boosting and RUN.turboFuelRate or 1) or (occupied and RUN.fuelIdleRate or 0)
     run.fuel -= dt * burn
+    if not occupied then
+        run.footSeconds += dt
+        keepNearCar(run)
+    end
     if run.fuel <= 0 then
         finishRun(run, "Acabou o combustível")
         return
@@ -524,15 +558,6 @@ local function tickRun(run, dt)
         run.distance = math.min(progress, run.distance + maxStep)
     end
 
-    -- Anti-teleporte também nas moedas: se o carro "pulou" mais do que consegue andar num quadro
-    -- (fora o guincho, que avisa em run.skipCoinCheck), as moedas desse quadro não contam
-    local jumped = run.lastPosition and (Vector3.new(position.X, 0, position.Z) - Vector3.new(run.lastPosition.X, 0, run.lastPosition.Z)).Magnitude > maxStep + 2
-    run.lastPosition = position
-    if run.skipCoinCheck then
-        run.skipCoinCheck = false
-    elseif not jumped then
-        collectCoins(run, position)
-    end
     reachCheckpoints(run)
 
     if run.distance >= run.trackLength then
@@ -543,7 +568,7 @@ local function tickRun(run, dt)
         finishRun(run, "Caiu da estrada")
         return
     end
-    if os.clock() - run.startedAt > RUN.maxSeconds then
+    if os.clock() - run.startedAt - run.footSeconds > RUN.maxSeconds then
         finishRun(run, "Tempo esgotado")
         return
     end
@@ -557,7 +582,9 @@ local function tickRun(run, dt)
             fuel = math.max(0, run.fuel),
             maxFuel = run.maxFuel,
             biome = segment.name,
-            earned = distanceCoins(run.distance) + run.coinEarnings + run.checkpointEarnings,
+            earned = distanceCoins(run.distance) + run.checkpointEarnings,
+            animals = AnimalManager.RunCaptures(run.player),
+            onFoot = not occupied,
             nextCheckpoint = nextCheckpoint(run.distance),
             inMud = mud,
             mudPower = mud and mudFactor(run.grip) or nil,
@@ -581,6 +608,41 @@ local function sitDriver(run, humanoid)
     if run.seat.Parent and not run.seat.Occupant then
         run.seat:Sit(humanoid)
     end
+end
+
+-- Descer do jipe para pegar bichos a pé: só com o jipe quase parado. Tira a solda do assento
+-- no servidor e põe o personagem ao lado da porta; o jipe fica estacionado (sem acelerador, o
+-- motor das rodas segura o carro parado).
+function RunManager.ExitVehicle(player)
+    local run = activeRuns[player.UserId]
+    if not run then return false end
+    local character = player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if not humanoid or humanoid.SeatPart ~= run.seat then return false end
+    local velocity = run.chassis.AssemblyLinearVelocity
+    if Vector3.new(velocity.X, 0, velocity.Z).Magnitude > AnimalsConfig.Hunt.exitMaxSpeed + RUN.exitSpeedTolerance then
+        notify(player, "RUN", "Pare o jipe para descer")
+        return false
+    end
+    local weld = run.seat:FindFirstChild("SeatWeld")
+    if weld then weld:Destroy() end
+    humanoid.Sit = false
+    task.wait()
+    if character.Parent and run.car.Parent then
+        character:PivotTo(doorSpot(run))
+    end
+    return true
+end
+
+-- Voltar ao jipe (botão VOLTAR AO JIPE): sempre pelo sitDriver, que sobe o personagem antes de
+-- sentar (senão a solda puxa o jipe para dentro do chão)
+function RunManager.ReturnToVehicle(player)
+    local run = activeRuns[player.UserId]
+    if not run or run.seat.Occupant then return false end
+    local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+    if not humanoid or humanoid.Health <= 0 then return false end
+    sitDriver(run, humanoid)
+    return true
 end
 
 -- Inicia uma corrida com o veículo equipado
@@ -641,10 +703,8 @@ function RunManager.Start(player)
         trackLength = TrackLayout.GetLength(),
         fuel = state.stats.fuel,
         maxFuel = state.stats.fuel,
-        collected = {},
-        coinEarnings = 0,
-        coinCount = 0,
         checkpoints = {},
+        footSeconds = 0,
         checkpointEarnings = 0,
         startedAt = os.clock(),
         lastSent = 0,
@@ -652,6 +712,7 @@ function RunManager.Start(player)
     activeRuns[player.UserId] = run
 
     sitDriver(run, humanoid)
+    AnimalManager.BeginRun(player, run)
 
     -- Quem desceu do jipe volta pelo prompt (toque no celular, E no teclado, botão no controle)
     local prompt = Instance.new("ProximityPrompt")
@@ -759,7 +820,6 @@ function RunManager.UseWinch(player)
 
     run.winchLeft -= 1
     run.car:PivotTo(winchSpot(run, position))
-    run.skipCoinCheck = true
     for _, part in ipairs(run.car:GetDescendants()) do
         if part:IsA("BasePart") then
             part.AssemblyLinearVelocity = Vector3.zero

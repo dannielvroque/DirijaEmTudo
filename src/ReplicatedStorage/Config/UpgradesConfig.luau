@@ -4,7 +4,8 @@
     Cada uma tem níveis com custo crescente, muda um stat e aparece no jipe (CarFactory).
 
     COMO AJUSTAR:
-    - Preço: baseCost (nível 2) e costGrowth (multiplica a cada nível)
+    - Preço: baseCost (nível 2) e costGrowth (multiplica a cada nível). Equilíbrio de 2026-12-18:
+      o mais barato (~$100) sai em 2–3 min com o primeiro bicho Comum ($1/s); conta no GDD
     - Força: perLevel (quanto o stat cresce por nível, em relação ao base)
     - Upgrade novo: entrada nova aqui + o efeito no RunManager e o visual no CarFactory
 ]]
@@ -21,7 +22,7 @@ UpgradesConfig.Upgrades = {
         stat = "speed",
         perLevel = 0.12,
         maxLevel = 10,
-        baseCost = 40,
+        baseCost = 120,
         costGrowth = 1.45,
         color = Color3.fromRGB(235, 64, 64),
     },
@@ -31,7 +32,7 @@ UpgradesConfig.Upgrades = {
         stat = "grip",
         perLevel = 0.15,
         maxLevel = 10,
-        baseCost = 40,
+        baseCost = 120,
         costGrowth = 1.45,
         color = Color3.fromRGB(45, 150, 245),
     },
@@ -41,7 +42,7 @@ UpgradesConfig.Upgrades = {
         stat = "suspension",
         perLevel = 0.15,
         maxLevel = 10,
-        baseCost = 50,
+        baseCost = 150,
         costGrowth = 1.45,
         color = Color3.fromRGB(150, 80, 230),
     },
@@ -51,7 +52,7 @@ UpgradesConfig.Upgrades = {
         stat = "fuel",
         perLevel = 0.25,
         maxLevel = 10,
-        baseCost = 30,
+        baseCost = 100,
         costGrowth = 1.45,
         color = Color3.fromRGB(60, 200, 80),
     },
@@ -61,7 +62,7 @@ UpgradesConfig.Upgrades = {
         stat = "armor",
         perLevel = 0.2,
         maxLevel = 10,
-        baseCost = 60,
+        baseCost = 180,
         costGrowth = 1.45,
         color = Color3.fromRGB(80, 160, 255),
     },
@@ -71,7 +72,7 @@ UpgradesConfig.Upgrades = {
         stat = "turbo",
         perLevel = 0.12,
         maxLevel = 10,
-        baseCost = 80,
+        baseCost = 250,
         costGrowth = 1.5,
         color = Color3.fromRGB(255, 140, 30),
     },
@@ -81,7 +82,7 @@ UpgradesConfig.Upgrades = {
         stat = "winch",
         perLevel = 1,
         maxLevel = 5,
-        baseCost = 100,
+        baseCost = 300,
         costGrowth = 1.8,
         color = Color3.fromRGB(230, 50, 50),
     },
@@ -91,7 +92,7 @@ UpgradesConfig.Upgrades = {
         stat = "lights",
         perLevel = 1,
         maxLevel = 5,
-        baseCost = 70,
+        baseCost = 200,
         costGrowth = 1.7,
         color = Color3.fromRGB(255, 210, 40),
     },

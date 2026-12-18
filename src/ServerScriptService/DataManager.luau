@@ -1,6 +1,7 @@
 --[[
     DataManager.luau (ServerScriptService)
-    Dados do jogador: dinheiro, veículos, upgrades, recordes e progresso.
+    Dados do jogador: dinheiro, veículos, upgrades, recordes, bichos capturados e progresso.
+    (O dinheiro fica salvo no campo `coins`: o nome interno não mudou quando a moeda virou "$".)
 
     USA DataStoreService para persistência.
     Toda lógica de moedas/dados roda NO SERVIDOR (segurança).
@@ -39,7 +40,7 @@ end
 -- Template de dados de um jogador novo
 local DEFAULT_DATA = {
     schemaVersion = SCHEMA_VERSION,
-    coins = 100, -- moedas iniciais
+    coins = 0, -- dinheiro inicial (2026-12-18: o primeiro upgrade vem do primeiro bicho, ver AnimalsConfig)
     totalDistance = 0,
 
     -- Veículos: possuídos, equipado e nível de cada upgrade por veículo
@@ -55,6 +56,11 @@ local DEFAULT_DATA = {
 
     -- Recordes (records.pista = maior distância na estrada)
     records = {},
+
+    -- Bichos capturados (álbum simples): animals[animalId] = { total = n, variants = { normal = n, ... } }
+    -- A raridade é fixa por bicho (AnimalsConfig), então bicho + variante bastam para contar tudo.
+    -- A renda por segundo sai daqui (AnimalsConfig.TotalIncome), calculada só no servidor.
+    animals = {},
 
     -- Biomas alcançados
     unlockedBiomes = { "floresta" },
@@ -72,6 +78,7 @@ local DEFAULT_DATA = {
         totalCoinsEarned = 0,
         longestRun = 0,
         coinsCollected = 0,
+        animalsCaught = 0,
     },
 
     -- Timestamp
@@ -159,9 +166,9 @@ function DataManager.GetData(player)
     return playerCache[player.UserId]
 end
 
--- ==================== MOEDAS ====================
+-- ==================== DINHEIRO (campo coins) ====================
 
--- Adicionar moedas (com verificação de multiplicador). Retorna o valor creditado
+-- Adicionar dinheiro (com verificação de multiplicador). Retorna o valor creditado
 function DataManager.AddCoins(player, amount)
     local data = playerCache[player.UserId]
     if not data then return 0 end
@@ -174,7 +181,22 @@ function DataManager.AddCoins(player, amount)
     return finalAmount
 end
 
--- Gastar moedas (retorna true/false)
+-- Multiplicador de dinheiro do jogador (passe "2x Dinheiro"; não mexe em sorte)
+function DataManager.MoneyMultiplier(player)
+    local data = playerCache[player.UserId]
+    return (data and data.gamePasses["coins_2x"]) and 2 or 1
+end
+
+-- Renda dos bichos já com o multiplicador (o valor vem inteiro do AnimalManager). Retorna o creditado
+function DataManager.AddIncome(player, amount)
+    local data = playerCache[player.UserId]
+    if not data or amount <= 0 then return 0 end
+    data.coins += amount
+    data.stats.totalCoinsEarned += amount
+    return amount
+end
+
+-- Gastar dinheiro (retorna true/false)
 function DataManager.SpendCoins(player, amount)
     local data = playerCache[player.UserId]
     if not data then return false end
@@ -279,6 +301,33 @@ function DataManager.UnlockBiome(player, biomeId)
 
     table.insert(data.unlockedBiomes, biomeId)
     return true
+end
+
+-- ==================== BICHOS ====================
+
+-- Registra um bicho capturado. Retorna o total desse bicho e dessa variante (ou nil)
+function DataManager.AddAnimal(player, animalId, variantId)
+    local data = playerCache[player.UserId]
+    if not data then return nil end
+    local entry = data.animals[animalId]
+    if not entry then
+        entry = { total = 0, variants = {} }
+        data.animals[animalId] = entry
+    end
+    entry.total += 1
+    entry.variants[variantId] = (entry.variants[variantId] or 0) + 1
+    data.stats.animalsCaught = (data.stats.animalsCaught or 0) + 1
+    return entry.total, entry.variants[variantId]
+end
+
+-- Quantos bichos o jogador já tem (todos)
+function DataManager.CountAnimals(player)
+    local data = playerCache[player.UserId]
+    local count = 0
+    for _, entry in pairs(data and data.animals or {}) do
+        count += entry.total or 0
+    end
+    return count
 end
 
 -- ==================== CICLO DE VIDA ====================
