@@ -793,9 +793,9 @@ local FUEL_BY_TIER = { "can", "cans", "barrel", "barrel" }
 -- mostra longarinas, eixos e molas.
 local PHYS_LIFT_PER_SUSPENSION_LEVEL = 0.06
 local VISUAL_LIFT_PER_SUSPENSION_LEVEL = 0.18
--- Pneus mais largos a cada nível (o raio vem do stat wheelRadius do VehicleStats, que não
--- mudou: com o raio crescendo 0,10 por nível o jipe no máximo capotou em 4 de 6 largadas;
--- com 0,06, em 1 de 16). A largura não piora a estabilidade (a bitola fica mais larga).
+-- Pneus mais largos a cada nível (o raio vem do stat wheelRadius do VehicleStats). Com a
+-- física de rodas esféricas e molas do RunManager, raio +0,10 e largura +0,10 por nível não
+-- fizeram o jipe capotar (0 de 10 largadas no máximo, 0 de 8 no nível 1).
 local WIDTH_PER_TIRE_LEVEL = 0.1
 
 local LOOK_GOLD = JeepLookConfig.Colors.Gold

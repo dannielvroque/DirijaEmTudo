@@ -45,19 +45,19 @@ JeepLookConfig.motor = {
     { label = "Motor dourado", block = "big", stacks = 4, stackHeight = 2.0, cover = "chrome", scoop = true, tip = "blue", gold = true },
 }
 
--- Pneus: a largura cresce 10% por nível (CarFactory) e o raio vem do stat wheelRadius;
+-- Pneus: raio (stat wheelRadius, +0,10 por nível) e largura (+0,10 por nível, CarFactory) crescem;
 -- aqui a cor do aro e da calota
 JeepLookConfig.pneus = {
     { label = "Pneus de trilha", rim = "Gray" },
-    { label = "Pneus mais largos", rim = "Gray" },
-    { label = "Pneus mais largos e aro prata", rim = "Silver" },
-    { label = "Pneus mais largos e aro cromado", rim = "Chrome", metal = true },
-    { label = "Pneus mais largos", rim = "Chrome", metal = true },
-    { label = "Pneus mais largos e aro vermelho", rim = "Red" },
-    { label = "Pneus mais largos e aro laranja", rim = "Orange" },
-    { label = "Pneus mais largos", rim = "Orange" },
-    { label = "Pneus bem largos e aro amarelo", rim = "Yellow" },
-    { label = "Pneus enormes com aro dourado", rim = "Gold", metal = true, goldHub = true },
+    { label = "Pneus maiores", rim = "Gray" },
+    { label = "Pneus maiores e aro prata", rim = "Silver" },
+    { label = "Pneus maiores e aro cromado", rim = "Chrome", metal = true },
+    { label = "Pneus maiores", rim = "Chrome", metal = true },
+    { label = "Pneus maiores e aro vermelho", rim = "Red" },
+    { label = "Pneus maiores e aro laranja", rim = "Orange" },
+    { label = "Pneus maiores", rim = "Orange" },
+    { label = "Pneus gigantes e aro amarelo", rim = "Yellow" },
+    { label = "Pneus gigantes com aro dourado", rim = "Gold", metal = true, goldHub = true },
 }
 
 -- Suspensão: a carroceria sobe (visual, ver CarFactory) e as molas aparecem com cor por nível
