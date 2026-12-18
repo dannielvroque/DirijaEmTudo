@@ -398,8 +398,16 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
 - **2026-12-18 (dono) — IDEIA: monstros no lugar de animais:** "Ao invés de pegue animais, seria capture os
   monstros, daí os upgrades do carro, além dos que já tem, seriam armas para colocar no carro, estribos e essas
   coisas! Daí ao invés de termos um cercadinho com animais, teríamos um cercadinho com os monstros capturados. Com
-  isso, podemos ter uma temática infinita dentro do jogo." (aguardando confirmação final do dono sobre nome e
-  direção; ver recomendação do coordenador na conversa)
+  isso, podemos ter uma temática infinita dentro do jogo."
+  **Decidido pelo dono (2026-12-18):**
+  - Nome do jogo: **Dirija por Tudo e Capture Monstros**.
+  - **Agora, já na Floresta:** os 8 animais viram 8 **monstros originais da Floresta** (nada de Pokémon ou de
+    outro jogo). Captura continua com o Lançador de Bolhas; raridade, variante, tamanho, renda, cercadinho e bases
+    seguem iguais (por dentro os dados continuam `animals`, para não quebrar os saves).
+  - **Armas do jipe = equipamentos de captura** de brinquedo (canhão de bolha, lança-rede, laço, raio de prender,
+    ímã), que ajudam a capturar da estrada e aparecem no jipe; também estribos e afins. Nunca machucar: só
+    capturar. Fase própria depois dos galões/manobras.
+  - Cada bioma novo traz seus monstros (Deserto, Neve, Vulcão...): temática infinita por atualização.
 
 ## Decisões registradas
 
