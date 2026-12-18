@@ -348,7 +348,9 @@ function BODIES.jipe(ctx, dims, config, opts)
         box(ctx, "TaillightFrame", Vector3.new(0.75, 0.75, 0.12), CFrame.new(x, base + 1.05, -front - 0.05), C.Dark)
         light(ctx, "Taillight", Vector3.new(0.55, 0.55, 0.12), CFrame.new(x, base + 1.05, -front - 0.08), C.Taillight)
     end
-    local spare = CFrame.new(0, base + 1.5, -front - 0.55) * ALONG_Z
+    -- Estepe apoiado logo acima do para-choque: não entra nele e, como o círculo afina
+    -- embaixo, as lanternas continuam à mostra mesmo com os pneus no máximo
+    local spare = CFrame.new(0, base + 0.55 + dims.radius, -front - 0.55) * ALONG_Z
     cylinder(ctx, "SpareTire", 0.8, dims.radius * 2, spare, C.Tire)
     cylinder(ctx, "SpareRim", 0.85, dims.radius * 1.2, spare, C.Dark)
     cylinder(ctx, "SpareHub", 0.9, dims.radius * 0.45, spare, C.Chrome, Enum.Material.Metal)
@@ -386,8 +388,9 @@ function BODIES.jipe(ctx, dims, config, opts)
     return {
         engine = CFrame.new(0, beltLine - 0.45, (front + cabinFront) / 2),
         rear = CFrame.new(0, topY, cabinBack + 1.3),
-        -- Sem bagageiro, o galão fica na traseira, ao lado do estepe
-        tank = opts.hasRack and CFrame.new(1.3, topY, cabinBack + 0.9) or CFrame.new(-1.75, base + 0.5, -front - 0.75),
+        -- Galão no teto, atrás (no bagageiro quando houver). Na traseira ele atravessava o
+        -- estepe e cobria a lanterna: não há espaço livre ao lado do estepe.
+        tank = CFrame.new(1.3, topY, cabinBack + 0.9),
         top = CFrame.new(0, topY, cabinMid),
         roof = CFrame.new(0, topY, cabinFront - 0.2),
         front = CFrame.new(0, base + 0.3, front + 0.75),
