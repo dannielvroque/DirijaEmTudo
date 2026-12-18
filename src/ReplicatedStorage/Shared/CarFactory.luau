@@ -437,7 +437,7 @@ function BODIES.jipe(ctx, dims, config, opts)
         cylinder(ctx, "TurbineIntake", 0.2, size * 0.7, turbine * CFrame.new(-0.4, 0, 0), C.Dark)
         if turbo.ring then
             -- Faces longe das tampas da turbina e da boca (senão piscam)
-            cylinder(ctx, "TurbineRing", 0.12, size + 0.08, turbine * CFrame.new(-0.37, 0, 0), lookColor(turbo.ring, C.Taillight),
+            cylinder(ctx, "TurbineRing", 0.14, size + 0.3, turbine * CFrame.new(-0.36, 0, 0), lookColor(turbo.ring, C.Taillight),
                 turbo.glow and Enum.Material.Neon or nil)
         end
         if turbo.pipe then

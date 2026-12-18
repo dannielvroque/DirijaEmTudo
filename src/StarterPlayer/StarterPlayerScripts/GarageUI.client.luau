@@ -542,8 +542,8 @@ local function updateFocus()
     end
     local free = math.max(right - left, 1)
     local center = (left + right) / 2 / viewport.X
-    -- O carro ocupa ~45% da largura da tela; se o espaço livre é menor, a câmera afasta um pouco
-    local zoom = math.clamp(0.45 / (free / viewport.X), 1, 1.6)
+    -- O carro ocupa ~60% da largura da tela; se o espaço livre é menor, o campo de visão abre
+    local zoom = math.clamp(0.6 / (free / viewport.X), 1, 1.5)
     GarageView.SetFocus(center, zoom)
 end
 

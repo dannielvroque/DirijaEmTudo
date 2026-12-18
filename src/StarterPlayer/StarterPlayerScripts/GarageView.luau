@@ -33,7 +33,7 @@ local REFERENCE_HEIGHT = 8.5
 local REFERENCE_SPAN = 11
 local FOCUS_SPEED = 6 -- quão rápido a câmera desliza para o novo enquadramento
 local BASE_FOV = 70
-local MAX_FOV = 85
+local MAX_FOV = 95
 
 -- Comemoração da compra
 local SOUND_UPGRADE = "rbxassetid://112485797063762" -- "UI - Level Up" (Creator Store, gratuito)
