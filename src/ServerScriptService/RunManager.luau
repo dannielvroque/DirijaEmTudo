@@ -174,7 +174,9 @@ local function buildCar(player, state)
     seat.Massless = true
     seat.HeadsUpDisplay = false
     seat.CollisionGroup = CAR_GROUP
-    seat.CFrame = chassis:FindFirstChild("SeatSpot").WorldCFrame
+    -- A frente do jipe fica no +Z do chassi, mas o "olhar" de uma peça é o -Z: gira o assento 180°
+    -- para o motorista olhar para a estrada (a câmera do Roblox fica atrás do assento)
+    seat.CFrame = chassis:FindFirstChild("SeatSpot").WorldCFrame * CFrame.Angles(0, math.pi, 0)
     seat.Parent = car
 
     local seatWeld = Instance.new("WeldConstraint")
