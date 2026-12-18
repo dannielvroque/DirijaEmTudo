@@ -624,11 +624,20 @@ local function tickRun(run, dt)
     end
     run.progress = progress
 
-    -- Anti-teleporte: o carro andou mais do que consegue num quadro = galão não conta
-    if (position - run.lastPosition).Magnitude > maxStep then
+    -- Anti-teleporte: andou mais do que o carro consegue desde a última posição recebida = teleporte.
+    -- A posição chega do cliente em rajadas (fica parada uns quadros e depois pula), então a conta usa o
+    -- tempo desde a última mudança, não o dt do quadro (com o dt, rajadas comuns bloqueavam o galão).
+    local moved = (position - run.lastPosition).Magnitude
+    local warped = false
+    if moved > 0.01 then
+        local allowed = (run.maxLinearSpeed * 1.6 + 20) * (now - run.lastMoveAt) + 1
+        warped = moved > allowed
+        run.lastPosition, run.lastMoveAt = position, now
+    end
+    if warped then
+        -- Teleporte de verdade: nada de galão por alguns segundos (senão bastava parar em cima dele)
         run.warpBlockUntil = now + FUEL.blockAfterWarp
     end
-    run.lastPosition = position
     collectFuelCans(run, position, now)
 
     reachCheckpoints(run)
@@ -765,6 +774,7 @@ function RunManager.Start(player)
         lastSent = 0,
         -- Galões e recorde (TripConfig)
         lastPosition = chassis.Position,
+        lastMoveAt = os.clock(),
         progress = 0,
         recordLateral = 0,
         warpBlockUntil = 0,

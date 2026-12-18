@@ -20,7 +20,7 @@ TripConfig.Fuel = {
     pickupRadius = 6.5,    -- studs do centro do chassi ao galão (o servidor confere)
     drawAhead = 420,       -- o cliente desenha só os galões até esta distância à frente
     drawBehind = 40,       -- e um pouquinho atrás (o que passou e não pegou)
-    blockAfterWarp = 2.5,  -- s sem galão depois do guincho ou de um "teleporte"
+    blockAfterWarp = 2.5,  -- s sem galão depois do guincho ou de um teleporte
 }
 
 -- ==================== BANDEIRAS DE RECORDE ====================

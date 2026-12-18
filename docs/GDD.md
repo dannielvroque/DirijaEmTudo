@@ -729,8 +729,8 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
 
 - **2026-12-18**: **galões e bandeiras de recorde implementados** (ideias 1 e 3 da referência "Subida de Colina";
   worktree a partir de `base_jogador`; aguarda o reteste do coordenador e o ok do dono). Valores em
-  `Config/TripConfig.luau`, posições em `BiomesConfig.Biomes.floresta.fuelCans`. Fotos e vídeo em
-  `docs/referencias-visuais/manobras/`.
+  `Config/TripConfig.luau`, posições em `BiomesConfig.Biomes.floresta.fuelCans`. Vídeo em
+  `docs/referencias-visuais/galoes/`.
   - **Manobras e rampas: REJEITADAS pelo dono (2026-12-18)** — "Não achei legal esse negócio de manobra." A ideia 2
     (tempo no ar, giro e pouso pagando $ com combo, o jipe flutuando no ar, rampas e lombadas na estrada e no campo)
     chegou a ser feita e testada e **saiu inteira**: o jipe voltou à física de antes no ar (gravidade normal), não há
@@ -759,6 +759,12 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
     azuis com o nome dos outros (até 6), 2 peças + 1 nome cada, sem colisão, sem toque, sem raycast (exibição passiva,
     regra 5). Ao passar: "PASSOU O SEU RECORDE!" / "PASSOU ANA!"; a 120 m da próxima, a linha do checkpoint vira
     "Faltam 36 m para passar Ana".
+  - **Anti-teleporte do galão**: a posição do jipe chega do cliente em rajadas; a conta "andou mais do que consegue"
+    usa o tempo desde a última posição recebida (com o dt do quadro, rajadas comuns bloqueavam o galão e o jogador
+    passava por cima sem pegar). Teleporte de verdade ou guincho: 2,5 s sem galão.
+  - **Desempenho** (Studio, PC, bases cheias com `fill 20`, com os monstros novos): na base 3.262 peças no cliente,
+    60 FPS, pior quadro 19,3 ms; dirigindo 3.287 peças, 60 FPS, pior quadro 19,2 ms (p99 18,7). Peças desta fase:
+    bandeiras 2 cada e galões 12 (só na viagem). Nenhuma luz nem partícula nova.
   - **Celular**: iPhone 14 e Galaxy A06 deitados, sem sobreposição; no toque o aviso do galão/bandeira fica a 1/3 da
     tela, longe dos botões do MobileDrive.
   - **Fica para depois**: missões em sequência, baú por marco, recomeço rápido e fantasma (ideias 4 a 7).
