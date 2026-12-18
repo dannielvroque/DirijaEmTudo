@@ -219,11 +219,11 @@ do -- 1. Espinhoto (Comum): broto bravo, folhas-espinho como chifres, sorriso de
 end
 
 do -- 2. Cogumelo Tóxico (Comum): chapéu roxo com pintas verdes que brilham, presas e esporos no ar
-    local cap, capR = V(0, 1.15, 0.05), V(0.8, 0.42, 0.8)
+    local cap, capR = V(0, 1.34, 0.05), V(0.8, 0.4, 0.8)
     local p = {
-        L("body", { V(0, 0.12, 0), V(0, 0.58, 0.02), V(0, 1.0, 0) }, { 0.42, 0.44, 0.36 }, "stem", 10),
+        L("body", { V(0, 0.12, 0), V(0, 0.6, 0.02), V(0, 1.16, 0) }, { 0.42, 0.44, 0.38 }, "stem", 10),
         E("body", cap, capR, "main", V(5, 0, 0)),
-        E("body", V(0, 1.02, 0.06), V(0.72, 0.12, 0.72), "gill", V(5, 0, 0)),
+        E("body", V(0, 1.2, 0.06), V(0.72, 0.12, 0.72), "gill", V(5, 0, 0)),
         E("body", V(0, 0.52, 0.38), V(0.24, 0.11, 0.08), "mouth"),
         E("jaw", V(0, 0.42, 0.33), V(0.27, 0.09, 0.13), "stem"),
         E("glow", V(0.62, 1.62, 0.35), V(0.06, 0.06, 0.06), "glow"),
@@ -231,8 +231,8 @@ do -- 2. Cogumelo Tóxico (Comum): chapéu roxo com pintas verdes que brilham, p
         E("glow", V(0.22, 1.98, -0.42), V(0.05, 0.05, 0.05), "glow"),
         E("glow", V(-0.3, 2.12, 0.25), V(0.045, 0.045, 0.045), "glow"),
     }
-    angryEyes(p, 0.16, 0.74, 0.39, 0.12, 0.06)
-    brows(p, 0.17, 0.85, 0.41, 0.24, 26, 0.07)
+    angryEyes(p, 0.16, 0.8, 0.39, 0.12, 0.06)
+    brows(p, 0.17, 0.92, 0.41, 0.24, 26, 0.08)
     fangs(p, "body", { -0.12, 0.12 }, 0.62, 0.43, 0.16, true)
     fangs(p, "body", { -0.04, 0.04 }, 0.62, 0.44, 0.08, true)
     fangs(p, "jaw", { -0.14, 0, 0.14 }, 0.44, 0.44, 0.08, false)
@@ -321,8 +321,8 @@ do -- 5. Javacacto (Raro): javali em investida, presas curvas enormes, costas de
         L("body", { V(0, 1.45, -1.1), V(0, 1.25, -1.35), V(0, 1.35, -1.5) }, { 0.06, 0.05, 0 }, "main", 5),
     }
     both(p, "E", "body", V(0.08, 0.78, 1.99), V(0.035, 0.045, 0.02), "eye")
-    angryEyes(p, 0.27, 1.32, 1.36, 0.11, 0.055)
-    brows(p, 0.28, 1.44, 1.38, 0.28, 24, 0.1)
+    angryEyes(p, 0.2, 1.13, 1.67, 0.1, 0.05)
+    brows(p, 0.21, 1.24, 1.69, 0.26, 24, 0.1)
     both(p, "L", "body", { V(0.22, 0.74, 1.74), V(0.44, 0.86, 1.96), V(0.53, 1.18, 1.96), V(0.44, 1.46, 1.8) }, { 0.09, 0.075, 0.05, 0 }, "tooth", 6)
     fangs(p, "jaw", { -0.12, 0, 0.12 }, 0.62, 1.86, 0.08, false)
     both(p, "L", "body", { V(0.32, 1.75, 1.0), V(0.5, 1.95, 0.75) }, { V2(0.13, 0.05), 0 }, "main", 6)
