@@ -1,6 +1,8 @@
 --[[
     GarageManager.luau (ServerScriptService)
-    Garagem no servidor: veículo equipado, upgrades e compra de veículos.
+    Loja do jipe no servidor: veículo equipado, upgrades, cores e compra de veículos.
+    (A garagem saiu em 2026-12-18: a Loja abre por um botão e o jipe fica estacionado na base;
+    o BaseManager escuta OnStateChanged e refaz o jipe da vaga a cada compra.)
 
     SEGURANÇA: o cliente só pede "melhorar X", "comprar Y" ou "equipar Y".
     Posse, nível máximo, preço e dinheiro são checados aqui.
@@ -17,6 +19,8 @@ local CustomizationConfig = require(ReplicatedStorage:WaitForChild("Config"):Wai
 local DataManager = require(ServerScriptService:WaitForChild("DataManager"))
 
 local GarageManager = {}
+
+local stateListeners = {} -- callback(player) quando o veículo muda (upgrade, cor, compra, troca)
 
 local function notify(player, errorType, message)
     Remotes.NotifyError:FireClient(player, errorType, message)
@@ -74,12 +78,20 @@ function GarageManager.SetColor(player, colorId)
     return true
 end
 
--- Envia o veículo atual para o cliente
+-- Envia o veículo atual para o cliente e avisa quem escuta (o jipe da base)
 function GarageManager.SendState(player)
     local state = GarageManager.GetVehicleState(player)
     if state then
         Remotes.VehicleUpdated:FireClient(player, state)
+        for _, callback in ipairs(stateListeners) do
+            task.spawn(callback, player)
+        end
     end
+end
+
+-- callback(player) a cada mudança no veículo
+function GarageManager.OnStateChanged(callback)
+    table.insert(stateListeners, callback)
 end
 
 -- Melhora o veículo equipado em um nível, cobrando dinheiro

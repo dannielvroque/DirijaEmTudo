@@ -3,8 +3,9 @@
     Script principal. Ponto de entrada do servidor.
 
     Responsabilidades:
-    1. Montar o mundo (WorldBuilder) e ligar as corridas (RunManager)
-    2. Conectar eventos de jogadores (entrada e saída)
+    1. Montar o mundo (WorldBuilder) e ligar as corridas (RunManager) e as bases (BaseManager)
+    2. Conectar eventos de jogadores (entrada e saída): base livre ao entrar, personagem só depois
+       que o aparelho carregou (Player.Presence), renda do tempo fora, base liberada ao sair
     3. Conectar os RemoteEvents/RemoteFunctions aos handlers
     4. Iniciar auto-save
 
@@ -13,6 +14,8 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local MarketplaceService = game:GetService("MarketplaceService")
 
@@ -30,12 +33,49 @@ local GarageManager = require(ServerScriptService:WaitForChild("GarageManager"))
 local RunManager = require(ServerScriptService:WaitForChild("RunManager"))
 local AnimalManager = require(ServerScriptService:WaitForChild("AnimalManager"))
 local WorldBuilder = require(ServerScriptService:WaitForChild("WorldBuilder"))
+local BaseManager = require(ServerScriptService:WaitForChild("BaseManager"))
+
+-- O personagem só nasce quando a base do jogador está pronta e o aparelho terminou de carregar
+-- (também desligado no default.project.json)
+Players.CharacterAutoLoads = false
+
+local RESPAWN_DELAY = 3
 
 -- ==================== MUNDO ====================
 
 local surfaceY = WorldBuilder.Build()
 RunManager.Init(surfaceY)
 AnimalManager.Init(surfaceY)
+BaseManager.Init()
+
+-- ==================== PERSONAGEM ====================
+
+-- Nasce ao lado do jipe, na própria base; não colide com carros nem com os outros personagens
+local function onCharacterAdded(player, character)
+    RunManager.SetupCharacter(character)
+    character:PivotTo(BaseManager.SpawnCFrame(player))
+    local humanoid = character:WaitForChild("Humanoid", 10)
+    if humanoid then
+        humanoid.Died:Connect(function()
+            RunManager.Cancel(player, "O personagem caiu")
+            task.wait(RESPAWN_DELAY)
+            if player.Parent then
+                player:LoadCharacterAsync()
+            end
+        end)
+    end
+end
+
+-- Espera o aparelho carregar o jogo (e o anúncio de abertura, no celular) antes de começar
+local function waitUntilConnected(player)
+    local ok, presence = pcall(function() return player.Presence end)
+    if not ok then return end -- versão sem Presence: segue
+    local started = os.clock()
+    while player.Parent and presence ~= Enum.PlayerPresence.Connected and os.clock() - started < 60 do
+        player:GetPropertyChangedSignal("Presence"):Wait()
+        presence = player.Presence
+    end
+end
 
 -- ==================== JOGADOR ENTROU ====================
 
@@ -61,7 +101,24 @@ local function onPlayerAdded(player)
 
     GarageManager.SendState(player)
     AnimalManager.OnPlayerAdded(player) -- renda por segundo dos bichos já capturados
-    print("[GameInit] Jogador conectado: " .. player.Name .. " | Dinheiro: " .. data.coins)
+    -- Renda do tempo fora (fica pendente até o jogador tocar em Coletar)
+    AnimalManager.ComputeOffline(player, DataManager.TakeLastSeen(player))
+
+    -- Base livre: cercadinho com os bichos, jipe estacionado e placa
+    BaseManager.Assign(player)
+    if not BaseManager.GetIndex(player) then
+        Remotes.NotifyError:FireClient(player, "BASE", "Servidor cheio: você está sem base nesta partida")
+    end
+
+    player.CharacterAdded:Connect(function(character)
+        onCharacterAdded(player, character)
+    end)
+    waitUntilConnected(player)
+    if player.Parent and not player.Character then
+        player:LoadCharacterAsync()
+    end
+    print("[GameInit] Jogador conectado: " .. player.Name .. " | Dinheiro: " .. data.coins
+        .. " | Base: " .. tostring(BaseManager.GetIndex(player)))
 end
 
 -- ==================== JOGADOR SAIU ====================
@@ -70,11 +127,12 @@ local function onPlayerRemoving(player)
     -- Antes de salvar: a corrida em andamento entra no resultado
     RunManager.Cancel(player, "Saiu do jogo")
     AnimalManager.OnPlayerRemoving(player)
+    BaseManager.Release(player) -- a base volta a ficar vazia e neutra
     DataManager.OnPlayerLeaving(player)
     print("[GameInit] Jogador desconectou: " .. player.Name)
 end
 
--- ==================== GARAGEM ====================
+-- ==================== LOJA DO JIPE ====================
 
 Remotes.UpgradeVehicle.OnServerEvent:Connect(function(player, upgradeId)
     if type(upgradeId) ~= "string" then return end
@@ -134,6 +192,8 @@ Remotes.GetPlayerData.OnServerInvoke = function(player)
     return {
         coins = data.coins,
         income = AnimalManager.GetIncome(player), -- dinheiro por segundo dos bichos
+        offline = AnimalManager.GetPendingOffline(player), -- { amount, seconds } ou nil
+        baseIndex = BaseManager.GetIndex(player),
         vehicle = GarageManager.GetVehicleState(player),
         record = data.records.pista or 0,
         unlockedBiomes = data.unlockedBiomes,
@@ -141,6 +201,11 @@ Remotes.GetPlayerData.OnServerInvoke = function(player)
         dailyReady = os.time() - (data.lastDailyReward or 0) >= 86400,
     }
 end
+
+-- Renda do tempo fora: o servidor já sabe o valor; o cliente só pede para coletar
+Remotes.ClaimOfflineIncome.OnServerEvent:Connect(function(player)
+    AnimalManager.ClaimOffline(player)
+end)
 
 -- DAILY REWARD
 Remotes.ClaimDailyReward.OnServerEvent:Connect(function(player)
@@ -244,9 +309,95 @@ DataManager.StartAutoSave(120)
 -- Salvar todos ao fechar o servidor
 game:BindToClose(function()
     for _, player in ipairs(Players:GetPlayers()) do
+        AnimalManager.ClaimOffline(player)
+        DataManager.MarkLogout(player)
         DataManager.SavePlayerData(player)
     end
     task.wait(3)
 end)
+
+-- ==================== TESTE (só no Studio) ====================
+-- O DataStore não funciona no arquivo local e não dá para abrir 5 contas: estes ganchos enchem as
+-- bases livres com jogadores falsos (para medir o desempenho) e simulam a volta depois de um tempo
+-- fora. Não existem no jogo publicado (RunService:IsStudio).
+if RunService:IsStudio() then
+    local AnimalsConfig = require(Config:WaitForChild("AnimalsConfig"))
+    local UpgradesConfig = require(Config:WaitForChild("UpgradesConfig"))
+    local CustomizationConfig = require(Config:WaitForChild("CustomizationConfig"))
+
+    -- Álbum de teste: `count` combinações variadas (inclui Pequeno e Colossal)
+    local function testAlbum(rng, count)
+        local album = {}
+        local sizes = { "pequeno", "normal", "grande", "gigante", "colossal" }
+        local variants = { "normal", "normal", "normal", "dourado", "arcoiris" }
+        for _ = 1, count do
+            local animalId = AnimalsConfig.Order[rng:NextInteger(1, #AnimalsConfig.Order)]
+            local key = AnimalsConfig.ItemKey(variants[rng:NextInteger(1, #variants)], sizes[rng:NextInteger(1, #sizes)])
+            local entry = album[animalId] or { total = 0, variants = {}, sizes = {}, items = {} }
+            album[animalId] = entry
+            entry.total += 1
+            entry.items[key] = (entry.items[key] or 0) + 1
+        end
+        return album
+    end
+
+    local function testVehicle(rng)
+        local levels = {}
+        for _, upgradeId in ipairs(UpgradesConfig.Order) do
+            levels[upgradeId] = rng:NextInteger(1, UpgradesConfig.Upgrades[upgradeId].maxLevel)
+        end
+        local colors = CustomizationConfig.Colors
+        return { vehicleId = "jipe", levels = levels, colorId = colors[rng:NextInteger(1, #colors)].id }
+    end
+
+    local function firstPlayerData()
+        local player = Players:GetPlayers()[1]
+        return player, player and DataManager.GetData(player)
+    end
+
+    local hooks = ServerStorage:FindFirstChild("DebugHooks") or Instance.new("Folder")
+    hooks.Name = "DebugHooks"
+    hooks.Parent = ServerStorage
+    local hook = hooks:FindFirstChild("Bases") or Instance.new("BindableFunction")
+    hook.Name = "Bases"
+    hook.Parent = hooks
+    hook.OnInvoke = function(command, arg)
+        if command == "fill" then
+            -- Bases livres com jogadores falsos (arg = combinações por base, padrão 20)
+            local rng = Random.new(7)
+            local filled = 0
+            for index = 1, 5 do
+                local fake = { name = "Teste" .. index, animals = testAlbum(rng, arg or 20), vehicle = testVehicle(rng) }
+                if BaseManager.SetFake(index, fake) then filled += 1 end
+            end
+            return filled
+        elseif command == "clear" then
+            for index = 1, 5 do BaseManager.SetFake(index, nil) end
+            return true
+        elseif command == "album" then
+            -- Dá ao jogador um álbum de teste (bichos de tamanhos diferentes no cercado)
+            local player, data = firstPlayerData()
+            if not data then return false end
+            data.animals = testAlbum(Random.new(arg or 3), 16)
+            AnimalManager.RefreshIncome(player)
+            return AnimalManager.GetIncome(player)
+        elseif command == "offline" then
+            -- Simula a volta depois de `arg` segundos fora: refaz a conta e mostra a tela
+            local player, data = firstPlayerData()
+            if not data then return false end
+            data.lastLogout = os.time() - (arg or 3600)
+            local pending = AnimalManager.ComputeOffline(player, DataManager.TakeLastSeen(player))
+            Remotes.DataUpdated:FireClient(player, "offline", pending)
+            return pending and pending.amount or 0
+        elseif command == "coins" then
+            local player, data = firstPlayerData()
+            if not data then return false end
+            data.coins += arg or 1000
+            Remotes.DataUpdated:FireClient(player, "coins", data.coins)
+            return data.coins
+        end
+        return nil
+    end
+end
 
 print("[GameInit] Dirija por Tudo e Pegue Animais inicializado")

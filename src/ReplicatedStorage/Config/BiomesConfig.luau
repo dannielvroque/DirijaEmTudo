@@ -156,7 +156,8 @@ BiomesConfig.Biomes = {
         },
 
         -- Cercas de enfeite (trechos curtos, dos dois lados): largada e ponte. Não são barreira.
-        fenceSegments = { { -60, 40 }, { 664, 698 }, { 734, 768 } },
+        -- (Antes da largada fica o funil das bases, com cerca própria: BasesConfig/WorldBuilder.)
+        fenceSegments = { { 0, 40 }, { 664, 698 }, { 734, 768 } },
 
         -- Estruturas fixas (distância a partir do início do bioma)
         features = {

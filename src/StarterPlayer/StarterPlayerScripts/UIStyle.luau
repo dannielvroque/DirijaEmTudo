@@ -3,7 +3,7 @@
     Estilo visual da interface (referência: docs/referencias-visuais/01-identidade-visual-telas.png):
     painéis azul-marinho com borda clara, destaque amarelo-dourado no selecionado,
     botão de ação verde, texto branco arredondado com contorno escuro.
-    Usado pela garagem (GarageUI) e pela corrida (RunUI) para tudo ter a mesma cara.
+    Usado pela base e pela Loja (BaseUI) e pela corrida (RunUI) para tudo ter a mesma cara.
 ]]
 
 local TweenService = game:GetService("TweenService")

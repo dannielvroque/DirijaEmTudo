@@ -1,7 +1,9 @@
 --[[
     RunManager.luau (ServerScriptService)
-    Corrida: o veículo equipado vira carro físico na largada e o jogador dirige pela
-    estrada (W/S acelera e freia, A/D vira). O servidor cuida de tudo que vale dinheiro:
+    Corrida: o jipe estacionado na base do jogador vira carro físico na vaga e ele sai dirigindo
+    pelo funil até a largada e pela estrada (W/S acelera e freia, A/D vira). A distância só conta
+    a partir da largada. No fim (ou ao desistir) o jogador volta para a base e o jipe estaciona de
+    novo (BaseManager). O servidor cuida de tudo que vale dinheiro:
 
     - Motor, direção, combustível e estabilidade (suspensão)
     - Lama: o motor perde força se os pneus forem fracos
@@ -35,15 +37,17 @@ local GarageManager = require(ServerScriptService:WaitForChild("GarageManager"))
 local DataManager = require(ServerScriptService:WaitForChild("DataManager"))
 local AnimalManager = require(ServerScriptService:WaitForChild("AnimalManager"))
 local AnimalsConfig = require(Config:WaitForChild("AnimalsConfig"))
+local BaseManager = require(ServerScriptService:WaitForChild("BaseManager"))
 
 local RunManager = {}
 
--- Carros de jogadores diferentes não colidem (jogo sem interação entre jogadores)
+-- Carros de jogadores diferentes não colidem entre si nem com os personagens (jogo sem interação
+-- entre jogadores; os personagens também não se empurram)
 local CAR_GROUP = "Cars"
+local CHARACTER_GROUP = "Characters"
 
 local RUN = {
     recordKey = "pista",               -- chave em data.records
-    spawnAfterRun = CFrame.new(0, 4, -18),
     dropHeight = 0.5,                  -- o carro nasce com as rodas um pouco acima do chão e assenta
     winchLift = 1,                     -- folga extra ao guinchar (o lugar pode ter lama afundada ou pedra)
     -- Suspensão (studs e massas do Roblox)
@@ -227,8 +231,9 @@ local function addStability(chassis, suspension)
     align.Parent = chassis
 end
 
--- Monta o carro do jogador (o mesmo desenho da garagem) e liga motor, direção e estabilidade
-local function buildCar(player, state)
+-- Monta o carro do jogador (o mesmo desenho do jipe da base) e liga motor, direção e estabilidade.
+-- spawnFrame = chão da vaga da base (virado para o funil)
+local function buildCar(player, state, spawnFrame)
     local car, info = CarFactory.Build(state.vehicleId, state.levels, { color = GarageManager.GetPaint(state) })
     car.Name = "Car_" .. player.UserId
 
@@ -290,9 +295,9 @@ local function buildCar(player, state)
         end
     end
 
-    -- Só agora leva o carro para a largada (as peças acima foram montadas com o chão em y = 0)
-    -- Virado no rumo da estrada (a frente do jipe é o +Z do chassi, como o +Z do referencial da pista)
-    car:PivotTo(TrackLayout.FlatFrame(0) + Vector3.new(0, surfaceY + info.groundOffset + RUN.dropHeight, 0))
+    -- Só agora leva o carro para a vaga da base (as peças acima foram montadas com o chão em y = 0),
+    -- virado para o funil (a frente do jipe é o +Z do chassi, como o +Z do referencial da pista)
+    car:PivotTo(spawnFrame * CFrame.new(0, info.groundOffset + RUN.dropHeight, 0))
 
     addStability(chassis, state.stats.suspension)
 
@@ -412,7 +417,7 @@ local function finishRun(run, reason)
     end
     DataManager.SavePlayerData(player)
 
-    -- Tira o motorista do carro e leva de volta para a garagem
+    -- Tira o motorista do carro e leva de volta para a base; o jipe estaciona de novo na vaga
     local character = player.Character
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
     if humanoid then
@@ -422,7 +427,10 @@ local function finishRun(run, reason)
         run.car:Destroy()
     end
     if character and character.Parent then
-        character:PivotTo(RUN.spawnAfterRun)
+        character:PivotTo(BaseManager.SpawnCFrame(player))
+    end
+    if player.Parent then
+        BaseManager.SetOnTheRoad(player, false)
     end
 
     local animals = {}
@@ -507,9 +515,13 @@ local function tickRun(run, dt)
         run.flame.Enabled = boosting
     end
 
-    -- A pé (banco vazio) o jipe fica estacionado: não gasta combustível e o relógio da viagem para
+    -- A pé (banco vazio) o jipe fica estacionado: não gasta combustível e o relógio da viagem para.
+    -- Antes de cruzar a largada (saindo da base pelo funil) também não gasta
     local moving = math.abs(throttle) > 0.1
     local burn = moving and (boosting and RUN.turboFuelRate or 1) or (occupied and RUN.fuelIdleRate or 0)
+    if run.distance <= 0 and TrackLayout.Project(run.chassis.Position) < 0 then
+        burn = 0
+    end
     run.fuel -= dt * burn
     if not occupied then
         run.footSeconds += dt
@@ -647,9 +659,14 @@ function RunManager.Start(player)
         return false
     end
 
-    local ok, car, chassis, seat, driveHinges, steerHinges, radius, flame, groundOffset = pcall(buildCar, player, state)
+    -- O jipe sai da vaga da base; sem base (servidor acima do limite), sai do funil
+    local spawnFrame = BaseManager.ParkingCFrame(player)
+        or (TrackLayout.FlatFrame(-30) + Vector3.new(0, surfaceY + 0.2, 0))
+    BaseManager.SetOnTheRoad(player, true) -- o jipe parado some: o da corrida nasce no mesmo lugar
+    local ok, car, chassis, seat, driveHinges, steerHinges, radius, flame, groundOffset = pcall(buildCar, player, state, spawnFrame)
     if not ok then
         warn("[RunManager] Falha ao montar o carro: " .. tostring(car))
+        BaseManager.SetOnTheRoad(player, false)
         notify(player, "RUN", "Não foi possível montar o carro")
         return false
     end
@@ -801,7 +818,7 @@ function RunManager.UseWinch(player)
     local run = activeRuns[player.UserId]
     if not run then return false end
     if run.winchLeft <= 0 then
-        notify(player, "WINCH", "Sem usos de guincho. Melhore o Guincho na garagem")
+        notify(player, "WINCH", "Sem usos de guincho. Melhore o Guincho na Loja")
         return false
     end
 
@@ -834,11 +851,28 @@ function RunManager.Cancel(player, reason)
     end
 end
 
+-- Personagem no grupo que não colide com carros nem com outros personagens (inclusive acessórios
+-- que chegam depois)
+function RunManager.SetupCharacter(character)
+    local function apply(descendant)
+        if descendant:IsA("BasePart") then
+            descendant.CollisionGroup = CHARACTER_GROUP
+        end
+    end
+    for _, descendant in ipairs(character:GetDescendants()) do
+        apply(descendant)
+    end
+    character.DescendantAdded:Connect(apply)
+end
+
 -- Liga o loop de corridas. trackSurfaceY = altura do chão da pista (do WorldBuilder)
 function RunManager.Init(trackSurfaceY)
     surfaceY = trackSurfaceY or 0
     PhysicsService:RegisterCollisionGroup(CAR_GROUP)
+    PhysicsService:RegisterCollisionGroup(CHARACTER_GROUP)
     PhysicsService:CollisionGroupSetCollidable(CAR_GROUP, CAR_GROUP, false)
+    PhysicsService:CollisionGroupSetCollidable(CAR_GROUP, CHARACTER_GROUP, false)
+    PhysicsService:CollisionGroupSetCollidable(CHARACTER_GROUP, CHARACTER_GROUP, false)
 
     RunService.Heartbeat:Connect(function(dt)
         for _, run in pairs(activeRuns) do

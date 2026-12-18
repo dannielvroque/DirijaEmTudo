@@ -2,7 +2,8 @@
     WorldBuilder.luau (ServerScriptService)
     Monta o mundo uma vez, quando o servidor inicia:
     - Iluminação (dia ensolarado, cores saturadas)
-    - Garagem (oficina com elevador onde o carro fica em exibição)
+    - Começo do mapa (croqui do dono): 5 lotes de base em fila, virados para o pátio em funil que
+      afunila até a largada (BasesConfig). Quem ocupa cada base é o BaseManager.
     - Pista: estrada de terra, cercas, arcos neon nos checkpoints, cenário e obstáculos
     - Terreno: cores da estrada e da grama (paleta do bioma) e colinas/montanhas até o horizonte
 
@@ -18,7 +19,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = ReplicatedStorage:WaitForChild("Config")
 local BiomesConfig = require(Config:WaitForChild("BiomesConfig"))
-local GarageConfig = require(Config:WaitForChild("GarageConfig"))
+local BasesConfig = require(Config:WaitForChild("BasesConfig"))
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TrackLayout = require(Shared:WaitForChild("TrackLayout"))
@@ -166,71 +167,6 @@ local function buildLighting()
     end
 end
 
--- ==================== GARAGEM ====================
-
-local function buildGarage()
-    local root = folder(Workspace, "GarageRoom")
-    local floorY = 1
-    local center = GarageConfig.displayPosition
-    local wallHeight, halfWidth, backZ, frontZ = 16, 20, -24, 24
-    local wallColor = Color3.fromRGB(70, 78, 98)
-
-    -- Paredes, teto e portão aberto na frente
-    part(root, "BackWall", Vector3.new(halfWidth * 2, wallHeight, 1), CFrame.new(0, floorY + wallHeight / 2, backZ), wallColor, nil, { collide = true })
-    for _, side in ipairs({ -1, 1 }) do
-        part(root, "SideWall", Vector3.new(1, wallHeight, frontZ - backZ), CFrame.new(side * halfWidth, floorY + wallHeight / 2, 0), wallColor, nil, { collide = true })
-        part(root, "WallStripe", Vector3.new(1.1, 1, frontZ - backZ), CFrame.new(side * halfWidth, floorY + 3, 0), C.Yellow)
-    end
-    part(root, "BackStripe", Vector3.new(halfWidth * 2, 1, 1.1), CFrame.new(0, floorY + 3, backZ), C.Yellow)
-    part(root, "Ceiling", Vector3.new(halfWidth * 2, 1, frontZ - backZ), CFrame.new(0, floorY + wallHeight, 0), Color3.fromRGB(50, 55, 70))
-    part(root, "DoorFrame", Vector3.new(halfWidth * 2, 3, 1), CFrame.new(0, floorY + wallHeight - 1.5, frontZ), C.Dark)
-
-    -- Luminárias no teto
-    for _, x in ipairs({ -8, 0, 8 }) do
-        for _, z in ipairs({ -12, 0, 12 }) do
-            local lamp = part(root, "Lamp", Vector3.new(4, 0.3, 1), CFrame.new(x, floorY + wallHeight - 0.65, z), C.White, Enum.Material.Neon, { noShadow = true })
-            local light = Instance.new("PointLight")
-            light.Brightness = 1.2
-            light.Range = 22
-            light.Color = Color3.fromRGB(255, 248, 235)
-            light.Parent = lamp
-        end
-    end
-
-    -- Elevador: base metálica com faixas amarelas e pretas
-    local liftSize = Vector3.new(12, 0.6, 16)
-    part(root, "Lift", liftSize, CFrame.new(center.X, floorY + 0.3, center.Z), Color3.fromRGB(90, 95, 110), Enum.Material.DiamondPlate, { collide = true })
-    for i = 0, 15 do
-        local stripeColor = i % 2 == 0 and C.Yellow or C.Dark
-        local z = center.Z - liftSize.Z / 2 + 0.5 + i
-        for _, side in ipairs({ -1, 1 }) do
-            part(root, "LiftStripe", Vector3.new(0.8, 0.62, 1), CFrame.new(center.X + side * (liftSize.X / 2 - 0.4), floorY + 0.31, z), stripeColor)
-        end
-    end
-    for _, side in ipairs({ -1, 1 }) do
-        part(root, "LiftPost", Vector3.new(1, 9, 1), CFrame.new(center.X + side * 7.5, floorY + 4.5, center.Z), C.Yellow, nil, { collide = true })
-    end
-
-    -- Oficina: armários, bancada, pilha de pneus e tambores
-    for i = 0, 3 do
-        local x = -15 + i * 3.2
-        part(root, "Cabinet", Vector3.new(3, 5, 2), CFrame.new(x, floorY + 2.5, backZ + 1.6), C.Red, nil, { collide = true })
-        for d = 0, 2 do
-            part(root, "Drawer", Vector3.new(2.6, 0.08, 0.1), CFrame.new(x, floorY + 1.2 + d * 1.4, backZ + 2.62), C.Dark)
-        end
-    end
-    part(root, "Workbench", Vector3.new(8, 0.5, 3), CFrame.new(10, floorY + 3, backZ + 2), C.Wood, Enum.Material.WoodPlanks, { collide = true })
-    for i = 0, 4 do
-        part(root, "TireStack", Vector3.new(1.1, 2.6, 2.6), CFrame.new(16, floorY + 0.6 + i * 1.1, -14) * VERTICAL, Color3.fromRGB(30, 30, 34), nil, { shape = Enum.PartType.Cylinder, collide = true })
-    end
-    for _, z in ipairs({ -8, -5 }) do
-        part(root, "Barrel", Vector3.new(3, 2, 2), CFrame.new(-16.5, floorY + 1.5, z) * VERTICAL, Color3.fromRGB(40, 110, 220), nil, { shape = Enum.PartType.Cylinder, collide = true })
-    end
-
-    local sign = part(root, "GarageSign", Vector3.new(16, 3, 0.5), CFrame.new(0, floorY + 10, backZ + 0.8), C.Dark)
-    surfaceText(sign, Enum.NormalId.Front, { { text = "GARAGEM", height = 0.9, color = C.Yellow } })
-end
-
 -- ==================== TERRENO ====================
 -- A pista é uma faixa plana (estrada + grama dos lados) com uma camada de voxels: célula de y = -4 a 0,
 -- que o Roblox desenha com a superfície em y ≈ 2. Fora dela, colinas e montanhas até o horizonte.
@@ -240,7 +176,7 @@ end
 local VOXEL = 4
 -- Até onde o terreno vai (horizonte). O resto (estrada, corredor, paredões) segue a rota da pista.
 local WORLD_HALF_X = 384
-local WORLD_MIN_Z = 272          -- antes disso fica a garagem (Baseplate vai até z = 256)
+local WORLD_MIN_Z = 64           -- atrás das bases: paredão e colinas (as bases ficam em z ~ 224 a 270)
 local WORLD_EXTRA_Z = 240        -- além do fim da pista
 local CHUNK = 64                 -- tamanho de cada bloco escrito de uma vez (em studs)
 
@@ -412,7 +348,16 @@ local function buildWorldTerrain(layout, biomeTerrain)
         local level = TerrainShape.HeightAt(d, l, cx, cz)
         local al = math.abs(l)
         local kind, material = "field", nil
-        if al <= TerrainShape.ROAD_FLAT + 0.5 and TerrainShape.OutsideDistance(d, l) <= 0 then
+        if d < 0 then
+            -- Atrás da largada: o funil (início da rua) é de terra, abrindo até as bases; as faixas e
+            -- marcas de pneu se abrem junto (lateral escalada para a meia largura da rua)
+            if d >= BasesConfig.RowFront - 2 then
+                local half = BasesConfig.FunnelHalf(d)
+                if al <= half + 0.5 then
+                    kind, material = "road", stripMaterial(ids, l * 14.5 / half, d, seed)
+                end
+            end
+        elseif al <= TerrainShape.ROAD_FLAT + 0.5 and TerrainShape.OutsideDistance(d, l) <= 0 then
             kind, material = "road", stripMaterial(ids, l, d, seed)
         end
         local bucket = mudBuckets[math.floor(d / BUCKET)]
@@ -815,6 +760,195 @@ local function buildArch(root, distance, surfaceY, color, lines)
     return top
 end
 
+-- ==================== BASES E FUNIL ====================
+-- Croqui do dono (docs/referencias-visuais/12): 5 bases em fila, viradas para um pátio em funil que
+-- afunila até a largada. Aqui só o que é fixo (chão, cercadinho, placa, vaga do jipe); quem ocupa a
+-- base, o jipe estacionado e os textos da placa ficam com o BaseManager, e os bichos com o BaseView
+-- (cliente). Tudo ancorado, sem luz, poucas peças por base.
+
+local HEDGE = Color3.fromRGB(64, 150, 58)
+local PAD = Color3.fromRGB(150, 154, 166)
+local BASE_FLOOR = Color3.fromRGB(226, 206, 160)
+local PEN_GRASS = Color3.fromRGB(120, 196, 76)
+
+-- Referencial no chão de um ponto atrás da largada (d < 0), virado para a largada
+local function plazaFrame(distance, lateral, surfaceY)
+    return TrackLayout.FlatFrame(distance, lateral) + Vector3.new(0, surfaceY, 0)
+end
+
+-- Cerca entre dois pontos do chão (postes a cada `every` studs e dois trilhos)
+local function fenceLine(parent, a, b, every, color, railColor)
+    local length = (b - a).Magnitude
+    local count = math.max(1, math.ceil(length / every))
+    local previous = nil
+    for i = 0, count do
+        local here = a:Lerp(b, i / count)
+        part(parent, "FencePost", Vector3.new(0.9, 3, 0.9), CFrame.new(here + Vector3.new(0, 1.5, 0)), color, Enum.Material.WoodPlanks, { collide = true })
+        if previous then
+            local middle = (here + previous) / 2
+            for _, y in ipairs({ 1.0, 2.1 }) do
+                part(parent, "FenceRail", Vector3.new(0.4, 0.5, (here - previous).Magnitude), CFrame.lookAt(middle, here) + Vector3.new(0, y, 0),
+                    railColor, Enum.Material.WoodPlanks, { collide = true })
+            end
+        end
+        previous = here
+    end
+end
+
+-- Bordas inclinadas do funil: das bases de fora até a cerca da estrada, na largada
+local function buildFunnel(root, surfaceY)
+    local model = Instance.new("Model")
+    model.Name = "Funnel"
+    model.Parent = root
+    local wide = BasesConfig.RowHalf() + BasesConfig.Funnel.margin
+    for _, side in ipairs({ -1, 1 }) do
+        local from = plazaFrame(BasesConfig.RowFront, side * wide, surfaceY).Position
+        local to = plazaFrame(0, side * (TrackLayout.ROAD_WIDTH / 2 + 0.8), surfaceY).Position
+        fenceLine(model, from, to, FENCE_POST_EVERY, C.Wood, C.WoodDark)
+        -- Fecha o lado da fila até o paredão (a base de fora não fica aberta para o mato)
+        local back = plazaFrame(BasesConfig.RowBack() - 2, side * wide, surfaceY).Position
+        fenceLine(model, back, from, FENCE_POST_EVERY, C.Wood, C.WoodDark)
+    end
+    -- Faixa de largada pintada no chão do funil (a linha vermelha do croqui é o arco LARGADA)
+    part(model, "StartStripe", Vector3.new(TrackLayout.ROAD_WIDTH, 0.12, 1.6), plazaFrame(-0.8, 0, surfaceY) * CFrame.new(0, 0.06, 0), C.White, nil, { noShadow = true })
+end
+
+-- Um lote de base (sem dono): chão, faixa colorida, cercadinho, placa, vaga e ponto de nascer.
+-- Atributos lidos pelo BaseManager (servidor) e pelo BaseView (cliente).
+local function buildBasePlot(root, index, surfaceY)
+    local lateral = BasesConfig.LateralOf(index)
+    local centerD = BasesConfig.RowFront - BasesConfig.Depth / 2
+    local origin = plazaFrame(centerD, lateral, surfaceY) -- +Z local = para a frente (o funil)
+    local width, depth = BasesConfig.Width, BasesConfig.Depth
+
+    local model = Instance.new("Model")
+    model.Name = "Base_" .. index
+    model.WorldPivot = origin
+    model:SetAttribute("Index", index)
+    model:SetAttribute("OwnerId", 0)
+    model:SetAttribute("OwnerName", "")
+    model:SetAttribute("Income", 0)
+    model:SetAttribute("Display", "[]")
+    model.Parent = root
+
+    -- Chão de terra batida clara e faixa na cor da base em volta (fica cinza quando vazia)
+    part(model, "Floor", Vector3.new(width, 0.4, depth), origin * CFrame.new(0, 0.1, 0), BASE_FLOOR, Enum.Material.Sand, { collide = true, query = true })
+    local trim = Instance.new("Model")
+    trim.Name = "Trim"
+    trim.Parent = model
+    for _, spec in ipairs({
+        { Vector3.new(width, 0.5, 1), CFrame.new(0, 0.15, -depth / 2 + 0.5) },
+        { Vector3.new(1, 0.5, depth), CFrame.new(-width / 2 + 0.5, 0.15, 0) },
+        { Vector3.new(1, 0.5, depth), CFrame.new(width / 2 - 0.5, 0.15, 0) },
+    }) do
+        part(trim, "Trim", spec[1], origin * spec[2], BasesConfig.NeutralColor, nil, { noShadow = true })
+    end
+
+    -- Vaga do jipe: placa de concreto com duas faixas brancas
+    local parking = BasesConfig.Parking
+    part(model, "ParkingPad", Vector3.new(12, 0.42, 14), origin * CFrame.new(parking.X, 0.12, parking.Z), PAD, Enum.Material.Concrete, { collide = true, query = true, noShadow = true })
+    for _, side in ipairs({ -1, 1 }) do
+        part(model, "ParkingLine", Vector3.new(0.5, 0.44, 13), origin * CFrame.new(parking.X + side * 5.4, 0.13, parking.Z), C.White, nil, { noShadow = true })
+    end
+
+    -- Cercadinho: grama por dentro, cerca de madeira colorida em volta (sem portão: os bichos são só visuais)
+    local pen = BasesConfig.Pen
+    local penCenter = origin * CFrame.new(pen.center.X, 0, pen.center.Y)
+    part(model, "PenGrass", Vector3.new(pen.size.X, 0.44, pen.size.Y), penCenter * CFrame.new(0, 0.14, 0), PEN_GRASS, Enum.Material.Grass, { collide = true, query = true, noShadow = true })
+    local fence = Instance.new("Model")
+    fence.Name = "PenFence"
+    fence.Parent = model
+    local hx, hz = pen.size.X / 2, pen.size.Y / 2
+    local corners = {
+        (penCenter * CFrame.new(-hx, 0.3, -hz)).Position, (penCenter * CFrame.new(hx, 0.3, -hz)).Position,
+        (penCenter * CFrame.new(hx, 0.3, hz)).Position, (penCenter * CFrame.new(-hx, 0.3, hz)).Position,
+    }
+    for i = 1, 4 do
+        fenceLine(fence, corners[i], corners[i % 4 + 1], 8, C.White, BasesConfig.NeutralColor)
+    end
+    model:SetAttribute("PenCFrame", penCenter * CFrame.new(0, 0.36, 0)) -- chão de dentro do cercado
+    model:SetAttribute("PenSize", pen.size)
+
+    -- Placa grande atrás do cercado: nome e renda (o BaseManager escreve)
+    local sign = BasesConfig.Sign
+    local signBase = origin * CFrame.new(sign.center)
+    for _, side in ipairs({ -1, 1 }) do
+        part(model, "SignPost", Vector3.new(0.8, sign.height, 0.8), signBase * CFrame.new(side * (sign.size.X / 2 - 1.5), sign.height / 2, 0), C.WoodDark, Enum.Material.WoodPlanks, { collide = true })
+    end
+    local board = part(model, "SignBoard", Vector3.new(sign.size.X, sign.size.Y, 0.6), signBase * CFrame.new(0, sign.height, 0), BasesConfig.NeutralColor, nil, { collide = true })
+    local gui = Instance.new("SurfaceGui")
+    gui.Name = "SignGui"
+    gui.Face = Enum.NormalId.Front
+    -- A frente de uma peça é o −Z dela; a placa precisa olhar para o funil (+Z da base)
+    board.CFrame = board.CFrame * CFrame.Angles(0, math.pi, 0)
+    gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+    gui.PixelsPerStud = 24
+    gui.LightInfluence = 0
+    gui.MaxDistance = BasesConfig.SignMaxDistance
+    gui.Parent = board
+    local function signLabel(name, text, y, h, color)
+        local label = Instance.new("TextLabel")
+        label.Name = name
+        label.BackgroundTransparency = 1
+        label.Size = UDim2.new(1, -24, h, 0)
+        label.Position = UDim2.new(0, 12, y, 0)
+        label.Text = text
+        label.TextScaled = true
+        label.Font = Enum.Font.FredokaOne
+        label.TextColor3 = color
+        label.Parent = gui
+        local stroke = Instance.new("UIStroke")
+        stroke.Thickness = 4
+        stroke.Parent = label
+        return label
+    end
+    signLabel("OwnerName", "BASE LIVRE", 0.06, 0.5, C.White)
+    signLabel("Income", "", 0.56, 0.38, Color3.fromRGB(150, 255, 120))
+
+    -- Sebe baixa entre esta base e a próxima (do fundo até a frente do cercado; a vaga fica aberta)
+    if index < BasesConfig.Count then
+        local x = width / 2 + BasesConfig.Gap / 2
+        local length = depth * 0.62
+        part(model, "Hedge", Vector3.new(2.4, 2.4, length), origin * CFrame.new(x, 1.2, -depth / 2 + length / 2), HEDGE, Enum.Material.Grass, { collide = true })
+    end
+
+    -- Onde o dono nasce e onde o jipe estaciona (o BaseManager usa)
+    model:SetAttribute("SpawnCFrame", origin * CFrame.new(BasesConfig.Spawn) * CFrame.new(0, 3.2, 0))
+    model:SetAttribute("ParkingCFrame", origin * CFrame.new(parking.X, 0.33, parking.Z)) -- topo da vaga
+    return model
+end
+
+local function buildBases(surfaceY)
+    local root = folder(Workspace, "Bases")
+    for index = 1, BasesConfig.Count do
+        buildBasePlot(root, index, surfaceY)
+    end
+    -- Nascer de reserva (quem fica sem base): no funil, perto da largada
+    local spawn = Instance.new("SpawnLocation")
+    spawn.Name = "FunnelSpawn"
+    spawn.Size = Vector3.new(6, 0.4, 6)
+    spawn.CFrame = plazaFrame(-40, 0, surfaceY) * CFrame.new(0, 0.2, 0)
+    spawn.Anchored = true
+    spawn.CanCollide = false
+    spawn.Transparency = 1
+    spawn.Duration = 0
+    spawn.Neutral = true
+    for _, child in ipairs(spawn:GetChildren()) do
+        if child:IsA("Decal") then child:Destroy() end
+    end
+    spawn.Parent = root
+    return root
+end
+
+-- Ponto atrás da largada que está no funil ou nas bases (sem cenário em cima)
+local function inPlaza(distance, lateral)
+    if distance >= 0 then return false end
+    if distance >= BasesConfig.RowFront then
+        return math.abs(lateral) <= BasesConfig.FunnelHalf(distance) + 6
+    end
+    return math.abs(lateral) <= BasesConfig.RowHalf() + BasesConfig.Funnel.margin + 6
+end
+
 -- ==================== VEGETAÇÃO ====================
 -- Poucos modelos bem feitos, montados UMA vez (em ServerStorage) e clonados: 5 árvores e 4 miudezas.
 -- Cada modelo é montado em volta da origem, com o pé no chão (y = 0). Clonar + PivotTo + ScaleTo.
@@ -1039,6 +1173,7 @@ local function buildTrack()
         end
     end
     buildFences(root, fenceSegments, surfaceY)
+    buildFunnel(root, surfaceY)
 
     -- Áreas sem cenário: { distância mínima, máxima, lateral mínima, máxima }
     local clearings = {}
@@ -1125,7 +1260,7 @@ local function buildTrack()
                 break
             end
         end
-        if cleared then continue end
+        if cleared or inPlaza(item.distance, item.x) then continue end
         local zone = item.zone or 0
         local model = zoneModels[zone]
         if not model then
@@ -1164,8 +1299,9 @@ end
 -- Monta tudo. Retorna a altura do chão da pista
 function WorldBuilder.Build()
     buildLighting()
-    buildGarage()
-    return buildTrack()
+    local surfaceY = buildTrack()
+    buildBases(surfaceY)
+    return surfaceY
 end
 
 return WorldBuilder
