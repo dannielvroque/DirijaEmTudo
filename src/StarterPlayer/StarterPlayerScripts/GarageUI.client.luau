@@ -37,7 +37,6 @@ local localPlayer = Players.LocalPlayer
 local playerGui = localPlayer:WaitForChild("PlayerGui")
 
 local C = UIStyle.Colors
-local ICON_COIN = "rbxassetid://15993201893" -- imagem dentro do decal 15993201917 (Creator Store)
 local SOUND_CLICK = "rbxassetid://88442833509532"
 
 -- Layout: telas com menos que isto de altura útil (pontos) usam o layout de celular
@@ -47,7 +46,8 @@ local WIDE_REFERENCE = Vector2.new(1040, 700)
 local COMPACT_REFERENCE_HEIGHT = 400
 
 local state = {
-    coins = 0,
+    coins = 0,           -- dinheiro (o campo salvo continua "coins"; na tela é "$")
+    income = 0,          -- dinheiro por segundo dos bichos (o servidor calcula e paga)
     record = 0,
     vehicle = nil,       -- estado do servidor (vehicleId, levels, stats, stage, colorId, ownedColors)
     tab = "garage",      -- "garage", "upgrades", "paint"
@@ -87,14 +87,9 @@ local function toast(text, color)
     end)
 end
 
-local function coinIcon(parent, size, pos)
-    local icon = Instance.new("ImageLabel")
-    icon.BackgroundTransparency = 1
-    icon.Image = ICON_COIN
-    icon.Size = UDim2.new(0, size, 0, size)
-    icon.Position = pos
-    icon.Parent = parent
-    return icon
+-- Nota verde de dinheiro (UIStyle.MoneyIcon); size = altura
+local function moneyIcon(parent, size, pos)
+    return UIStyle.MoneyIcon(parent, size, pos)
 end
 
 -- Texto curto do visual de um nível (JeepLookConfig), ou nil
@@ -118,15 +113,17 @@ local function createTop()
     local coins = Instance.new("Frame")
     coins.BackgroundColor3 = C.Panel
     coins.BackgroundTransparency = 0.1
-    coins.Size = UDim2.new(0, 200, 0, 46)
+    coins.Size = UDim2.new(0, 260, 0, 46)
     coins.Position = UDim2.new(0.5, 0, 0, 12)
     coins.AnchorPoint = Vector2.new(0.5, 0)
     coins.Parent = screenGui
     UIStyle.Corner(coins, 23)
     UIStyle.Border(coins, 2, C.PanelEdge)
-    coinIcon(coins, 32, UDim2.new(0, 10, 0.5, -16))
+    moneyIcon(coins, 24, UDim2.new(0, 12, 0.5, -12))
     ui.coinsFrame = coins
-    ui.coins = UIStyle.Label(coins, { text = "0", size = 26, align = Enum.TextXAlignment.Left, dims = UDim2.new(1, -56, 1, 0), pos = UDim2.new(0, 50, 0, 0) })
+    ui.coins = UIStyle.Label(coins, { text = "$0", size = 26, color = C.Money, align = Enum.TextXAlignment.Left, dims = UDim2.new(1, -150, 1, 0), pos = UDim2.new(0, 56, 0, 0) })
+    -- Renda dos bichos por segundo, à direita na mesma pílula
+    ui.income = UIStyle.Label(coins, { text = "+$0/s", size = 18, color = C.Money, align = Enum.TextXAlignment.Right, dims = UDim2.new(0, 92, 1, 0), pos = UDim2.new(1, -14, 0, 0), anchor = Vector2.new(1, 0) })
 
     ui.toast = UIStyle.Label(screenGui, { text = "", size = 20, dims = UDim2.new(0, 700, 0, 28), pos = UDim2.new(0.5, 0, 0, 66), anchor = Vector2.new(0.5, 0) })
     ui.toast.Visible = false
@@ -318,7 +315,7 @@ local function createUpgradesPanel()
         local levelBar, setLevel = UIStyle.LevelBar(row, upgrade.maxLevel, {})
 
         local buy, buyLabel = button(row, "", C.Green, { anchor = Vector2.new(1, 0.5), textSize = 17 })
-        local buyIcon = coinIcon(buy, 20, UDim2.new(0, 6, 0.5, -10))
+        local buyIcon = moneyIcon(buy, 14, UDim2.new(0, 6, 0.5, -7))
 
         row.MouseButton1Click:Connect(function()
             click()
@@ -435,8 +432,8 @@ local function refreshPaint()
             item.price.Text = "Já é sua"
             item.price.TextColor3 = C.Muted
         else
-            item.price.Text = Utils.FormatNumber(item.entry.price) .. " moedas"
-            item.price.TextColor3 = state.coins >= item.entry.price and C.Gold or C.Muted
+            item.price.Text = Utils.FormatMoney(item.entry.price)
+            item.price.TextColor3 = state.coins >= item.entry.price and C.Money or C.Muted
         end
         UIStyle.SetSelected(item.swatch, colorId == vehicle.colorId)
     end
@@ -561,7 +558,7 @@ function applyLayout()
         uiScale.Scale = math.clamp(height / COMPACT_REFERENCE_HEIGHT, 0.6, 1)
         ui.logo.Visible = false
         ui.evolution.Visible = false
-        ui.coinsFrame.Size = UDim2.new(0, 180, 0, 42)
+        ui.coinsFrame.Size = UDim2.new(0, 240, 0, 42)
         ui.coinsFrame.Position = UDim2.new(0.5, 0, 0, 6)
         ui.toast.Position = UDim2.new(0.5, 0, 0, 52)
 
@@ -601,7 +598,7 @@ function applyLayout()
         uiScale.Scale = math.clamp(math.min(viewport.X / WIDE_REFERENCE.X, height / WIDE_REFERENCE.Y), 0.6, 1)
         ui.logo.Visible = true
         ui.evolution.Visible = true
-        ui.coinsFrame.Size = UDim2.new(0, 200, 0, 46)
+        ui.coinsFrame.Size = UDim2.new(0, 260, 0, 46)
         ui.coinsFrame.Position = UDim2.new(0.5, 0, 0, 12)
         ui.toast.Position = UDim2.new(0.5, 0, 0, 66)
 
@@ -643,7 +640,8 @@ end
 -- ==================== ATUALIZAÇÃO GERAL ====================
 
 function refreshAll()
-    ui.coins.Text = Utils.FormatNumber(state.coins)
+    ui.coins.Text = Utils.FormatMoney(state.coins)
+    ui.income.Text = Utils.FormatIncome(state.income)
     for id, item in pairs(ui.menu) do
         if id ~= "play" then
             UIStyle.SetSelected(item.button, id == state.tab)
@@ -704,6 +702,9 @@ local function connectServerEvents()
         if key == "coins" then
             state.coins = value
             refreshAll()
+        elseif key == "income" then
+            state.income = value
+            refreshAll()
         elseif key == "record" then
             state.record = value
             refreshAll()
@@ -716,7 +717,7 @@ local function connectServerEvents()
 
     Remotes.DailyRewardClaimed.OnClientEvent:Connect(function(reward, streak)
         state.dailyReady = false
-        toast("Diária dia " .. streak .. ": +" .. Utils.FormatNumber(reward.amount or 0) .. " moedas", C.Gold)
+        toast("Diária dia " .. streak .. ": +" .. Utils.FormatMoney(reward.amount or 0), C.Money)
         refreshAll()
     end)
 
@@ -799,6 +800,7 @@ task.spawn(function()
         end
     end
     state.coins = data.coins
+    state.income = data.income or 0
     state.record = data.record or 0
     state.dailyReady = data.dailyReady
     state.vehicle = data.vehicle

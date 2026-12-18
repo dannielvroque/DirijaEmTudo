@@ -39,8 +39,8 @@ ShopConfig.GamePasses = {
     },
     coins_2x = {
         gamePassId = 0,
-        name = "2x Moedas",
-        description = "Ganhe o dobro de moedas em cada corrida!",
+        name = "2x Dinheiro",
+        description = "O dobro de dinheiro: renda dos bichos e prêmio da viagem! (não muda a sorte)",
         icon = "rbxassetid://ICON_COINS",
         robuxPrice = 149,
         effect = {
@@ -72,6 +72,9 @@ ShopConfig.GamePasses = {
     },
     auto_collect = {
         gamePassId = 0,
+        -- DESATIVADO (2026-12-18): as moedas da estrada saíram, o item perdeu o sentido. Não vender
+        -- sorte no lugar dele; ideia futura: cercado maior (só espaço, sem mudar chances)
+        disabled = true,
         name = "Auto-coletar Moedas",
         description = "Moedas no caminho são coletadas automaticamente!",
         icon = "rbxassetid://ICON_MAGNET",
@@ -87,22 +90,22 @@ ShopConfig.GamePasses = {
 ShopConfig.DevProducts = {
     coins_500 = {
         productId = 0, -- SUBSTITUIR pelo ID real
-        name = "+500 Moedas",
-        description = "500 moedas instantâneas!",
+        name = "+$500",
+        description = "$500 na hora!",
         robuxPrice = 49,
         reward = { type = "coins", amount = 500 },
     },
     coins_2000 = {
         productId = 0,
-        name = "+2.000 Moedas",
-        description = "2.000 moedas + 200 bônus!",
+        name = "+$2.000",
+        description = "$2.000 + $200 de bônus!",
         robuxPrice = 149,
         reward = { type = "coins", amount = 2200 },
     },
     coins_5000 = {
         productId = 0,
-        name = "+5.000 Moedas",
-        description = "5.000 moedas + 1.000 bônus!",
+        name = "+$5.000",
+        description = "$5.000 + $1.000 de bônus!",
         robuxPrice = 299,
         reward = { type = "coins", amount = 6000 },
     },
@@ -138,7 +141,7 @@ ShopConfig.DailyRewards = {
 ShopConfig.DailyMissions = {
     templates = {
         { text = "Ande %d studs no %s", type = "distance", biome = true, amounts = {500, 1000, 2000} },
-        { text = "Colete %d moedas", type = "coins", amounts = {100, 300, 500} },
+        { text = "Pegue %d bichos com o Lançador de Bolhas", type = "animals", amounts = {2, 5, 10} },
         { text = "Monte um veículo com %d peças", type = "build", amounts = {5, 8, 12} },
         { text = "Atinja %d km/h", type = "speed", amounts = {50, 80, 120} },
         { text = "Sobreviva %d segundos no %s", type = "survive", biome = true, amounts = {30, 60, 120} },

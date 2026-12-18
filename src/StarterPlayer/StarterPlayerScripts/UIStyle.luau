@@ -26,7 +26,42 @@ UIStyle.Colors = {
     Purple = Color3.fromRGB(150, 80, 230),
     Gray = Color3.fromRGB(80, 88, 112),
     Outline = Color3.fromRGB(12, 16, 32),
+    Money = Color3.fromRGB(110, 225, 95),     -- valores de dinheiro (o dourado fica para raridade/variante)
+    MoneyNote = Color3.fromRGB(56, 160, 70),  -- nota verde do ícone
 }
+
+-- Ícone de dinheiro: nota verde com borda clara e "$" no meio (só UI, sem asset externo).
+-- size = altura em pixels (a nota é mais larga que alta)
+function UIStyle.MoneyIcon(parent, size, pos, anchor)
+    local note = Instance.new("Frame")
+    note.Name = "MoneyIcon"
+    note.BackgroundColor3 = UIStyle.Colors.MoneyNote
+    note.Size = UDim2.new(0, math.floor(size * 1.5), 0, size)
+    note.Position = pos or UDim2.new()
+    note.AnchorPoint = anchor or Vector2.zero
+    note.Parent = parent
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, math.max(2, math.floor(size / 6)))
+    corner.Parent = note
+    local stroke = Instance.new("UIStroke")
+    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    stroke.Thickness = math.max(1, math.floor(size / 12))
+    stroke.Color = Color3.fromRGB(200, 245, 190)
+    stroke.Parent = note
+    local sign = Instance.new("TextLabel")
+    sign.BackgroundTransparency = 1
+    sign.Size = UDim2.new(1, 0, 1, 0)
+    sign.Font = UIStyle.Font
+    sign.Text = "$"
+    sign.TextColor3 = Color3.fromRGB(235, 255, 225)
+    sign.TextSize = math.floor(size * 0.8)
+    sign.Parent = note
+    local outline = Instance.new("UIStroke")
+    outline.Thickness = 1
+    outline.Color = Color3.fromRGB(20, 70, 30)
+    outline.Parent = sign
+    return note
+end
 
 local PRESS_TWEEN = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local POP_TWEEN = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)

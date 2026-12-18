@@ -16,6 +16,20 @@ function Utils.FormatNumber(n)
     return formatted
 end
 
+-- Dinheiro como o jogador vê: "$1.250" (o campo salvo continua "coins")
+function Utils.FormatMoney(n)
+    return "$" .. Utils.FormatNumber(n)
+end
+
+-- Renda por segundo: "+$12/s" (com uma casa decimal abaixo de 10: "+$1,2/s")
+function Utils.FormatIncome(perSecond)
+    perSecond = perSecond or 0
+    if perSecond > 0 and perSecond < 10 and perSecond ~= math.floor(perSecond) then
+        return "+$" .. string.gsub(string.format("%.1f", perSecond), "%.", ",") .. "/s"
+    end
+    return "+$" .. Utils.FormatNumber(perSecond) .. "/s"
+end
+
 -- Formatar distância em studs
 function Utils.FormatDistance(studs)
     if studs >= 1000 then

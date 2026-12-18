@@ -3,8 +3,8 @@
     Plano da pista: onde ficam obstáculos, moedas, checkpoints e cenário.
 
     Gerado a partir do BiomesConfig com semente fixa: servidor e cliente chegam
-    exatamente ao mesmo plano. O servidor constrói o mundo e valida moedas;
-    o cliente desenha as moedas de cada jogador.
+    exatamente ao mesmo plano. O servidor constrói o mundo, os checkpoints e os bichos;
+    o cliente desenha os bichos de cada jogador (AnimalView).
 
     Coordenadas: a estrada segue a rota do BiomesConfig.Route (curvas, subidas e descidas) a partir
     de START. "distance" = studs andados pela estrada desde a largada, "x" = deslocamento lateral
@@ -304,7 +304,8 @@ function TrackLayout.Generate()
             end
         end
 
-        -- Moedas: fileiras de 5, uma a cada ~coinEvery
+        -- Moedas: fileiras de 5, uma a cada ~coinEvery. Desde 2026-12-18 não são desenhadas nem pagas
+        -- (o dinheiro vem dos bichos), mas o sorteio continua: tirar mudaria a posição dos obstáculos
         local d = segment.startDistance + 25
         while d < segment.endDistance - 10 do
             local x = rng:NextNumber(-TrackLayout.LANE_HALF + 2, TrackLayout.LANE_HALF - 2)
@@ -381,7 +382,8 @@ function TrackLayout.Generate()
             local orng = Random.new(TrackLayout.SEED + 101 + segment.index)
             local groupCenters = {}
 
-            -- Moedas em grupos (linha diagonal ou anel), alternando os lados
+            -- Moedas em grupos (desligadas, ver acima): o sorteio continua para os obstáculos e os
+            -- lugares dos bichos não mudarem
             local cg = off.coinGroups
             if cg then
                 local d = segment.startDistance + cg.start
@@ -437,7 +439,7 @@ function TrackLayout.Generate()
                 end
             end
 
-            -- Lugares para os bichos (ainda sem bichos): perto e longe da estrada, espalhados pelo bioma
+            -- Lugares dos bichos (o AnimalManager sorteia quem aparece): perto e longe da estrada
             for _, spot in ipairs(off.animalSpots or {}) do
                 for k = 1, spot.count do
                     local dd = segment.startDistance + (k - 0.5) * segment.length / spot.count + orng:NextNumber(-20, 20)

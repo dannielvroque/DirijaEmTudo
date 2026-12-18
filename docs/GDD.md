@@ -498,6 +498,63 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
   = LandscapeSensor`; não haverá modo em pé). O teste em todos os celulares do simulador foi feito pelo próprio
   dono. Tudo junto com o mapa aberto na branch `mvp-garagem-mapa-aberto-floresta`.
 
+- **2026-12-18**: **captura a pé com o Lançador de Bolhas, renda por segundo e dinheiro ($)** implementados
+  (worktree da branch `reconhecimento`; aguarda o reteste e o ok do dono). Fotos em
+  `docs/referencias-visuais/bichos-bolhas/`.
+  - **Ciclo**: com o jipe quase parado (≤ 4 studs/s) aparece **DESCER** (PC: E ou botão; controle: B; celular:
+    o DESCER do `MobileDrive`, verde quando dá para descer). Descer é no cliente: solta do banco, espera soltar e
+    só então põe o boneco ao lado da porta (mover o boneco ainda soldado dava tranco no jipe; medido 0,08 stud de
+    deslocamento depois da mudança). A pé **o combustível não gasta** e o relógio da viagem para; coleira de
+    80 studs (aviso a partir de 65, puxada suave no cliente; o servidor traz de volta além de 105).
+    **VOLTAR AO JIPE** (R, Y, botão ou o prompt Entrar) usa sempre o `sitDriver`.
+  - **Bichos** (`Config/AnimalsConfig.luau`, data-driven): 8 da Floresta — Coelho e Esquilo (Comum), Coruja e
+    Javali (Incomum), Veado e Raposa (Raro), Lobo (Épico), Urso (Lendário); 10 a 12 peças cada, sem colisão.
+    Aparecem nos 20 `animalSpots`, no máximo 6 por jogador, só perto (170 studs; somem a 240). Cada lugar sorteia
+    uma vez por viagem (sair e voltar não ressorteia). Quem ainda não tem bicho: o primeiro é Comum.
+    Passeiam e **fogem** de quem chega correndo (ou do jipe passando rápido); raro foge mais rápido e precisa de
+    2 bolhas, Lendário de 3. Movimento barato: o servidor decide trechos a 5 Hz (`Shared/AnimalMotion`) e manda só
+    quando mudam; o cliente desenha (`AnimalView`).
+  - **Sorteio só no servidor** (`ServerScriptService/AnimalManager.luau`): raridade (Comum 60, Incomum 25, Raro 10,
+    Épico 4, Lendário 1), variante (Normal 90, Dourado 8, Arco-íris 2) e **tamanho** (Pequeno 25, Normal 50,
+    Grande 18, Gigante 6, Colossal 1), com a **sorte que cresce com a distância** (1,0 na largada, +1 a cada 500
+    studs, máximo 4; volta a 1 na viagem seguinte). As chances ficam visíveis (`RarityChances`, `VariantChances`,
+    `SizeChances`, `OneIn`). O tamanho escala o modelo e o alvo. Nunca vender sorte.
+  - **Bolhas**: o servidor confere intervalo (0,5 s), coleira, alcance (55 studs), linha de visão e acerto
+    contra a posição prevista do bicho quando a bolha chega. Bolha = 1 esfera ForceField; estouro = rajada curta.
+  - **Luneta (MIRA)** — referência de mecânica do dono (`caca-referencia/`, visual próprio): Q, LT ou botão MIRA.
+    Primeira pessoa com FOV 28, retícula, raridade do bicho no centro, aviso "ALCANCE MÁXIMO" e, no celular,
+    ATIRAR vira um círculo grande à direita. Mira assistida: com a luneta, o bicho mais perto do centro (5°);
+    sem a luneta, o mais perto à frente (40°) no celular/controle/F; no clique, onde o mouse aponta.
+  - **Tela de captura** (`CaptureScreen`): sorteio rápido (~1,5 s) com "Sorte xN" à vista (só suspense: o servidor
+    já sorteou), depois o bicho girando (ViewportFrame) com raios na cor da raridade, nome, raridade, variante,
+    tamanho, "Chance: 1 em N", renda "+$X/s" e "TOQUE PARA CONTINUAR" (toque, Espaço, Enter ou A).
+  - **Lançador nas duas mãos**: brinquedo grande (7 peças: cano azul com faixas amarelas, boca rosa, tanque de
+    sabão, cabo roxo, bolha na ponta), na altura do ombro, mãos por `IKControl` (direita no cabo, esquerda embaixo
+    do cano). Só a pé; no jipe some. Na luneta fica preso à câmera, só a ponta no canto (não tapa a mira).
+  - **Moedas da estrada removidas** (dono): nem desenhadas nem pagas. O sorteio delas continua no `TrackLayout`
+    só para os obstáculos e os lugares dos bichos não mudarem de posição. A viagem paga só um prêmio pequeno
+    (0,02/stud e 8 por checkpoint).
+  - **Renda por segundo** (só servidor, `AnimalManager`): espécie × raridade (1, 2, 5, 12, 30) × variante (1, 3, 10)
+    × tamanho (0,75, 1, 1,5, 2,5, 5); repetidos do mesmo bicho/variante/tamanho somam 25% cada. Paga a cada 1 s,
+    também na garagem, no cache do `DataManager` (o DataStore grava no salvamento automático de 2 min e no fim da
+    viagem: nenhuma escrita a mais). O passe "2x Dinheiro" dobra a renda (não mexe em sorte).
+  - **Dinheiro ($)**: todo texto com "moedas" virou "$"/"dinheiro" ("$1.250", "+$1,2/s", "Dinheiro insuficiente");
+    ícone de nota verde feito em UI (`UIStyle.MoneyIcon`), valores em verde (`UIStyle.Colors.Money`); o dourado
+    fica para raridade/variante. Por dentro o campo salvo e os remotes continuam `coins`. Item "Auto-coletar
+    Moedas" da `ShopConfig` marcado `disabled`; missão "Colete moedas" virou "Pegue N bichos".
+  - **Álbum salvo** (pronto para os cercadinhos da próxima fase): `animals[animalId] = { total, variants,
+    sizes, items = { ["variante|tamanho"] = n } }`; a renda sai de `items` (`AnimalsConfig.TotalIncome`).
+  - **Equilíbrio**: dinheiro inicial 0 (jogador novo); upgrades mais caros: Tanque 100, Motor/Pneus 120,
+    Suspensão 150, Blindagem 180, Iluminação 200, Turbo 250, Guincho 300 (crescimento por nível igual). Conta:
+    o primeiro lugar de bicho fica a ~75 studs da largada e o primeiro é Comum (1 bolha, ~$1 a $1,2/s): captura
+    em 30–60 s. Com só esse bicho, $100 chegam ~100 s depois; somando a viagem (~$15–25) e um segundo bicho
+    comum/incomum, o primeiro upgrade sai em 2–3 min. Medido no Studio: esquilo pego em ~1 min de teste, raposa
+    (Raro) aos ~3 min, $1.284 com +$7,5/s aos ~4 min.
+  - **Desempenho** (Studio, PC; 60 FPS antes e depois): peças no Workspace 1.772 (garagem) → 1.809 a 1.822 na
+    corrida com 2 a 3 bichos perto (bicho 10–12 peças, lançador 7, bolha 1); teto 6 bichos = 72 peças. Pior
+    quadro 18 ms antes e depois. Nenhuma luz; partículas só no estouro (≤ 22 por captura, 0,6 s) e brilho de
+    2/s nos Dourado/Arco-íris. Simulador: iPhone 14 e Galaxy A06 deitados, sem botões sobrepostos.
+
 ## Notas técnicas (aprendidas na implementação)
 
 - `Lighting.Technology` (Future/ShadowMap/Voxel) foi **descontinuado** e some do Studio. O equivalente ao Future é
@@ -560,3 +617,12 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
 - Teste de direção automático: o `DebugSteer` com controle proporcional não segura o carro em linha reta (ele
   puxa para um lado e capota na cerca). Para fotografar efeitos, a física do carro é do cliente: dá para fixar
   x e velocidade no cliente por quadro (só em teste). Teleportar o carro no meio da corrida não serve.
+- **Bichos e lançador (2026-12-18)**: o `execute_luau` do MCP desfaz mudanças de `CameraType` feitas durante a
+  execução (volta para Scriptable); para testar a corrida, dispare `StartRun` e **retorne logo** (sem `task.wait`
+  depois) ou use o botão JOGAR. No simulador de aparelhos, os cliques do `user_mouse_input` não chegam aos botões;
+  teclado troca o `PreferredInput` para teclado (layout de PC). Para testar no layout de toque, acelere com o
+  atributo `DebugThrottle` no servidor. A captura de tela não mostra `BillboardGui`. Um `require` de módulo do
+  cliente no `execute_luau` cria outra cópia (não é o mesmo estado do jogo).
+- `ForceField` numa esfera dá uma bolha de sabão boa e barata. `Model:ScaleTo` escala o bicho em volta do
+  `WorldPivot` (chão). Na primeira pessoa o Roblox esconde as peças do personagem: o lançador fica fora do
+  personagem (Workspace) para continuar visível.

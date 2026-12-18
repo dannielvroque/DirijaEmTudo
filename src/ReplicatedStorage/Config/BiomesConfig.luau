@@ -88,7 +88,7 @@ BiomesConfig.Biomes = {
         generation = {
             obstacleEvery = 40,   -- um obstáculo a cada ~40 studs
             obstacleStart = 60,   -- trecho livre depois da largada
-            coinEvery = 30,       -- uma fileira de moedas a cada ~30 studs
+            coinEvery = 30,       -- (moedas saíram em 2026-12-18; o sorteio fica para não mudar obstáculos e bichos)
             checkpointEvery = 250,
             decorEvery = 12,      -- cenário dos lados da pista
         },
@@ -140,14 +140,15 @@ BiomesConfig.Biomes = {
 
         -- Fora da estrada (mapa aberto). x = lateral em studs (a estrada vai até 14)
         offroad = {
-            -- Grupos de moedas em linha ou anel, alternando os lados
+            -- Grupos de moedas (desligados em 2026-12-18: não são desenhados nem pagos; o sorteio continua
+            -- para os obstáculos e os lugares dos bichos não mudarem de posição)
             coinGroups = { start = 70, every = 90, from = 28, to = 72, size = { 5, 7 }, spacing = 4, radius = 5 },
             -- Pedras, troncos e lama espalhados pelo campo
             obstacles = {
                 start = 50, every = 55, from = 26, to = 76,
                 types = { { type = "rock", weight = 3 }, { type = "log", weight = 2 }, { type = "mud", weight = 3 } },
             },
-            -- Lugares para os bichos (ainda sem bichos): perto e longe da estrada
+            -- Lugares dos bichos (AnimalsConfig/AnimalManager): perto e longe da estrada
             animalSpots = {
                 { zone = "perto", count = 10, from = 20, to = 40 },
                 { zone = "longe", count = 10, from = 50, to = 78 },
@@ -186,9 +187,9 @@ BiomesConfig.Biomes = {
 
         -- Recompensas
         rewards = {
-            coinsPerStud = 0.1,
-            coinValue = 2,          -- cada moeda coletada na estrada
-            checkpointCoins = 25,   -- cada arco neon alcançado
+            coinsPerStud = 0.02,     -- prêmio pequeno no fim da viagem (o dinheiro vem dos bichos)
+            coinValue = 0,          -- moedas da estrada desligadas (2026-12-18)
+            checkpointCoins = 8,    -- cada arco neon alcançado (prêmio pequeno)
             bonusMilestones = {
                 { distance = 500, coins = 50 },
                 { distance = 1000, coins = 150 },
@@ -424,9 +425,9 @@ BiomesConfig.Events = {
         startDate = "2025-12-20",
         endDate = "2026-01-05",
         biomeOverride = "neve", -- neve ganha decoração de natal
-        bonusMultiplier = 2,    -- dobro de moedas
+        bonusMultiplier = 2,    -- dobro de dinheiro
         exclusivePart = "gorro_noel",
-        description = "Natal na Neve! Moedas 2x!",
+        description = "Natal na Neve! Dinheiro 2x!",
     },
     ]]
 }
