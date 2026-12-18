@@ -35,7 +35,8 @@ TripConfig.Stunts = {
                                -- de rampa a 17 studs/s duraria ~0,1 s; assim dura ~0,5 s (nível 1) a ~1,2 s (máximo)
         liftDelay = 0.08,      -- s com as 4 rodas fora do chão antes de flutuar (quique não flutua)
         launchSpeed = 3,       -- studs/s subindo com 2+ rodas no ar = saindo de rampa: já flutua
-        spinRate = 8.5,        -- rad/s do giro no ar segurando acelerar/ré (pitch) ou virar (roll)
+        spinRate = 8.5,        -- rad/s do giro no ar segurando ré (mortal para trás) ou virar (pião de lado)
+        spinHold = 0.25,       -- s segurando no ar antes de começar a girar (corrigir a direção não capota)
         spinTorque = 400000,   -- força máxima do giro e do nivelamento no ar (o jipe com rodas pesa ~100)
         levelGain = 5,         -- no ar, sem tocar em nada, o jipe se nivela (rad/s por rad de inclinação)
         levelRate = 4,         -- rad/s máximos desse nivelamento
@@ -56,7 +57,7 @@ TripConfig.Stunts = {
         landing = { base = 2, incomeSeconds = 1 },         -- pouso perfeito
     },
     combo = {
-        window = 4,            -- s sem manobra e o combo acaba
+        window = 5,            -- s sem manobra e o combo acaba (dá para emendar rampa da estrada e do campo)
         step = 0.5,            -- cada manobra seguida soma 0,5 no multiplicador (x1, x1,5, x2...)
         maxMultiplier = 3,
     },

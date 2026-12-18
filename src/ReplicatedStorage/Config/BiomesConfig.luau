@@ -167,7 +167,7 @@ BiomesConfig.Biomes = {
             -- ~18°, larga: as 2 rodas de trás saem juntas da beirada (rampa estreita e de 24° fazia a
             -- última roda dar um tranco de lado e o jipe nível 1 capotava, testado no Studio)
             kicker = { width = 12, length = 12, height = 3.8 },
-            bump = { width = 12, diameter = 16, height = 1.3, gap = 11 },
+            bump = { width = 12, diameter = 14, height = 1.6, gap = 11 },   -- ritmo (quica, quase nunca paga)
             items = {
                 { type = "bumps", distance = 105, x = 0, count = 3 },
                 { type = "kicker", distance = 205, x = -6 },

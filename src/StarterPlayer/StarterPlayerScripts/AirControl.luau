@@ -3,8 +3,8 @@
     Jipe no ar (manobras, 2026-12-18, mecânica do "Subida de Colina"):
     - Com as 4 rodas fora do chão por um instante, o jipe flutua um pouco (AirLift = parte do peso
       para cima): com a gravidade do Roblox um pulo de rampa duraria só 0,2 s
-    - Segurando acelerar/ré no ar o jipe gira para trás/para a frente; virar faz o pião de lado
-      (AirSpin). Enquanto gira, o "Upright" (que segura o jipe em pé) fica desligado aqui no cliente;
+    - Segurando ré (S) no ar o jipe dá mortal para trás; segurando virar, o pião de lado (AirSpin).
+      Sem tocar em nada (ou acelerando) ele se nivela sozinho. Enquanto gira, o "Upright" (que segura o jipe em pé) fica desligado aqui no cliente;
       soltou ou encostou no chão, ele volta e endireita o jipe. Sem tocar em nada no ar, nada muda.
 
     A física do jipe é deste cliente (dono da rede), então ligar/desligar aqui vale na hora. O servidor
@@ -96,9 +96,11 @@ local function groundedCount()
 end
 
 local floating = false
+local holdBack, holdSide = nil, nil -- desde quando ré / virar estão seguros no ar
 
 local function stopFloating()
     floating = false
+    holdBack, holdSide = nil, nil
     airSince = nil
     release()
 end
@@ -144,7 +146,7 @@ local function step()
     parts.lift.Enabled = true
 
     -- No ar quem segura a atitude do jipe é o AirSpin (velocidade angular no referencial do chassi):
-    -- sem tocar em nada ele nivela o jipe (bico e lados); segurando acelerar/ré gira no bico (mortal)
+    -- sem tocar em nada ele nivela o jipe (bico e lados); segurando ré gira no bico (mortal para trás)
     -- e virar gira de lado (pião), sempre nivelando o outro eixo. Testado no Studio: só com o Upright
     -- a última roda a sair da rampa dava um tranco de lado e o jipe nível 1 caía de lado.
     -- Pedais da tela (MobileDrive) ou teclado/controle (assento).
@@ -156,13 +158,18 @@ local function step()
     local level = AIR.levelGain
     local pitch = math.clamp(noseUp * level, -AIR.levelRate, AIR.levelRate)   -- X positivo baixa o bico
     local roll = math.clamp(-leftUp * level, -AIR.levelRate, AIR.levelRate)   -- Z positivo sobe o lado esquerdo
+    -- Giro só segurando de propósito (spinHold s no ar): quem acelera ou corrige a direção ao
+    -- passar na rampa não capota sem querer. Acelerar (W) no ar só nivela.
     local spinning = false
-    if count == 0 and math.abs(throttle) > 0.1 then
-        pitch = -math.sign(throttle) * AIR.spinRate -- acelerar = bico para cima (mortal para trás)
+    local now2 = os.clock()
+    holdBack = (count == 0 and throttle < -0.1) and (holdBack or now2) or nil
+    holdSide = (count == 0 and math.abs(steer) > 0.3) and (holdSide or now2) or nil
+    if holdBack and now2 - holdBack >= AIR.spinHold then
+        pitch = -AIR.spinRate                        -- ré (S) = bico para cima: mortal para trás
         spinning = true
     end
-    if count == 0 and math.abs(steer) > 0.3 then
-        roll = math.sign(steer) * AIR.spinRate      -- virar à direita = pião para a direita
+    if holdSide and now2 - holdSide >= AIR.spinHold then
+        roll = math.sign(steer) * AIR.spinRate       -- virar à direita = pião para a direita
         spinning = true
     end
     if cf.YVector.Y < 0 and not spinning then
