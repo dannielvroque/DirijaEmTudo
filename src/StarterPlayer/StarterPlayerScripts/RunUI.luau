@@ -557,8 +557,7 @@ function RunUI.ShowResults(results)
     local animals = results.animals or {}
     local animalText = #animals > 0 and ("Monstros: " .. #animals .. " (" .. table.concat(animals, ", ") .. ")") or "Nenhum monstro desta vez: desça do jipe e use as bolhas!"
     local stuntText = (b.stuntCount or 0) > 0 and string.format("   ·   Manobras (%d) +%s", b.stuntCount, Utils.FormatMoney(b.stunts or 0)) or ""
-    ui.resultBreakdown.Text = string.format("Distância +%s   ·   Checkpoints +%s%s
-Galões: %d   ·   %s   ·   Renda %s",
+    ui.resultBreakdown.Text = string.format("Distância +%s   ·   Checkpoints +%s%s\nGalões: %d   ·   %s   ·   Renda %s",
         Utils.FormatMoney(b.distance or 0), Utils.FormatMoney(b.checkpoints or 0), stuntText, b.fuelCans or 0, animalText, Utils.FormatIncome(results.income or income))
     ui.resultUnlock.Text = (results.unlocked and #results.unlocked > 0) and ("BIOMA NOVO: " .. string.upper(table.concat(results.unlocked, ", "))) or ""
     ui.resultReason.Text = results.reason or ""
