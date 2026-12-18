@@ -6,6 +6,8 @@
     - Canto superior direito: distância e dinheiro ganho
     - Canto inferior esquerdo: resistência e combustível
     - Canto inferior direito: velocímetro; ao lado, Turbo e Guincho
+    - Embaixo, no centro: Desistir e Câmera (Atrás/Interna, ver CarCamera; tecla V, D-pad ↑ no controle;
+      no celular o botão Câmera fica acima do Turbo)
     - Moedas: desenhadas só para este jogador (posições do TrackLayout); o servidor valida a coleta
 
     Não decide nada: mostra o que o servidor manda (RunProgress, CoinCollected, CheckpointReached, RunResults).
@@ -25,6 +27,7 @@ local Utils = require(Shared:WaitForChild("Utils"))
 
 local UIStyle = require(script.Parent:WaitForChild("UIStyle"))
 local DriveEffects = require(script.Parent:WaitForChild("DriveEffects")) -- lama/respingo nas rodas
+local CarCamera = require(script.Parent:WaitForChild("CarCamera"))       -- câmera de trás / interna
 
 local RunUI = {}
 
@@ -209,6 +212,12 @@ local function createHud(screenGui)
     giveUp.MouseButton1Click:Connect(function()
         if callbacks.onGiveUp then callbacks.onGiveUp() end
     end)
+    -- Câmera: alterna Atrás ↔ Interna (a escolha vale para as próximas corridas)
+    local cameraButton, cameraLabel = UIStyle.Button(hud, "", C.Blue, { dims = UDim2.new(0, 170, 0, 34), pos = UDim2.new(0.5, 70, 1, -14), anchor = Vector2.new(0, 1), textSize = 14 })
+    cameraButton.MouseButton1Click:Connect(function()
+        CarCamera.Toggle()
+    end)
+    ui.cameraButton, ui.cameraLabel = cameraButton, cameraLabel
     ui.hint = UIStyle.Label(hud, { text = "", size = 13, color = C.Muted, dims = UDim2.new(0, 520, 0, 18), pos = UDim2.new(0.5, 0, 1, -54), anchor = Vector2.new(0.5, 1) })
 
     -- Aviso no centro (lama) e destaque (checkpoint)
@@ -218,14 +227,16 @@ local function createHud(screenGui)
 end
 
 local HINTS = {
-    [Enum.PreferredInput.KeyboardAndMouse] = "W/S acelerar e frear · A/D virar · Shift turbo · G guincho",
-    [Enum.PreferredInput.Gamepad] = "Gatilhos acelerar e frear · Analógico virar · X turbo · Y guincho",
-    [Enum.PreferredInput.Touch] = "Use o controle na tela para dirigir · Turbo e Guincho à direita",
+    [Enum.PreferredInput.KeyboardAndMouse] = "W/S acelerar e frear · A/D virar · Shift turbo · G guincho · V câmera",
+    [Enum.PreferredInput.Gamepad] = "Gatilhos acelerar e frear · Analógico virar · X turbo · Y guincho · D-pad ↑ câmera",
+    [Enum.PreferredInput.Touch] = "Use o controle na tela para dirigir · Turbo, Guincho e Câmera à direita",
 }
 
 -- Posições do HUD. No celular o analógico ocupa o canto inferior esquerdo e o botão de pular o
 -- inferior direito: resistência/combustível vão para o canto superior esquerdo, o velocímetro
 -- para a direita embaixo da distância, e Turbo/Guincho ficam à esquerda do botão de pular.
+-- O botão Câmera fica ao lado do Desistir no PC; no celular sobe para cima do Turbo (perto do
+-- polegar direito; ao lado do Desistir ele encostava no Guincho em telas como a do iPhone).
 local function applyHudLayout(touch)
     local camera = workspace.CurrentCamera
     local height = camera and camera.ViewportSize.Y or 720
@@ -239,6 +250,9 @@ local function applyHudLayout(touch)
         ui.speedo.AnchorPoint = Vector2.new(1, 0)
         ui.turbo.Position = UDim2.new(1, -150, 1, -80)
         ui.winch.Position = UDim2.new(1, -150, 1, -18)
+        ui.cameraButton.Size = UDim2.new(0, 110, 0, 44)
+        ui.cameraButton.Position = UDim2.new(1, -150, 1, -142)
+        ui.cameraButton.AnchorPoint = Vector2.new(1, 1)
     else
         ui.hudScale.Scale = 1
         ui.gauges.Position = UDim2.new(0, 14, 1, -14)
@@ -249,6 +263,9 @@ local function applyHudLayout(touch)
         ui.speedo.AnchorPoint = Vector2.new(1, 1)
         ui.turbo.Position = UDim2.new(1, -156, 1, -84)
         ui.winch.Position = UDim2.new(1, -156, 1, -20)
+        ui.cameraButton.Size = UDim2.new(0, 170, 0, 34)
+        ui.cameraButton.Position = UDim2.new(0.5, 70, 1, -14)
+        ui.cameraButton.AnchorPoint = Vector2.new(0, 1)
     end
 end
 
@@ -256,6 +273,11 @@ local function applyPreferredInput()
     local preferred = UserInputService.PreferredInput
     ui.hint.Text = HINTS[preferred] or HINTS[Enum.PreferredInput.KeyboardAndMouse]
     applyHudLayout(preferred == Enum.PreferredInput.Touch)
+end
+
+local function refreshCameraButton()
+    local inside = CarCamera.GetMode() == CarCamera.INSIDE
+    ui.cameraLabel.Text = inside and "CÂMERA: INTERNA" or "CÂMERA: ATRÁS"
 end
 
 -- Mensagem grande no centro por alguns segundos
@@ -320,13 +342,19 @@ function RunUI.Create(newCallbacks)
     applyPreferredInput()
     UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(applyPreferredInput)
 
-    -- Atalhos: turbo e guincho (teclado e gamepad)
+    refreshCameraButton()
+    CarCamera.OnChanged(refreshCameraButton)
+
+    -- Atalhos: turbo, guincho e câmera (teclado e gamepad). Mesmo padrão de entrada do resto do
+    -- projeto (UserInputService.InputBegan); o Input Action System ainda não está ligado no jogo.
     UserInputService.InputBegan:Connect(function(input, gameProcessed)
         if not active or gameProcessed then return end
         if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.ButtonX then
             Remotes.UseTurbo:FireServer()
         elseif input.KeyCode == Enum.KeyCode.G or input.KeyCode == Enum.KeyCode.ButtonY then
             Remotes.UseWinch:FireServer()
+        elseif input.KeyCode == Enum.KeyCode.V or input.KeyCode == Enum.KeyCode.DPadUp then
+            CarCamera.Toggle()
         end
     end)
 
@@ -353,6 +381,7 @@ function RunUI.Start(info)
     })
     showBanner("VAI!", C.Green)
     DriveEffects.Start()
+    CarCamera.Start()
 end
 
 function RunUI.UpdateProgress(p)
@@ -393,6 +422,7 @@ end
 function RunUI.ShowResults(results)
     active = false
     DriveEffects.Stop()
+    CarCamera.Stop()
     ui.hud.Visible = false
     if spinConnection then
         spinConnection:Disconnect()
@@ -415,6 +445,7 @@ end
 function RunUI.Hide()
     active = false
     DriveEffects.Stop()
+    CarCamera.Stop()
     ui.hud.Visible = false
     ui.card.Visible = false
     clearCoins()

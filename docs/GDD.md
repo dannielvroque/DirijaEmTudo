@@ -423,6 +423,18 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
   parou de acompanhar o jipe (ficou na largada) — risco grande; reavaliar junto com a câmera nova (CarCamera).
   Fotos `10-mapa-aberto-*` (antes/depois do ponto fixo, vistas do alto, ponte e vau, quadros do vídeo da curva).
 
+- **2026-12-18**: câmera interna pedida pelo dono: "Faz a câmera interna com um ângulo bem grande, que dê para
+  ver o retrovisor do carro, mas não coloca efeito no retrovisor, porque a gente não vai ver nada atrás mesmo."
+  Feito: na corrida, botão **Câmera** no HUD (no PC ao lado do Desistir; no celular acima do Turbo), tecla **V**
+  e **D-pad ↑** no controle alternam **Atrás** (a câmera de sempre, que continua sendo a do começo) e **Interna**
+  (olhos do motorista, olhando para a frente do jipe, FOV vertical 95°, abrindo até 110° em telas estreitas
+  como tablet 4:3). A escolha vale para as próximas corridas da mesma sessão. Direção acompanha na hora;
+  inclinação e balanço da suspensão são suavizados (não enjoa no celular). A cabeça e os acessórios do próprio
+  boneco somem só para quem dirige, e o para-brisa fica mais claro por dentro. No jipe: 2 retrovisores
+  laterais e 1 interno (só peças, espelho claro, **sem reflexo**), painel com velocímetro de peças (ponteiro
+  fixo); 15 peças sem massa, sem colisão e sem sombra, em todos os estágios e na garagem. Fotos em
+  `docs/referencias-visuais/camera-interna/`.
+
 ## Notas técnicas (aprendidas na implementação)
 
 - `Lighting.Technology` (Future/ShadowMap/Voxel) foi **descontinuado** e some do Studio. O equivalente ao Future é

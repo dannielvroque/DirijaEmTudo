@@ -55,6 +55,7 @@ src/
 │   ├── GarageUI.client.luau   (LocalScript que liga o cliente)
 │   ├── GarageView.luau        (carro em exibição e câmera da garagem)
 │   ├── RunUI.luau             (HUD, moedas, resultado)
+│   ├── CarCamera.luau         (câmera da corrida: Atrás / Interna, tecla V)
 │   └── UIStyle.luau           (estilo visual da interface)
 └── Workspace/                 (chão da garagem, spawn, baseplate)
 ```

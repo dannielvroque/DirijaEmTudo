@@ -15,6 +15,7 @@ tudo é reproduzido no Studio com peças, terreno, fontes e efeitos do próprio 
 | `08-floresta-obstaculos-troncos-pedras.png` | Troncos atravessados, pedras, poças de lama, arco de chegada quadriculado | Obstáculos da Floresta |
 | `09-floresta-ponte-rio-moedas.png` | Ponte de madeira com corrimão de corda sobre um rio, moedas douradas com estrela, arcos neon | Ponte sobre o rio, moedas |
 | `11-plano-melhoria-visual.png` | **Referência de chegada da reformulação visual.** Floresta densa, cachoeiras, montanhas, torre de vigia, estrada de lama com poças, 5 jipes, configurações recomendadas de Lighting | Iluminação, terreno, vegetação, profundidade, detalhes |
+| `camera-interna/` | Câmera interna pedida pelo dono (2026-12-18): vista de dentro no PC e no celular com os retrovisores e o painel, câmera de trás, jipe na garagem (Básico e Máximo) com os retrovisores | Câmera da corrida e cabine do jipe |
 | `antes-depois/` | Fotos do mesmo ponto da estrada antes e depois de cada etapa visual (câmera em x=0, y=9, z=440 olhando para z=490) | Comparação |
 | `10-upgrades-evolucao-personalizacao.png` | **Referência de upgrades.** Lista com nível e seta verde, peças apontadas no jipe, 5 estágios de evolução, personalização de cor e pintura | Tela de upgrades, evolução visual e personalização |
 

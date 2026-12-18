@@ -58,6 +58,13 @@
         "BubbleChatEnabled": false
       }
     },
+    "StarterGui": {
+      "$className": "StarterGui",
+      "$ignoreUnknownInstances": true,
+      "$properties": {
+        "ScreenOrientation": "LandscapeSensor"
+      }
+    },
     "ReplicatedStorage": { "$path": "src/ReplicatedStorage", "$ignoreUnknownInstances": true },
     "ServerScriptService": { "$path": "src/ServerScriptService", "$ignoreUnknownInstances": true },
     "StarterPlayer": {
