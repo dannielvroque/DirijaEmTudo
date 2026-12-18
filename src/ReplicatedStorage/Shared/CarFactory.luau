@@ -233,7 +233,9 @@ function BODIES.jipe(ctx, dims, config, opts)
     local cabinFront, cabinBack = 1.0, -3.4
     local cabinLength = cabinFront - cabinBack
     local cabinMid = (cabinFront + cabinBack) / 2
-    local roofY = beltLine + 3.0
+    -- Altura da cabine: cabeça e cabelo do motorista sentado cabem sob o teto
+    local cabinHeight = 3.5
+    local roofY = beltLine + cabinHeight
     local rackY = roofY + 0.55
     local front = LENGTH / 2
 
@@ -244,15 +246,15 @@ function BODIES.jipe(ctx, dims, config, opts)
     -- Cabine: colunas, teto e vidros (janelas laterais abertas para ver o motorista)
     for _, x in ipairs({ -(WIDTH / 2 - 0.15), WIDTH / 2 - 0.15 }) do
         for _, z in ipairs({ cabinFront, -1.2, cabinBack }) do
-            box(ctx, "Pillar", Vector3.new(0.3, 3.0, 0.3), CFrame.new(x, beltLine + 1.5, z), paint, mat)
+            box(ctx, "Pillar", Vector3.new(0.3, cabinHeight, 0.3), CFrame.new(x, beltLine + cabinHeight / 2, z), paint, mat)
         end
         box(ctx, "Mirror", Vector3.new(0.5, 0.4, 0.25), CFrame.new(x * 1.12, beltLine + 0.5, cabinFront + 0.2), C.Dark)
     end
     box(ctx, "Roof", Vector3.new(WIDTH, 0.3, cabinLength + 0.3), CFrame.new(0, roofY, cabinMid), paint, mat)
-    local windshield = box(ctx, "Windshield", Vector3.new(WIDTH - 0.6, 2.7, 0.12),
-        CFrame.new(0, beltLine + 1.45, cabinFront + 0.05) * CFrame.Angles(math.rad(-8), 0, 0), C.Glass, Enum.Material.Glass)
+    local windshield = box(ctx, "Windshield", Vector3.new(WIDTH - 0.6, cabinHeight - 0.3, 0.12),
+        CFrame.new(0, beltLine + cabinHeight / 2 - 0.05, cabinFront + 0.05) * CFrame.Angles(math.rad(-8), 0, 0), C.Glass, Enum.Material.Glass)
     windshield.Transparency = 0.4
-    local rearGlass = box(ctx, "RearWindow", Vector3.new(WIDTH - 0.6, 2.4, 0.12), CFrame.new(0, beltLine + 1.5, cabinBack - 0.05), C.Glass, Enum.Material.Glass)
+    local rearGlass = box(ctx, "RearWindow", Vector3.new(WIDTH - 0.6, cabinHeight - 0.6, 0.12), CFrame.new(0, beltLine + cabinHeight / 2, cabinBack - 0.05), C.Glass, Enum.Material.Glass)
     rearGlass.Transparency = 0.4
 
     -- Portas: frisos e maçanetas
@@ -335,8 +337,9 @@ function BODIES.jipe(ctx, dims, config, opts)
     -- Snorkel (estágio Off-Road+): tubo subindo pela coluna até o teto
     if stage >= 3 then
         local x = WIDTH / 2 + 0.25
-        box(ctx, "SnorkelPipe", Vector3.new(0.35, 3.0, 0.35), CFrame.new(x, beltLine + 0.9, cabinFront - 0.1), C.Dark)
-        box(ctx, "SnorkelHead", Vector3.new(0.45, 0.5, 0.7), CFrame.new(x, beltLine + 2.55, cabinFront + 0.1), C.Dark)
+        local pipeHeight = cabinHeight
+        box(ctx, "SnorkelPipe", Vector3.new(0.35, pipeHeight, 0.35), CFrame.new(x, beltLine - 0.6 + pipeHeight / 2, cabinFront - 0.1), C.Dark)
+        box(ctx, "SnorkelHead", Vector3.new(0.45, 0.5, 0.7), CFrame.new(x, beltLine - 0.45 + pipeHeight, cabinFront + 0.1), C.Dark)
     end
 
     -- Traseira: para-choque, lanternas quadradas e estepe na porta
@@ -388,8 +391,9 @@ function BODIES.jipe(ctx, dims, config, opts)
         top = CFrame.new(0, topY, cabinMid),
         roof = CFrame.new(0, topY, cabinFront - 0.2),
         front = CFrame.new(0, base + 0.3, front + 0.75),
-        -- Assento baixo: o personagem sentado mede ~3,2 studs e a cabeça precisa caber sob o teto
-        seat = CFrame.new(1.1, base + 0.6, -0.6),
+        -- Assento baixo: o personagem sentado mede ~3,7 studs do assento ao topo do cabelo
+        -- e precisa caber sob o teto (folga de ~0,2 stud com cabelo comum)
+        seat = CFrame.new(1.1, base + 0.4, -0.6),
         sideY = base + 0.8,
     }
 end
