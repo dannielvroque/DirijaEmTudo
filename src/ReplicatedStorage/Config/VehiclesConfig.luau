@@ -34,7 +34,8 @@ VehiclesConfig.Vehicles = {
             speed = 1.0,
             grip = 1.0,
             suspension = 1.0,
-            fuel = 45, -- sem moedas na estrada a 1ª viagem precisa chegar aos primeiros bichos (~300 m)
+            fuel = 45, -- segundos acelerando. Com os galões (TripConfig.Fuel) o nível 1 em linha reta chega ao fim
+                       -- da Floresta; caçando monstros fora da estrada acaba entre ~900 e 1.200 m (conta no GDD)
             wheelRadius = 1.55,
         },
     },

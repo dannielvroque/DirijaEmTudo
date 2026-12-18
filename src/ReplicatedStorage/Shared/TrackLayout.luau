@@ -489,7 +489,7 @@ function TrackLayout.Generate()
             local d = segment.startDistance + fc.start
             while d < segment.endDistance - 20 do
                 local x = nil
-                for attempt = 1, 24 do
+                for attempt = 1, 40 do
                     if attempt % 8 == 0 then d += 12 end -- tudo ocupado aqui: um pouco mais à frente
                     local candidate = frng:NextNumber(-fc.lateral, fc.lateral)
                     local blocked = nearStunt(d, candidate, 3)

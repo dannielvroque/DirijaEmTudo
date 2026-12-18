@@ -13,3 +13,15 @@ Regras e armadilhas da física do jipe: ver o conteúdo completo da skill no Stu
 - Nunca ligar peça muito leve a roda pesada (proporção máx. ~1:10). Roda que colide é esfera, sem quique.
 - O dono da física é o cliente: meça suspensão no contexto Client.
 - Teste: `StartRun`/`EndRun` no cliente, `DebugThrottle`/`DebugSteer` no servidor, vídeo com W/A/D.
+
+## No ar (2026-12-18, manobras)
+
+- O chassi ganha `AirAttachment`, `AirLift` (VectorForce, mundo, no centro de massa) e `AirSpin` (AngularVelocity no
+  referencial do chassi), criados **desligados** pelo servidor (`RunManager.buildCar`). Quem liga é o cliente do
+  motorista (`StarterPlayerScripts/AirControl`), dono da física.
+- Flutua com 2+ rodas no ar subindo > 3 studs/s (saída de rampa) ou 4 rodas no ar por 0,08 s; para com 3 rodas no
+  chão ou 2 sem subir. Força = 90% do peso de jipe + rodas + boneco (`TripConfig.Stunts.air.liftFraction`).
+- No ar o `Upright` é desligado e o `AirSpin` nivela (5 rad/s por rad, teto 4 rad/s); ré segurada 0,25 s = mortal
+  para trás, virar segurado = pião. No chão nada disso age: suspensão, motor e direção não mudaram.
+- Rampa: larga (12) e de ~18°. Estreita e de 24° = a última roda dá tranco de lado e o jipe nível 1 capota.
+- O servidor só lê a física para pagar (raycast das rodas, rotação acumulada); nunca confia no cliente.

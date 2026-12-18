@@ -725,7 +725,83 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
   - **Para o jogo publicado**: ligar **"Allow Mesh / Image APIs"** (Game Settings > Security). Sem isso, os monstros
     caem no desenho antigo de peças (os animais de bolinha) e o jogo segue funcionando.
 
+- **2026-12-18**: **galões, manobras com combo e bandeiras de recorde implementados** (ideias 1, 2 e 3 da referência
+  "Subida de Colina"; worktree a partir de `base_jogador`; aguarda o reteste do coordenador e o ok do dono). Valores em
+  `Config/TripConfig.luau`, posições em `BiomesConfig.Biomes.floresta.fuelCans` e `.stunts`. Fotos e vídeos em
+  `docs/referencias-visuais/manobras/`.
+  - **Galões**: 6 na estrada da Floresta (150, 342, 549, 773, 1.039 e 1.338 m), o intervalo cresce de ~180 para ~300 m
+    (`everyStart`/`everyEnd`); a lateral foge de pedra, tronco e rampa. Cada um enche **30% do tanque cheio** (sem passar
+    do máximo). **Só o servidor** confere (centro do chassi a até 6,5 studs, uma vez por viagem, nunca num quadro de
+    "teleporte" nem até 2,5 s depois do guincho). O cliente desenha só os 3 mais perto (4 peças cada, sem colisão, sem
+    sombra, reaproveitados) e cada galão some só para quem pegou. HUD: linha "Próximo galão  X m" no quadro do
+    combustível (vermelha com o tanque abaixo de 25%) e aviso "GALÃO! +30% COMBUSTÍVEL".
+  - **Conta do combustível** (combustível = segundos acelerando; jipe nível 1 anda 17 studs/s, nível 10 ~35):
+    | | Tanque | Galão enche | Custo da Floresta inteira em linha reta | Sobra no fim (reto) |
+    |---|---|---|---|---|
+    | Nível 1 | 45 s | 13,5 s | 88 s | ~29 s |
+    | Tanque 4 + Motor 4 | 65 s | 19,5 s | ~66 s | sobra muito |
+    | Tudo no 10 | 106 s (antes 146) | 32 s | ~43 s | nunca acaba na estrada |
+    Em linha reta o nível 1 já termina a Floresta, mas ninguém joga reto: cada ida a um monstro fora da estrada
+    (lateral 20–78, no campo o jipe anda ~10–12 studs/s) custa 5–15 s, e a lama com pneu 1 dobra o gasto. Com 4 ou 5
+    paradas de caça o tanque nível 1 acaba entre ~900 e 1.200 m: é aí que mora o "dá ou não dá até o próximo galão".
+    O tanque base continua 45 s; o upgrade **Tanque** caiu de +25% para **+15% por nível**, porque agora conta duas
+    vezes (tanque maior e galão maior). O limite de 240 s por viagem continua.
+  - **Manobras** (o servidor detecta pela posição e rotação do chassi, que replicam do cliente): **tempo no ar** (as 4
+    rodas sem chão a 0,7 stud embaixo, por raycast; conta a partir de 0,35 s, teto pago de 4 s), **giro completo**
+    (300° no eixo do bico = mortal para trás/para a frente; no eixo lateral = pião; até 3 por pulo) e **pouso perfeito**
+    (teto do jipe para cima depois de 0,6 s no ar). Paga **base em $ + segundos da renda $/s dos monstros**: no ar
+    $4 + 0,5 s de renda por segundo; giro $10 + 3 s de renda; pouso $2 + 1 s de renda. **Combo**: cada pouso pago em até
+    5 s do anterior soma 0,5 no multiplicador (x1, x1,5, x2... teto x3). Exemplos: começo (renda $1/s), pulo de 1 s com
+    pouso = ~$7; fim da Floresta (renda ~$300/s), mortal de 1,5 s com pouso em combo x3 = ~$4.300 (~14 s de renda).
+    Numa viagem de ~90 s isso dá ~10–15% a mais que a renda: dinheiro de verdade continua vindo dos monstros. Feedback:
+    "NO AR 1,8 s!", "GIRO! MORTAL PARA TRÁS", "POUSO PERFEITO!", "+$X" e a pílula "COMBO x2" com a barra do tempo,
+    com os sons já usados no jogo (clique da UI e "UI - Level Up" do Creator Store). **Anti-trapaça**: só dirigindo,
+    depois da largada; no máximo um pouso pago a cada 0,8 s; nada até 2,5 s depois do guincho ou de um "teleporte";
+    no ar mais de 7 s ou subindo mais de 22 studs acima da saída = voo, nada é pago; tempo no ar pago tem teto de 4 s.
+  - **Jipe no ar** (`AirControl`, no cliente do motorista, que é o dono da física): com a gravidade do Roblox um pulo de
+    rampa a 17 studs/s durava ~0,1 s (a roda da frente caía antes de a de trás sair da rampa). No ar o jipe **flutua**
+    (força para cima = 90% do peso) e **se nivela sozinho**; segurando **ré (S)** por 0,25 s ele dá **mortal para trás**,
+    segurando **virar** ele dá o **pião**; acelerar no ar só nivela (quem segura W ou corrige a direção na rampa não
+    capota). Medido: nível 1 = 0,5–0,8 s no ar, nível 10 = 1,0–1,7 s; mortal para trás no nível 10 pousando de pé. Sem
+    nenhuma mudança na suspensão, motor ou direção do jipe no chão.
+  - **Rampas e lombadas**: 6 rampas de pulo na estrada (205, 300, 585, 960, 1.050, 1.405 m; duas a 95 m uma da outra
+    para dar combo com motor bom), 4 no campo perto dos monstros (400, 520, 1.110, 1.220 m) e 3 fileiras de lombadas
+    redondas (105, 830, 1.290 m). Rampa larga e de ~18° (12 × 12, 3,8 de altura): a de 24° e 10 de largura fazia a última
+    roda dar um tranco de lado e o jipe capotava. As do campo ficam niveladas (não seguem a descida da estrada). Perto
+    delas não nasce obstáculo (filtro depois do sorteio: os outros obstáculos e os lugares dos monstros não mudaram).
+    Lombada é ritmo (o jipe quica), quase nunca vale 0,35 s no ar. 40 peças ao todo, ancoradas, sem luz.
+  - **Bandeiras de recorde**: o recorde continua em `records.pista` e agora guarda a **lateral** em `records.pista_x`
+    (o ponto exato onde o maior avanço aconteceu). O servidor publica em `ReplicatedStorage.RecordFlags` (um
+    Configuration por jogador: distância, lateral, nome de exibição) e o cliente desenha: dourada "SEU RECORDE  N m" e
+    azuis com o nome dos outros (até 6), 2 peças + 1 nome cada, sem colisão, sem toque, sem raycast (exibição
+    passiva, regra 5). Ao passar: "PASSOU O SEU RECORDE!" / "PASSOU ANA!"; a 120 m da próxima, a linha do checkpoint
+    vira "Faltam 36 m para passar Ana".
+  - **Desempenho** (Studio, PC, 6 bases cheias com `fill 20`; antes = `base_jogador` antes desta fase, depois = com
+    os monstros novos já misturados):
+    | | Antes | Depois |
+    |---|---|---|
+    | Na base: peças no cliente / FPS / pior quadro | 3.549 / 60 / 44,6 ms (pico isolado; p99 18,5) | 3.247 / 60 / 21,8 ms (p99 18,5) |
+    | Dirigindo: peças / FPS / pior quadro | 3.580 / 58 / 213 ms (jipe preso no funil) | 3.282 / 60 / 18,7 ms (p99 18,3) |
+    | Peças desta fase | — | rampas e lombadas 40, bandeiras 2 cada, galões 12 (só na viagem) |
+    Nenhuma luz nova, nenhuma partícula nova (o "pop" do galão é uma cópia que some em 0,35 s).
+  - **Celular**: iPhone 14 e Galaxy A06 deitados, sem sobreposição: no toque a manobra fica no meio da tela (no alto
+    ela batia em "MONSTRO PERTO") e o aviso do galão/bandeira sobe para 1/3 da tela, longe dos botões.
+  - **Fica para depois**: missões em sequência, baú por marco, recomeço rápido e fantasma (ideias 4 a 7); rampa de
+    terreno (hoje são peças); som próprio de manobra (usa os dois sons já conferidos).
+
 ## Notas técnicas (aprendidas na implementação)
+
+- **Manobras e galões (2026-12-18)**: com `Workspace.Gravity` 196 o jipe quase não sai do chão numa rampa; quem faz o
+  pulo durar é o `AirLift` (VectorForce, 90% do peso de tudo: jipe + cubos + rodas + boneco) ligado pelo cliente do
+  motorista. Para começar a flutuar não dá para esperar as 4 rodas no ar (a da frente pousa antes de a de trás sair):
+  flutua com 2+ rodas no ar subindo a mais de 3 studs/s, e para com 3 rodas no chão ou 2 sem estar subindo. No ar,
+  só o `Upright` (AlignOrientation) não segura o tranco lateral da última roda; o `AirSpin` (AngularVelocity no
+  referencial do chassi, torque 400.000) nivela bico e lados. Mudanças de propriedade feitas pelo cliente dono da
+  física valem na simulação sem replicar. O `MobileDrive` limpa os atributos locais `TouchThrottle`/`TouchSteer` a cada
+  Heartbeat no PC; para simular a ré no ar em teste, escreva o atributo no `RenderStepped`. `require` de um módulo do
+  servidor no `execute_luau` cria outra cópia (cache de dados separado): para mudar níveis use
+  `DebugHooks.Bases:Invoke("levels", 10)`; bandeiras de teste com `("flag", {name, distance, lateral})` e recorde
+  com `("record", {distance, lateral})`. O evento da manobra chega depois do pouso: espere 1–2 s antes de conferir.
 
 - **Bases (2026-12-18)**: o Roblox põe o personagem no SpawnLocation logo depois do `CharacterAdded`; para nascer
   na base, espere o `HumanoidRootPart` e mova no quadro seguinte. `Players.MaxPlayers` é só leitura em script.
