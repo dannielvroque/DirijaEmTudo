@@ -167,6 +167,7 @@ local function createHud(screenGui)
 
     -- Canto inferior esquerdo: resistência e combustível
     local gauges = pill(hud, { dims = UDim2.new(0, 260, 0, 92), pos = UDim2.new(0, 14, 1, -14), anchor = Vector2.new(0, 1) })
+    ui.gauges = gauges
     UIStyle.Label(gauges, { text = "Resistência", size = 14, color = C.Muted, align = Enum.TextXAlignment.Left, dims = UDim2.new(1, -20, 0, 18), pos = UDim2.new(0, 12, 0, 6) })
     local _, setHp = UIStyle.ProgressBar(gauges, C.Red, { dims = UDim2.new(1, -24, 0, 12), pos = UDim2.new(0, 12, 0, 26) })
     ui.setHp = setHp
@@ -183,6 +184,7 @@ local function createHud(screenGui)
     speedo.Position = UDim2.new(1, -14, 1, -14)
     speedo.AnchorPoint = Vector2.new(1, 1)
     speedo.Parent = hud
+    ui.speedo = speedo
     UIStyle.Corner(speedo, 65)
     local ring = UIStyle.Border(speedo, 5, C.Blue)
     ui.speedRing = ring
@@ -221,8 +223,39 @@ local HINTS = {
     [Enum.PreferredInput.Touch] = "Use o controle na tela para dirigir · Turbo e Guincho à direita",
 }
 
+-- Posições do HUD. No celular o analógico ocupa o canto inferior esquerdo e o botão de pular o
+-- inferior direito: resistência/combustível vão para o canto superior esquerdo, o velocímetro
+-- para a direita embaixo da distância, e Turbo/Guincho ficam à esquerda do botão de pular.
+local function applyHudLayout(touch)
+    local camera = workspace.CurrentCamera
+    local height = camera and camera.ViewportSize.Y or 720
+    if touch then
+        ui.hudScale.Scale = math.clamp(height / 480, 0.65, 1)
+        ui.gauges.Position = UDim2.new(0, 14, 0, 12)
+        ui.gauges.AnchorPoint = Vector2.new(0, 0)
+        ui.gauges.Size = UDim2.new(0, 240, 0, 92)
+        ui.speedo.Size = UDim2.new(0, 110, 0, 110)
+        ui.speedo.Position = UDim2.new(1, -14, 0, 142)
+        ui.speedo.AnchorPoint = Vector2.new(1, 0)
+        ui.turbo.Position = UDim2.new(1, -150, 1, -80)
+        ui.winch.Position = UDim2.new(1, -150, 1, -18)
+    else
+        ui.hudScale.Scale = 1
+        ui.gauges.Position = UDim2.new(0, 14, 1, -14)
+        ui.gauges.AnchorPoint = Vector2.new(0, 1)
+        ui.gauges.Size = UDim2.new(0, 260, 0, 92)
+        ui.speedo.Size = UDim2.new(0, 130, 0, 130)
+        ui.speedo.Position = UDim2.new(1, -14, 1, -14)
+        ui.speedo.AnchorPoint = Vector2.new(1, 1)
+        ui.turbo.Position = UDim2.new(1, -156, 1, -84)
+        ui.winch.Position = UDim2.new(1, -156, 1, -20)
+    end
+end
+
 local function applyPreferredInput()
-    ui.hint.Text = HINTS[UserInputService.PreferredInput] or HINTS[Enum.PreferredInput.KeyboardAndMouse]
+    local preferred = UserInputService.PreferredInput
+    ui.hint.Text = HINTS[preferred] or HINTS[Enum.PreferredInput.KeyboardAndMouse]
+    applyHudLayout(preferred == Enum.PreferredInput.Touch)
 end
 
 -- Mensagem grande no centro por alguns segundos
@@ -274,6 +307,8 @@ function RunUI.Create(newCallbacks)
     screenGui.IgnoreGuiInset = true
     screenGui.Parent = localPlayer:WaitForChild("PlayerGui")
     RunUI._gui = screenGui
+    ui.hudScale = Instance.new("UIScale")
+    ui.hudScale.Parent = screenGui
 
     coinSound = Instance.new("Sound")
     coinSound.SoundId = SOUND_COIN
