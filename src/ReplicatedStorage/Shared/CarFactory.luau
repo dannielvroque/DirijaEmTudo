@@ -19,6 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local VehicleStats = require(Shared:WaitForChild("VehicleStats"))
+local JeepLookConfig = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("JeepLookConfig"))
 
 local CarFactory = {}
 
@@ -219,16 +220,35 @@ function BODIES.esportivo(ctx, dims, config)
     }
 end
 
--- Jipe off-road: evolui com os upgrades (referência 10: Básico → Máximo)
--- opts: { levels, stage, hasRack }
+-- Jipe off-road: evolui com os upgrades (referência 10: Básico → Máximo).
+-- O que cada nível mostra está em JeepLookConfig (motor, tanque, blindagem, turbo, guincho,
+-- iluminação, molas da suspensão e aros dos pneus). opts: { levels, stage, hasRack }
+local LOOK_COLORS = JeepLookConfig.Colors
+
+local function lookColor(name, fallback)
+    return name and LOOK_COLORS[name] or fallback
+end
+
+-- Material das peças douradas/cromadas
+local function shiny(gold)
+    return gold and Enum.Material.Metal or nil
+end
+
 function BODIES.jipe(ctx, dims, config, opts)
     local paint, mat = config.color, config.material
     local levels, stage = opts.levels, opts.stage
-    local function level(id)
-        return VehicleStats.GetLevel(levels, id)
+    local function look(id)
+        return JeepLookConfig.Get(id, VehicleStats.GetLevel(levels, id)) or {}
     end
+    local armor, winch, lights = look("blindagem"), look("guincho"), look("iluminacao")
+    local turbo, springs = look("turbo"), look("suspensao")
 
-    local base = dims.radius + 0.5 + dims.lift
+    local radius = dims.radius
+    -- base = fundo da carroceria. A carroceria sobe com a suspensão (dims.lift, visual);
+    -- o chassi que colide sobe menos (dims.physLift) e o vão entre os dois mostra
+    -- longarinas, eixos e molas.
+    local base = radius + 0.5 + dims.lift
+    local physBase = radius + 0.5 + dims.physLift
     local beltLine = base + 1.6
     local cabinFront, cabinBack = 1.0, -3.4
     local cabinLength = cabinFront - cabinBack
@@ -238,10 +258,17 @@ function BODIES.jipe(ctx, dims, config, opts)
     local roofY = beltLine + cabinHeight
     local rackY = roofY + 0.55
     local front = LENGTH / 2
+    local hoodMid = (front + cabinFront) / 2
+
+    -- Cor das peças de proteção (escuro → aço claro → dourado)
+    local armorColor = armor.finish == "Gold" and LOOK_COLORS.Gold
+        or armor.finish == "Steel" and LOOK_COLORS.Silver
+        or C.Dark
+    local armorMaterial = (armor.finish == "Gold" or armor.finish == "Steel") and Enum.Material.Metal or nil
 
     box(ctx, "Body", Vector3.new(WIDTH, 1.6, LENGTH), CFrame.new(0, base + 0.8, 0), paint, mat)
-    box(ctx, "Hood", Vector3.new(WIDTH - 0.2, 0.3, front - cabinFront), CFrame.new(0, beltLine + 0.15, (front + cabinFront) / 2), paint, mat)
-    box(ctx, "HoodBulge", Vector3.new(WIDTH - 2, 0.2, 2.2), CFrame.new(0, beltLine + 0.4, (front + cabinFront) / 2), paint, mat)
+    box(ctx, "Hood", Vector3.new(WIDTH - 0.2, 0.3, front - cabinFront), CFrame.new(0, beltLine + 0.15, hoodMid), paint, mat)
+    box(ctx, "HoodBulge", Vector3.new(WIDTH - 2, 0.2, 2.2), CFrame.new(0, beltLine + 0.4, hoodMid), paint, mat)
 
     -- Cabine: colunas, teto e vidros (janelas laterais abertas para ver o motorista)
     for _, x in ipairs({ -(WIDTH / 2 - 0.15), WIDTH / 2 - 0.15 }) do
@@ -270,15 +297,39 @@ function BODIES.jipe(ctx, dims, config, opts)
     -- Para-lamas pretos em arco, acompanhando a roda (a roda continua à mostra)
     for _, x in ipairs({ -dims.wheelX, dims.wheelX }) do
         for _, z in ipairs({ -AXLE_Z, AXLE_Z }) do
-            local hub = CFrame.new(x, dims.radius, z)
+            local hub = CFrame.new(x, radius, z)
             for _, angle in ipairs({ -55, -20, 20, 55 }) do
-                box(ctx, "FenderFlare", Vector3.new(dims.wheelWidth + 0.35, 0.3, dims.radius * 0.75),
-                    hub * CFrame.Angles(math.rad(angle), 0, 0) * CFrame.new(0, dims.radius + 0.3, 0), C.Dark)
+                box(ctx, "FenderFlare", Vector3.new(dims.wheelWidth + 0.35, 0.3, radius * 0.75),
+                    hub * CFrame.Angles(math.rad(angle), 0, 0) * CFrame.new(0, radius + 0.3, 0), C.Dark)
             end
         end
     end
 
-    -- Frente: grade, faróis redondos e para-choque
+    -- ===== Suspensão: eixos, amortecedores com molas e longarinas no vão =====
+    local springColor = lookColor(springs.spring, C.Dark)
+    local springMaterial = shiny(springs.gold) or Enum.Material.SmoothPlastic
+    local shockX = WIDTH / 2 - 0.35
+    for _, z in ipairs({ -AXLE_Z, AXLE_Z }) do
+        cylinder(ctx, "Axle", dims.wheelX * 2 - dims.wheelWidth, 0.3, CFrame.new(0, radius, z), C.Dark)
+        for _, x in ipairs({ -shockX, shockX }) do
+            local shockLength = base - radius
+            local shockCF = CFrame.new(x, radius + shockLength / 2, z)
+            cylinder(ctx, "Shock", shockLength, 0.22, shockCF * VERTICAL, C.Chrome, Enum.Material.Metal)
+            local coils = math.max(3, math.floor(shockLength / 0.3))
+            for i = 1, coils do
+                local y = radius + 0.15 + (i - 0.5) * (shockLength - 0.3) / coils
+                cylinder(ctx, "Spring", 0.09, 0.6, CFrame.new(x, y, z) * VERTICAL, springColor, springMaterial)
+            end
+        end
+    end
+    local gap = base - physBase
+    if gap > 0.05 then
+        for _, x in ipairs({ -1.5, 1.5 }) do
+            box(ctx, "FrameRail", Vector3.new(0.35, gap + 0.1, LENGTH - 2), CFrame.new(x, physBase - 0.1 + (gap + 0.1) / 2, 0), C.Dark)
+        end
+    end
+
+    -- ===== Frente: grade, faróis redondos e para-choque =====
     box(ctx, "Grille", Vector3.new(WIDTH - 2.2, 0.9, 0.12), CFrame.new(0, base + 1.0, front + 0.05), C.Dark)
     for x = -1.0, 1.0, 0.4 do
         box(ctx, "GrilleSlot", Vector3.new(0.12, 0.8, 0.14), CFrame.new(x, base + 1.0, front + 0.07), C.Chrome, Enum.Material.Metal)
@@ -287,62 +338,131 @@ function BODIES.jipe(ctx, dims, config, opts)
         cylinder(ctx, "HeadlightRim", 0.18, 1.0, CFrame.new(x, base + 1.05, front + 0.07) * ALONG_Z, C.Chrome, Enum.Material.Metal)
         cylinder(ctx, "Headlight", 0.2, 0.75, CFrame.new(x, base + 1.05, front + 0.09) * ALONG_Z, C.Headlight, Enum.Material.Neon)
     end
-    box(ctx, "Bumper", Vector3.new(WIDTH + 0.7, 0.7, 0.6), CFrame.new(0, base + 0.2, front + 0.35), C.Dark)
 
-    -- Guincho (nível 2+): guincho no para-choque e ganchos vermelhos
-    if level("guincho") >= 2 then
-        box(ctx, "Winch", Vector3.new(1.3, 0.5, 0.4), CFrame.new(0, base + 0.25, front + 0.8), C.Metal, Enum.Material.Metal)
-        box(ctx, "WinchHook", Vector3.new(0.25, 0.35, 0.25), CFrame.new(0, base + 0.05, front + 1.05), C.Taillight)
+    -- Para-choque: de expedição no estágio 4+ (maior, com luzes âmbar); de aço com Blindagem 4+
+    local expedition = stage >= 4
+    local bumperColor = armor.steelBumper and (armor.finish == "Gold" and LOOK_COLORS.Gold or LOOK_COLORS.Steel) or C.Dark
+    local bumperMaterial = armor.steelBumper and (armor.finish == "Gold" and Enum.Material.Metal or Enum.Material.DiamondPlate) or nil
+    local bumperFront, bumperTop
+    if expedition then
+        box(ctx, "ExpeditionBumper", Vector3.new(WIDTH + 1.1, 0.8, 0.9), CFrame.new(0, base + 0.15, front + 0.45), bumperColor, bumperMaterial)
+        for _, x in ipairs({ -(WIDTH / 2 + 0.3), WIDTH / 2 + 0.3 }) do
+            light(ctx, "ExpeditionLight", Vector3.new(0.4, 0.3, 0.1), CFrame.new(x, base + 0.3, front + 0.93), C.Amber)
+        end
+        bumperFront, bumperTop = front + 0.9, base + 0.55
+    else
+        box(ctx, "Bumper", Vector3.new(WIDTH + 0.7, 0.7, 0.6), CFrame.new(0, base + 0.2, front + 0.35), bumperColor, bumperMaterial)
+        bumperFront, bumperTop = front + 0.65, base + 0.55
+    end
+
+    -- Guincho: caixa amarela (2), rolo de cabo (3), gancho grande e suporte (4), dourado (5)
+    if winch.box then
+        local winchColor = lookColor(winch.box, C.Yellow)
+        local winchMaterial = shiny(winch.gold)
+        if winch.bigHook then
+            box(ctx, "WinchPlate", Vector3.new(1.7, 0.6, 0.1), CFrame.new(0, base + 0.25, bumperFront + 0.06), winch.gold and LOOK_COLORS.Gold or C.Taillight, winchMaterial)
+        end
+        box(ctx, "Winch", Vector3.new(1.3, 0.5, 0.4), CFrame.new(0, base + 0.25, bumperFront + 0.22), winchColor, winchMaterial)
+        local hookZ = bumperFront + 0.52
+        if winch.drum then
+            cylinder(ctx, "WinchDrum", 1.0, 0.4, CFrame.new(0, base + 0.25, bumperFront + 0.62), C.Chrome, Enum.Material.Metal)
+            hookZ = bumperFront + 0.9
+        end
+        local hookSize = winch.bigHook and Vector3.new(0.4, 0.55, 0.35) or Vector3.new(0.25, 0.35, 0.25)
+        box(ctx, "WinchHook", hookSize, CFrame.new(0, base + 0.1, hookZ), winch.gold and LOOK_COLORS.Gold or C.Taillight, winchMaterial)
         for _, x in ipairs({ -1.9, 1.9 }) do
-            box(ctx, "Shackle", Vector3.new(0.18, 0.45, 0.3), CFrame.new(x, base - 0.05, front + 0.7), C.Taillight)
+            box(ctx, "Shackle", Vector3.new(0.18, 0.45, 0.3), CFrame.new(x, bumperTop - 0.75, bumperFront + 0.05), C.Taillight)
         end
     end
 
-    -- Iluminação 3+: faroletes quadrados no para-choque
-    if level("iluminacao") >= 3 then
+    -- Iluminação 3+: faroletes quadrados apoiados no para-choque
+    if lights.pods then
         for _, x in ipairs({ -1.4, 1.4 }) do
-            box(ctx, "PodHousing", Vector3.new(0.75, 0.75, 0.25), CFrame.new(x, base + 0.75, front + 0.6), C.Dark)
-            light(ctx, "LightPod", Vector3.new(0.55, 0.55, 0.1), CFrame.new(x, base + 0.75, front + 0.74), C.White)
+            box(ctx, "PodHousing", Vector3.new(0.75, 0.75, 0.25), CFrame.new(x, bumperTop + 0.3, bumperFront - 0.2), C.Dark)
+            light(ctx, "LightPod", Vector3.new(0.55, 0.55, 0.1), CFrame.new(x, bumperTop + 0.3, bumperFront - 0.06), C.White)
         end
     end
 
-    -- Blindagem: protetores laterais (2+), quebra-mato (5+), chapas laterais (8+)
-    if level("blindagem") >= 2 then
+    -- ===== Blindagem =====
+    if armor.sliders then
+        -- Protetores entre as rodas: o comprimento evita pneu e para-lama (mais longos com a carroceria alta)
+        local size = armor.bigSliders and 0.5 or 0.35
+        local bottom = base + 0.05 - size / 2
+        local clearance = radius + 0.5
+        local dy = bottom - radius
+        local reach = dy < clearance and math.sqrt(clearance * clearance - dy * dy) or 0
+        local half = math.max(0.3, AXLE_Z - reach - 0.05)
+        local sliderColor = armor.finish == "Dark" and (armor.bigSliders and LOOK_COLORS.Steel or C.Dark) or armorColor
+        local sliderMaterial = armor.bigSliders and Enum.Material.DiamondPlate or Enum.Material.Metal
         for _, x in ipairs({ -(WIDTH / 2 + 0.2), WIDTH / 2 + 0.2 }) do
-            box(ctx, "RockSlider", Vector3.new(0.35, 0.35, AXLE_Z * 2 - dims.radius * 2 - 0.4), CFrame.new(x, base + 0.05, 0), C.Dark, Enum.Material.Metal)
+            box(ctx, "RockSlider", Vector3.new(size, size, half * 2), CFrame.new(x, base + 0.05, 0), sliderColor, sliderMaterial)
         end
     end
-    if level("blindagem") >= 5 then
-        -- Postes por fora dos faroletes da Iluminação 3+ e dos faróis redondos
-        -- (em x = ±1,6 eles atravessavam os faroletes)
+    if armor.bullbar then
+        -- Postes nas pontas do para-choque, fora dos faroletes e dos faróis redondos
         local postX = WIDTH / 2 - 0.1
+        local barTop = base + 1.75
+        local barZ = bumperFront - 0.05 -- em cima do para-choque
+        local postLength = barTop - bumperTop
         for _, x in ipairs({ -postX, postX }) do
-            cylinder(ctx, "BullBarPost", 1.4, 0.25, CFrame.new(x, base + 0.95, front + 0.75) * VERTICAL, C.Dark)
+            cylinder(ctx, "BullBarPost", postLength, 0.25, CFrame.new(x, bumperTop + postLength / 2, barZ) * VERTICAL, armorColor, armorMaterial)
         end
-        cylinder(ctx, "BullBarTop", postX * 2 + 0.25, 0.25, CFrame.new(0, base + 1.65, front + 0.75), C.Dark)
+        cylinder(ctx, "BullBarTop", postX * 2 + 0.25, 0.25, CFrame.new(0, barTop, barZ), armorColor, armorMaterial)
+        if armor.bullbarGrille then
+            for _, x in ipairs({ -0.6, 0, 0.6 }) do
+                cylinder(ctx, "BullBarGrille", postLength, 0.16, CFrame.new(x, bumperTop + postLength / 2, barZ) * VERTICAL, armorColor, armorMaterial)
+            end
+        end
     end
-    if level("blindagem") >= 8 then
-        for _, x in ipairs({ -(WIDTH / 2 + 0.06), WIDTH / 2 + 0.06 }) do
-            box(ctx, "ArmorPlate", Vector3.new(0.12, 0.9, 3.4), CFrame.new(x, base + 0.6, -0.7), C.Metal, Enum.Material.DiamondPlate)
+    if armor.hoodPlates then
+        for _, x in ipairs({ -2.15, 2.15 }) do
+            box(ctx, "HoodPlate", Vector3.new(0.4, 0.1, front - cabinFront - 0.4), CFrame.new(x, beltLine + 0.35, hoodMid),
+                armor.finish == "Dark" and LOOK_COLORS.Steel or armorColor, Enum.Material.DiamondPlate)
+        end
+    end
+    if armor.windowBars then
+        -- Grades nas janelas laterais (no lugar das antigas chapas, que entravam no pneu traseiro)
+        for _, x in ipairs({ -(WIDTH / 2 - 0.05), WIDTH / 2 - 0.05 }) do
+            for _, y in ipairs({ 1.1, 1.85, 2.6 }) do
+                cylinder(ctx, "WindowBar", cabinLength, 0.12, CFrame.new(x, beltLine + y, cabinMid) * ALONG_Z, armorColor, armorMaterial)
+            end
         end
     end
 
-    -- Turbo: turbina no capô (2+), com anel neon (6+)
-    if level("turbo") >= 2 then
-        local turbine = CFrame.new(1.3, beltLine + 0.55, (front + cabinFront) / 2) * ALONG_Z
-        cylinder(ctx, "Turbine", 0.9, 0.9, turbine, C.Chrome, Enum.Material.Metal)
-        cylinder(ctx, "TurbineIntake", 0.2, 0.6, turbine * CFrame.new(-0.5, 0, 0), C.Dark)
-        if level("turbo") >= 6 then
-            cylinder(ctx, "TurbineGlow", 0.15, 0.95, turbine * CFrame.new(0.2, 0, 0), C.Amber, Enum.Material.Neon)
+    -- ===== Turbo: turbina no capô =====
+    if turbo.size then
+        local size = turbo.size
+        local turbine = CFrame.new(1.3, beltLine + 0.3 + size / 2, hoodMid) * ALONG_Z
+        cylinder(ctx, "Turbine", 0.9, size, turbine, turbo.gold and LOOK_COLORS.Gold or C.Chrome, Enum.Material.Metal)
+        cylinder(ctx, "TurbineIntake", 0.2, size * 0.7, turbine * CFrame.new(-0.4, 0, 0), C.Dark)
+        if turbo.ring then
+            -- Faces longe das tampas da turbina e da boca (senão piscam)
+            cylinder(ctx, "TurbineRing", 0.12, size + 0.08, turbine * CFrame.new(-0.37, 0, 0), lookColor(turbo.ring, C.Taillight),
+                turbo.glow and Enum.Material.Neon or nil)
+        end
+        if turbo.pipe then
+            -- Tubo da turbina até o motor, apoiado na tampa do motor
+            local engineTop = beltLine - 0.45 + (look("motor").block == "big" and 1.2 or 1.0) + 0.2
+            cylinder(ctx, "TurbinePipe", 0.95, 0.25, CFrame.new(0.825, engineTop + 0.125, hoodMid), C.Chrome, Enum.Material.Metal)
+        end
+        if turbo.fan then
+            for i = 0, 2 do
+                box(ctx, "TurbineFan", Vector3.new(size * 0.62, 0.12, 0.05),
+                    CFrame.new(1.3, beltLine + 0.3 + size / 2, hoodMid + 0.52) * CFrame.Angles(0, 0, i * math.pi / 3),
+                    turbo.gold and LOOK_COLORS.Gold or C.Chrome, Enum.Material.Metal)
+            end
         end
     end
 
-    -- Snorkel (estágio Off-Road+): tubo subindo pela coluna até o teto
+    -- ===== Estágios =====
+    -- Off-Road (3+): snorkel subindo pela coluna até o teto (cromado no estágio Expedição)
     if stage >= 3 then
         local x = WIDTH / 2 + 0.25
         local pipeHeight = cabinHeight
-        box(ctx, "SnorkelPipe", Vector3.new(0.35, pipeHeight, 0.35), CFrame.new(x, beltLine - 0.6 + pipeHeight / 2, cabinFront - 0.1), C.Dark)
-        box(ctx, "SnorkelHead", Vector3.new(0.45, 0.5, 0.7), CFrame.new(x, beltLine - 0.45 + pipeHeight, cabinFront + 0.1), C.Dark)
+        local snorkelColor = expedition and C.Chrome or C.Dark
+        local snorkelMaterial = expedition and Enum.Material.Metal or nil
+        box(ctx, "SnorkelPipe", Vector3.new(0.35, pipeHeight, 0.35), CFrame.new(x, beltLine - 0.6 + pipeHeight / 2, cabinFront - 0.1), snorkelColor, snorkelMaterial)
+        box(ctx, "SnorkelHead", Vector3.new(0.45, 0.5, 0.7), CFrame.new(x, beltLine - 0.45 + pipeHeight, cabinFront + 0.1), snorkelColor, snorkelMaterial)
     end
 
     -- Traseira: para-choque, lanternas quadradas e estepe na porta
@@ -351,14 +471,14 @@ function BODIES.jipe(ctx, dims, config, opts)
         box(ctx, "TaillightFrame", Vector3.new(0.75, 0.75, 0.12), CFrame.new(x, base + 1.05, -front - 0.05), C.Dark)
         light(ctx, "Taillight", Vector3.new(0.55, 0.55, 0.12), CFrame.new(x, base + 1.05, -front - 0.08), C.Taillight)
     end
-    -- Estepe apoiado logo acima do para-choque: não entra nele e, como o círculo afina
-    -- embaixo, as lanternas continuam à mostra mesmo com os pneus no máximo
-    local spare = CFrame.new(0, base + 0.55 + dims.radius, -front - 0.55) * ALONG_Z
-    cylinder(ctx, "SpareTire", 0.8, dims.radius * 2, spare, C.Tire)
-    cylinder(ctx, "SpareRim", 0.85, dims.radius * 1.2, spare, C.Dark)
-    cylinder(ctx, "SpareHub", 0.9, dims.radius * 0.45, spare, C.Chrome, Enum.Material.Metal)
+    -- Estepe apoiado logo acima do para-choque (limitado para não passar do teto com pneus gigantes)
+    local spareRadius = math.min(radius, 2.2)
+    local spare = CFrame.new(0, base + 0.55 + spareRadius, -front - 0.55) * ALONG_Z
+    cylinder(ctx, "SpareTire", 0.8, spareRadius * 2, spare, C.Tire)
+    cylinder(ctx, "SpareRim", 0.85, spareRadius * 1.2, spare, C.Dark)
+    cylinder(ctx, "SpareHub", 0.9, spareRadius * 0.45, spare, C.Chrome, Enum.Material.Metal)
 
-    -- Bagageiro no teto (com mala)
+    -- Bagageiro no teto: mala (sem estágio) ou carga coberta com lona (estágio Exploração+)
     if opts.hasRack then
         for _, x in ipairs({ -(WIDTH / 2 - 0.35), WIDTH / 2 - 0.35 }) do
             cylinder(ctx, "RackRail", cabinLength + 0.4, 0.22, CFrame.new(x, rackY, cabinMid) * ALONG_Z, C.Dark)
@@ -369,8 +489,16 @@ function BODIES.jipe(ctx, dims, config, opts)
         for z = cabinBack + 0.3, cabinFront - 0.2, 1.1 do
             cylinder(ctx, "RackBar", WIDTH - 0.5, 0.18, CFrame.new(0, rackY, z), C.Dark)
         end
-        box(ctx, "Luggage", Vector3.new(1.5, 0.9, 1.3), CFrame.new(-1.2, rackY + 0.55, cabinMid + 0.6), Color3.fromRGB(240, 175, 40))
-        box(ctx, "LuggageStrap", Vector3.new(1.55, 0.95, 0.2), CFrame.new(-1.2, rackY + 0.55, cabinMid + 0.6), C.WoodDark)
+        if stage >= 2 then
+            local tarp = CFrame.new(-1.0, rackY + 0.1 + 0.4, cabinMid + 0.6)
+            box(ctx, "Tarp", Vector3.new(1.9, 0.8, 2.0), tarp, Color3.fromRGB(176, 150, 100), Enum.Material.Fabric)
+            for _, dz in ipairs({ -0.55, 0.55 }) do
+                box(ctx, "TarpStrap", Vector3.new(1.95, 0.85, 0.15), tarp * CFrame.new(0, 0, dz), C.WoodDark)
+            end
+        else
+            box(ctx, "Luggage", Vector3.new(1.5, 0.9, 1.3), CFrame.new(-1.2, rackY + 0.55, cabinMid + 0.6), Color3.fromRGB(240, 175, 40))
+            box(ctx, "LuggageStrap", Vector3.new(1.55, 0.95, 0.2), CFrame.new(-1.2, rackY + 0.55, cabinMid + 0.6), C.WoodDark)
+        end
     end
 
     -- Máximo: detalhes dourados e luz embaixo do carro
@@ -390,18 +518,19 @@ function BODIES.jipe(ctx, dims, config, opts)
 
     local topY = opts.hasRack and rackY + 0.1 or roofY + 0.15
     return {
-        engine = CFrame.new(0, beltLine - 0.45, (front + cabinFront) / 2),
+        engine = CFrame.new(0, beltLine - 0.45, hoodMid),
         rear = CFrame.new(0, topY, cabinBack + 1.3),
-        -- Galão no teto, atrás (no bagageiro quando houver). Na traseira ele atravessava o
-        -- estepe e cobria a lanterna: não há espaço livre ao lado do estepe.
+        -- Galão/barris no teto, atrás (no bagageiro quando houver). Na traseira o galão
+        -- atravessava o estepe e cobria a lanterna.
         tank = CFrame.new(1.3, topY, cabinBack + 0.9),
+        cargo = CFrame.new(0, topY, cabinBack + 0.8),
         top = CFrame.new(0, topY, cabinMid),
         roof = CFrame.new(0, topY, cabinFront - 0.2),
         front = CFrame.new(0, base + 0.3, front + 0.75),
-        -- Assento baixo: o personagem sentado mede ~4,1 studs do assento ao topo do cabelo
-        -- e precisa caber sob o teto (folga de ~0,2 stud com cabelo comum). O assento fica onde
-        -- sempre esteve para não mexer no equilíbrio do carro na corrida.
-        seat = CFrame.new(1.1, base + 0.6, -0.6),
+        -- O assento acompanha o chassi (física), não a carroceria visual: com a suspensão alta o
+        -- motorista fica um pouco mais baixo na cabine, mas o equilíbrio do carro na corrida não muda.
+        -- O personagem sentado mede ~4,1 studs do assento ao topo do cabelo e cabe sob o teto.
+        seat = CFrame.new(1.1, physBase + 0.6, -0.6),
         sideY = base + 0.8,
     }
 end
@@ -494,9 +623,10 @@ local function buildWheel(ctx, cframe, config, name)
 
     -- Aro, calota e detalhes soldados no pneu: giram junto com ele
     local wheelCtx = { model = ctx.model, weldTo = tire }
-    local rimMaterial = config.wheelStyle == "glow" and Enum.Material.Neon or Enum.Material.SmoothPlastic
+    local rimMaterial = config.wheelStyle == "glow" and Enum.Material.Neon
+        or (config.rimMetal and Enum.Material.Metal or Enum.Material.SmoothPlastic)
     cylinder(wheelCtx, "Rim", width + 0.04, radius * 1.25, cframe, config.rimColor or C.Chrome, rimMaterial)
-    cylinder(wheelCtx, "Hubcap", width + 0.1, radius * 0.5, cframe, C.Chrome, Enum.Material.Metal)
+    cylinder(wheelCtx, "Hubcap", width + 0.1, radius * 0.5, cframe, config.hubColor or C.Chrome, Enum.Material.Metal)
 
     if config.wheelStyle == "offroad" then
         for i = 0, 9 do
@@ -648,7 +778,7 @@ end
 
 -- ==================== VISUAL DOS UPGRADES ====================
 
--- Faixa de nível: 1 (níveis 1-3), 2 (4-6), 3 (7-9), 4 (nível 10)
+-- Faixa de nível dos outros veículos: 1 (níveis 1-3), 2 (4-6), 3 (7-9), 4 (nível 10)
 local function tier(level)
     if level >= 10 then return 4 end
     return math.ceil(level / 3)
@@ -658,8 +788,104 @@ local RIM_BY_TIER = { Color3.fromRGB(125, 130, 142), C.Chrome, Color3.fromRGB(25
 local ENGINE_BY_TIER = { "basic", "turbo", "v4", "v4" }
 local FUEL_BY_TIER = { "can", "cans", "barrel", "barrel" }
 
-local LIFT_PER_SUSPENSION_LEVEL = 0.06
-local WIDTH_PER_TIRE_LEVEL = 0.06
+-- Suspensão: o chassi (que colide) sobe pouco, como sempre (física da corrida igual);
+-- a carroceria do jipe (só visual) sobe bem mais, para dar para ver cada nível. O vão
+-- mostra longarinas, eixos e molas.
+local PHYS_LIFT_PER_SUSPENSION_LEVEL = 0.06
+local VISUAL_LIFT_PER_SUSPENSION_LEVEL = 0.18
+-- Pneus mais largos a cada nível (o raio vem do stat wheelRadius do VehicleStats, que não
+-- mudou: com o raio crescendo 0,10 por nível o jipe no máximo capotou em 4 de 6 largadas;
+-- com 0,06, em 1 de 16). A largura não piora a estabilidade (a bitola fica mais larga).
+local WIDTH_PER_TIRE_LEVEL = 0.1
+
+local LOOK_GOLD = JeepLookConfig.Colors.Gold
+
+-- Motor do jipe pelo JeepLookConfig.motor
+local function buildJeepEngine(ctx, mount, look)
+    local size = look.block == "big" and Vector3.new(2.2, 1.2, 2.0) or Vector3.new(1.8, 1.0, 1.6)
+    local gold = look.gold
+    local block = mount * CFrame.new(0, size.Y / 2, 0)
+    box(ctx, "EngineBlock", size, block, gold and LOOK_GOLD or C.Metal, Enum.Material.Metal)
+    local coverColor = gold and LOOK_GOLD or (look.cover == "chrome" and C.Chrome or C.Taillight)
+    local coverMaterial = (gold or look.cover == "chrome") and Enum.Material.Metal or nil
+    box(ctx, "EngineCover", Vector3.new(size.X - 0.3, 0.2, size.Z - 0.3), block * CFrame.new(0, size.Y / 2 + 0.1, 0), coverColor, coverMaterial)
+    if look.scoop then
+        wedge(ctx, "Scoop", Vector3.new(1.0, 0.5, 0.9), block * CFrame.new(0, size.Y / 2 + 0.45, 0.2) * FLIP, gold and LOOK_GOLD or C.Dark, coverMaterial)
+    end
+    local stacks = look.stacks or 1
+    local height = look.stackHeight or 0.9
+    local tipColor = look.tip == "blue" and JeepLookConfig.Colors.Blue or JeepLookConfig.Colors.Amber
+    for i = 1, stacks do
+        local x = (i - (stacks + 1) / 2) * 0.5
+        local stack = block * CFrame.new(x, size.Y / 2 + 0.1 + height / 2, -size.Z / 2 + 0.25)
+        cylinder(ctx, "Exhaust", height, 0.32, stack * VERTICAL, gold and LOOK_GOLD or C.Chrome, Enum.Material.Metal)
+        if look.tip then
+            cylinder(ctx, "ExhaustTip", 0.12, 0.36, stack * CFrame.new(0, height / 2 + 0.05, 0) * VERTICAL, tipColor, Enum.Material.Neon)
+        end
+    end
+end
+
+-- Galão vermelho (ou dourado) com alça e tampa
+local function jeepCan(ctx, cframe, gold)
+    local material = gold and Enum.Material.Metal or nil
+    box(ctx, "Can", Vector3.new(0.9, 1.2, 1.3), cframe * CFrame.new(0, 0.6, 0), gold and LOOK_GOLD or C.Taillight, material)
+    box(ctx, "CanHandle", Vector3.new(0.25, 0.25, 0.8), cframe * CFrame.new(0, 1.3, -0.1), C.Dark)
+    cylinder(ctx, "CanCap", 0.2, 0.3, cframe * CFrame.new(0, 1.3, 0.45) * VERTICAL, C.Yellow)
+end
+
+-- Galões e barris do tanque (JeepLookConfig.tanque), no teto ou no bagageiro
+local CAN_SLOTS_X = { 1.45, 0.4, -0.65, -1.7 }
+local BARREL_SLOTS_X = { 1.3, 0.0, -1.3 }
+local function buildJeepCargo(ctx, mounts, look, hasRack)
+    local cans, barrels = look.cans or 0, look.barrels or 0
+    if not hasRack then
+        -- Sem bagageiro (estágio Básico com tanque 1): um galão no teto
+        if cans > 0 then
+            jeepCan(ctx, mounts.tank, look.gold)
+        end
+        return
+    end
+    local cargo = mounts.cargo
+    local gold = look.gold
+    local ringColor = JeepLookConfig.Colors[look.rings or "Dark"] or C.Dark
+    for i = 1, barrels do
+        local barrel = cargo * CFrame.new(BARREL_SLOTS_X[i], 0.6, 0) * ALONG_Z
+        cylinder(ctx, "Barrel", 2.0, 1.2, barrel, gold and LOOK_GOLD or C.Taillight, gold and Enum.Material.Metal or nil)
+        for _, x in ipairs({ -0.7, 0.7 }) do
+            cylinder(ctx, "BarrelRing", 0.15, 1.26, barrel * CFrame.new(x, 0, 0), ringColor, look.rings == "Chrome" and Enum.Material.Metal or nil)
+        end
+        if look.caps then
+            cylinder(ctx, "BarrelCap", 0.12, 0.35, cargo * CFrame.new(BARREL_SLOTS_X[i], 1.22, 0.5) * VERTICAL, C.Yellow, Enum.Material.Neon)
+        end
+    end
+    -- Galões nas vagas que sobram ao lado dos barris
+    local firstCanSlot = barrels == 0 and 1 or (barrels == 1 and 3 or 4)
+    for i = 0, cans - 1 do
+        local x = CAN_SLOTS_X[firstCanSlot + i]
+        if x then
+            jeepCan(ctx, cargo * CFrame.new(x, 0, 0), gold)
+        end
+    end
+end
+
+-- Barra de luzes no teto, giroflex e acabamento cromado (JeepLookConfig.iluminacao)
+local function buildJeepLights(ctx, mounts, look)
+    local count = look.barLights or 0
+    if count <= 0 then return end
+    local width = count * 1.0 + 0.4
+    box(ctx, "LightBar", Vector3.new(width, 0.4, 0.5), mounts.roof * CFrame.new(0, 0.2, 0),
+        look.gold and C.Chrome or C.Dark, look.gold and Enum.Material.Metal or nil)
+    for i = 1, count do
+        local x = (i - (count + 1) / 2) * 1.0
+        light(ctx, "RoofLight", Vector3.new(0.75, 0.32, 0.2), mounts.roof * CFrame.new(x, 0.2, 0.2), C.White)
+    end
+    if look.beacons then
+        -- Encostados nas pontas da barra
+        for _, x in ipairs({ -(width / 2 + 0.2), width / 2 + 0.2 }) do
+            light(ctx, "Beacon", Vector3.new(0.4, 0.4, 0.4), mounts.roof * CFrame.new(x, 0.25, 0), C.Amber)
+        end
+    end
+end
 
 -- ==================== API ====================
 
@@ -676,13 +902,17 @@ function CarFactory.Build(vehicleId, levels, options)
         vehicle = table.clone(vehicle)
         vehicle.color = options.color
     end
+    local isJeep = (vehicle.bodyStyle or "jipe") == "jipe"
 
     local tireLevel = VehicleStats.GetLevel(levels, "pneus")
     local tireTier = tier(tireLevel)
+    local tireLook = isJeep and JeepLookConfig.Get("pneus", tireLevel) or nil
     local wheelSpec = {
         radius = stats.wheelRadius,
         width = 1.0 + WIDTH_PER_TIRE_LEVEL * (tireLevel - 1),
-        rimColor = RIM_BY_TIER[tireTier],
+        rimColor = tireLook and JeepLookConfig.Colors[tireLook.rim] or RIM_BY_TIER[tireTier],
+        rimMetal = tireLook and tireLook.metal or false,
+        hubColor = tireLook and tireLook.goldHub and LOOK_GOLD or nil,
         wheelStyle = (vehicle.offroadTires or tireTier >= 2) and "offroad" or "basic",
     }
 
@@ -690,18 +920,21 @@ function CarFactory.Build(vehicleId, levels, options)
     model.Name = "Car"
 
     local radius = wheelSpec.radius
+    local suspensionLevel = VehicleStats.GetLevel(levels, "suspensao")
+    local physLift = PHYS_LIFT_PER_SUSPENSION_LEVEL * (suspensionLevel - 1)
     local dims = {
         radius = radius,
         wheelWidth = wheelSpec.width,
         wheelX = WIDTH / 2 + wheelSpec.width / 2 + 0.05,
-        lift = LIFT_PER_SUSPENSION_LEVEL * (VehicleStats.GetLevel(levels, "suspensao") - 1),
+        physLift = physLift,
+        lift = isJeep and VISUAL_LIFT_PER_SUSPENSION_LEVEL * (suspensionLevel - 1) or physLift,
     }
 
     -- Chassi: a única peça da carroceria que tem massa e colisão (invisível)
     local chassis = Instance.new("Part")
     chassis.Name = "Chassis"
     chassis.Size = Vector3.new(WIDTH - 0.4, 0.8, LENGTH - 1)
-    chassis.CFrame = CFrame.new(0, radius + 0.1 + dims.lift, 0)
+    chassis.CFrame = CFrame.new(0, radius + 0.1 + physLift, 0)
     chassis.Transparency = 1
     chassis.Anchored = true
     chassis.CanCollide = true
@@ -723,23 +956,13 @@ function CarFactory.Build(vehicleId, levels, options)
     seatSpot.CFrame = chassis.CFrame:ToObjectSpace(mounts.seat)
     seatSpot.Parent = chassis
 
-    buildEngine(ctx, mounts.engine, { engineStyle = ENGINE_BY_TIER[tier(VehicleStats.GetLevel(levels, "motor"))] })
-    buildFuel(ctx, mounts, { fuelStyle = FUEL_BY_TIER[tier(VehicleStats.GetLevel(levels, "tanque"))] })
-    -- Iluminação: barra de luzes no teto (2+), barra maior (4+), giroflex âmbar (5)
-    if lightsLevel >= 2 then
-        local count = lightsLevel >= 4 and 4 or 3
-        local width = count * 1.0 + 0.4
-        box(ctx, "LightBar", Vector3.new(width, 0.4, 0.5), mounts.roof * CFrame.new(0, 0.2, 0), C.Dark)
-        for i = 1, count do
-            local x = (i - (count + 1) / 2) * 1.0
-            light(ctx, "RoofLight", Vector3.new(0.75, 0.32, 0.2), mounts.roof * CFrame.new(x, 0.2, 0.2), C.White)
-        end
-        if lightsLevel >= 5 then
-            -- Encostados nas pontas da barra (antes ficavam soltos no ar, 0,1 stud afastados)
-            for _, x in ipairs({ -(width / 2 + 0.2), width / 2 + 0.2 }) do
-                light(ctx, "Beacon", Vector3.new(0.4, 0.4, 0.4), mounts.roof * CFrame.new(x, 0.25, 0), C.Amber)
-            end
-        end
+    if isJeep then
+        buildJeepEngine(ctx, mounts.engine, JeepLookConfig.Get("motor", VehicleStats.GetLevel(levels, "motor")))
+        buildJeepCargo(ctx, mounts, JeepLookConfig.Get("tanque", VehicleStats.GetLevel(levels, "tanque")), bodyOptions.hasRack)
+        buildJeepLights(ctx, mounts, JeepLookConfig.Get("iluminacao", lightsLevel))
+    else
+        buildEngine(ctx, mounts.engine, { engineStyle = ENGINE_BY_TIER[tier(VehicleStats.GetLevel(levels, "motor"))] })
+        buildFuel(ctx, mounts, { fuelStyle = FUEL_BY_TIER[tier(VehicleStats.GetLevel(levels, "tanque"))] })
     end
 
     -- Pneus: colidem, e a aderência vem do upgrade de Pneus
