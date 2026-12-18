@@ -395,10 +395,21 @@ local function setScoped(value)
         scoped = true
         savedCamera = { mode = localPlayer.CameraMode, minZoom = localPlayer.CameraMinZoomDistance, fov = camera.FieldOfView }
         localPlayer.CameraMode = Enum.CameraMode.LockFirstPerson
+        -- A câmera de trás olha para baixo, para o boneco: a luneta abre na horizontal, para a frente
+        local _, _, root = getCharacter()
+        if root then
+            local look = flat(camera.CFrame.LookVector)
+            if look.Magnitude < 0.1 then look = flat(root.CFrame.LookVector) end
+            task.defer(function()
+                local head = camera.CFrame.Position
+                camera.CFrame = CFrame.lookAt(head, head + look)
+            end)
+        end
         TweenService:Create(camera, SCOPE_TWEEN, { FieldOfView = BLASTER.scopeFov }):Play()
         ui.scope.Visible = true
         ui.aimLabel.Text = "SAIR DA MIRA"
         setBlasterScoped(true)
+        if callbacks.scopeChanged then callbacks.scopeChanged(true) end
     else
         scoped = false
         local saved = savedCamera or { mode = Enum.CameraMode.Classic, minZoom = 0.5, fov = 70 }
@@ -413,6 +424,7 @@ local function setScoped(value)
         ui.scope.Visible = false
         ui.aimLabel.Text = "MIRA"
         setBlasterScoped(false)
+        if callbacks.scopeChanged then callbacks.scopeChanged(false) end
     end
     layoutShootButton()
 end

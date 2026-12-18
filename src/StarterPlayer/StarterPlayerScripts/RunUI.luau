@@ -71,7 +71,7 @@ local function createHud(screenGui)
     ui.biome = UIStyle.Label(biome, { text = "FLORESTA", size = 24, dims = UDim2.new(1, 0, 1, 0) })
     local cpLabel = UIStyle.Label(hud, { text = "", size = 14, dims = UDim2.new(0, 300, 0, 18), pos = UDim2.new(0.5, 0, 0, 56), anchor = Vector2.new(0.5, 0) })
     ui.checkpointLabel = cpLabel
-    local _, setCheckpoint = UIStyle.ProgressBar(hud, C.Blue, { dims = UDim2.new(0, 260, 0, 10), pos = UDim2.new(0.5, 0, 0, 78), anchor = Vector2.new(0.5, 0) })
+    local cpBar, setCheckpoint = UIStyle.ProgressBar(hud, C.Blue, { dims = UDim2.new(0, 260, 0, 10), pos = UDim2.new(0.5, 0, 0, 78), anchor = Vector2.new(0.5, 0) })
     ui.setCheckpoint = setCheckpoint
 
     -- Canto superior direito: distância e dinheiro
@@ -137,7 +137,10 @@ local function createHud(screenGui)
     ui.hint = UIStyle.Label(hud, { text = "", size = 13, color = C.Muted, dims = UDim2.new(0, 520, 0, 18), pos = UDim2.new(0.5, 0, 1, -54), anchor = Vector2.new(0.5, 1) })
 
     -- Aviso no centro (lama) e destaque (checkpoint)
-    ui.warning = UIStyle.Label(hud, { text = "", size = 26, color = C.Orange, dims = UDim2.new(0, 600, 0, 34), pos = UDim2.new(0.5, 0, 0.3, 0), anchor = Vector2.new(0.5, 0.5) })
+    -- Abaixo da pílula "BICHO PERTO" (HuntUI, y 96–126) para não ficar um texto em cima do outro
+    ui.warning = UIStyle.Label(hud, { text = "", size = 26, color = C.Orange, dims = UDim2.new(0, 600, 0, 34), pos = UDim2.new(0.5, 0, 0, 150), anchor = Vector2.new(0.5, 0) })
+    -- O que some com a luneta aberta (a retícula precisa da tela limpa)
+    ui.raceWidgets = { biome, cpLabel, cpBar, distBox, earnBox, gauges, speedo, ui.hint, ui.warning }
     ui.banner = UIStyle.Label(hud, { text = "", size = 46, color = C.Gold, dims = UDim2.new(0, 700, 0, 60), pos = UDim2.new(0.5, 0, 0.42, 0), anchor = Vector2.new(0.5, 0.5), strokeThickness = 3 })
     ui.banner.Visible = false
 end
@@ -175,7 +178,10 @@ local function applyHudLayout(touch)
         ui.hint.Visible = false
         HuntUI.ApplyLayout(true)
     else
-        ui.hudScale.Scale = 1
+        -- O layout de PC cabe em 1100×600; janela menor (ou celular com teclado) encolhe tudo junto
+        -- em vez de sobrepor Câmera, Guincho e a dica
+        local width = camera and camera.ViewportSize.X or 1280
+        ui.hudScale.Scale = math.clamp(math.min(width / 1100, height / 600), 0.65, 1)
         ui.gauges.Position = UDim2.new(0, 14, 1, -14)
         ui.gauges.AnchorPoint = Vector2.new(0, 1)
         ui.gauges.Size = UDim2.new(0, 260, 0, 92)
@@ -269,6 +275,12 @@ function RunUI.Create(newCallbacks)
     createResults(screenGui)
     HuntUI.Create(ui.hud, {
         onFootChanged = RunUI.SetOnFoot,
+        scopeChanged = function(scoped)
+            for _, widget in ipairs(ui.raceWidgets) do
+                widget.Visible = not scoped
+            end
+            if not scoped then applyPreferredInput() end -- a dica some de novo no celular
+        end,
         notify = function(text)
             ui.warning.Text = text
             task.delay(1.5, function()
@@ -356,7 +368,7 @@ function RunUI.UpdateProgress(p)
     ui.winchLabel.Text = "GUINCHO x" .. tostring(p.winchLeft or 0)
     ui.winch.BackgroundColor3 = (p.winchLeft or 0) > 0 and C.Red or C.Gray
 
-    if p.inMud and (p.mudPower or 1) < 0.6 then
+    if p.inMud and (p.mudPower or 1) < 0.6 and not HuntUI.IsOnFoot() then
         ui.warning.Text = "ATOLANDO! Pneus melhores passam na lama"
     else
         ui.warning.Text = ""

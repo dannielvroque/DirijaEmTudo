@@ -34,7 +34,7 @@ VehiclesConfig.Vehicles = {
             speed = 1.0,
             grip = 1.0,
             suspension = 1.0,
-            fuel = 30,
+            fuel = 45, -- sem moedas na estrada a 1ª viagem precisa chegar aos primeiros bichos (~300 m)
             wheelRadius = 1.55,
         },
     },
