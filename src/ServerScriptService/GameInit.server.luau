@@ -430,4 +430,4 @@ if RunService:IsStudio() then
     end
 end
 
-print("[GameInit] Dirija por Tudo e Pegue Animais inicializado")
+print("[GameInit] Dirija por Tudo e Capture Monstros inicializado")

@@ -244,9 +244,9 @@ end
 
 -- A pé (caçando bichos)
 local FOOT_HINTS = {
-    [Enum.PreferredInput.KeyboardAndMouse] = "Clique: bolha · F: bolha no bicho à frente · Q: mira com zoom · R: voltar ao jipe",
+    [Enum.PreferredInput.KeyboardAndMouse] = "Clique: bolha · F: bolha no monstro à frente · Q: mira com zoom · R: voltar ao jipe",
     [Enum.PreferredInput.Gamepad] = "RT: bolha · LT: mira com zoom · Y: voltar ao jipe",
-    [Enum.PreferredInput.Touch] = "ATIRAR mira sozinho no bicho mais perto · MIRA dá zoom",
+    [Enum.PreferredInput.Touch] = "ATIRAR mira sozinho no monstro mais perto · MIRA dá zoom",
 }
 
 local function applyPreferredInput()
@@ -555,9 +555,10 @@ function RunUI.ShowResults(results)
     ui.resultRecord.Text = results.newRecord and "NOVO RECORDE!" or ("Recorde: " .. Utils.FormatNumber(results.record or 0) .. " m")
     ui.resultCoins.Text = "+" .. Utils.FormatMoney(results.coins)
     local animals = results.animals or {}
-    local animalText = #animals > 0 and ("Bichos: " .. #animals .. " (" .. table.concat(animals, ", ") .. ")") or "Nenhum bicho desta vez: desça do jipe e use as bolhas!"
+    local animalText = #animals > 0 and ("Monstros: " .. #animals .. " (" .. table.concat(animals, ", ") .. ")") or "Nenhum monstro desta vez: desça do jipe e use as bolhas!"
     local stuntText = (b.stuntCount or 0) > 0 and string.format("   ·   Manobras (%d) +%s", b.stuntCount, Utils.FormatMoney(b.stunts or 0)) or ""
-    ui.resultBreakdown.Text = string.format("Distância +%s   ·   Checkpoints +%s%s\nGalões: %d   ·   %s   ·   Renda %s",
+    ui.resultBreakdown.Text = string.format("Distância +%s   ·   Checkpoints +%s%s
+Galões: %d   ·   %s   ·   Renda %s",
         Utils.FormatMoney(b.distance or 0), Utils.FormatMoney(b.checkpoints or 0), stuntText, b.fuelCans or 0, animalText, Utils.FormatIncome(results.income or income))
     ui.resultUnlock.Text = (results.unlocked and #results.unlocked > 0) and ("BIOMA NOVO: " .. string.upper(table.concat(results.unlocked, ", "))) or ""
     ui.resultReason.Text = results.reason or ""

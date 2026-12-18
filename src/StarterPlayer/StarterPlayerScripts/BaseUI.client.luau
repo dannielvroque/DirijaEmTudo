@@ -124,7 +124,7 @@ local function createTop()
     logo.Parent = screenGui
     ui.logo = logo
     UIStyle.Label(logo, { text = "DIRIJA POR TUDO", size = 22, align = Enum.TextXAlignment.Left, dims = UDim2.new(1, 0, 0, 26) })
-    UIStyle.Label(logo, { text = "E PEGUE ANIMAIS", size = 30, color = C.Gold, align = Enum.TextXAlignment.Left, dims = UDim2.new(1, 0, 0, 36), pos = UDim2.new(0, 0, 0, 26), strokeThickness = 3 })
+    UIStyle.Label(logo, { text = "E CAPTURE MONSTROS", size = 30, color = C.Gold, align = Enum.TextXAlignment.Left, dims = UDim2.new(1, 0, 0, 36), pos = UDim2.new(0, 0, 0, 26), strokeThickness = 3 })
 
     local coins = Instance.new("Frame")
     coins.BackgroundColor3 = C.Panel
@@ -501,7 +501,7 @@ local function showOffline(info)
     local hours, minutes = math.floor(seconds / 3600), math.floor(seconds % 3600 / 60)
     local away = hours > 0 and (hours .. "h " .. minutes .. "min") or (math.max(minutes, 1) .. " min")
     ui.offlineAmount.Text = "+" .. Utils.FormatMoney(info.amount)
-    ui.offlineDetail.Text = "Seus bichos renderam por " .. away .. " (" .. math.floor(BasesConfig.Offline.rate * 100)
+    ui.offlineDetail.Text = "Seus monstros renderam por " .. away .. " (" .. math.floor(BasesConfig.Offline.rate * 100)
         .. "% da renda, até " .. math.floor(BasesConfig.Offline.maxSeconds / 3600) .. "h)."
     ui.offlinePanel.Visible = true
     UIStyle.PopIn(ui.offlinePanel)

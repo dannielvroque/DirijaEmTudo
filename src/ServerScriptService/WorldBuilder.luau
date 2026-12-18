@@ -934,11 +934,16 @@ local function buildBasePlot(root, index, surfaceY)
         part(trim, "Trim", spec[1], origin * spec[2], BasesConfig.NeutralColor, nil, { noShadow = true })
     end
 
-    -- Vaga do jipe: placa de concreto com duas faixas brancas
+    -- Vaga do jipe: placa de concreto com duas faixas brancas, virada para a LARGADA. Reta para o funil,
+    -- quem saía de uma base de lado acelerando reto prendia no poste do arco da largada
     local parking = BasesConfig.Parking
-    part(model, "ParkingPad", Vector3.new(12, 0.42, 14), origin * CFrame.new(parking.X, 0.12, parking.Z), PAD, Enum.Material.Concrete, { collide = true, query = true, noShadow = true })
+    local parkPos = (origin * CFrame.new(parking.X, 0, parking.Z)).Position
+    local toStart = plazaFrame(0, 0, surfaceY).Position - parkPos
+    toStart = Vector3.new(toStart.X, 0, toStart.Z).Unit
+    local parkFrame = CFrame.lookAt(parkPos, parkPos - toStart) -- +Z (frente do jipe) aponta para a largada
+    part(model, "ParkingPad", Vector3.new(12, 0.42, 14), parkFrame * CFrame.new(0, 0.12, 0), PAD, Enum.Material.Concrete, { collide = true, query = true, noShadow = true })
     for _, side in ipairs({ -1, 1 }) do
-        part(model, "ParkingLine", Vector3.new(0.5, 0.44, 13), origin * CFrame.new(parking.X + side * 5.4, 0.13, parking.Z), C.White, nil, { noShadow = true })
+        part(model, "ParkingLine", Vector3.new(0.5, 0.44, 13), parkFrame * CFrame.new(side * 5.4, 0.13, 0), C.White, nil, { noShadow = true })
     end
 
     -- Cercadinho: grama por dentro, cerca de madeira colorida em volta (sem portão: os bichos são só visuais)
@@ -1005,7 +1010,7 @@ local function buildBasePlot(root, index, surfaceY)
     -- Onde o dono nasce e onde o jipe estaciona (o BaseManager usa)
     -- (virado para o funil, como o jipe: o −Z do CFrame é a frente do boneco)
     model:SetAttribute("SpawnCFrame", origin * CFrame.new(BasesConfig.Spawn) * CFrame.new(0, 3.2, 0) * CFrame.Angles(0, math.pi, 0))
-    model:SetAttribute("ParkingCFrame", origin * CFrame.new(parking.X, 0.33, parking.Z)) -- topo da vaga
+    model:SetAttribute("ParkingCFrame", parkFrame * CFrame.new(0, 0.33, 0)) -- topo da vaga, virado para a largada
     return model
 end
 

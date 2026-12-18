@@ -17,7 +17,11 @@
     - Lançador: Blaster (alcance, tamanho e velocidade da bolha, intervalo). Upgrades futuros mexem aqui
     - REGRA DO DONO: nunca vender sorte. Nada comprado com Robux muda estas chances.
 
-    Peças do modelo (no máximo 12 por bicho, sem colisão; quem desenha é o cliente, AnimalView):
+    Desenho do bicho: mesh = receita da malha (Meshes, mais abaixo): até 4 MeshParts, ~700 a 1.900
+    triângulos, cor por vértice, sem textura e sem upload (Shared/AnimalMesh + AnimalModel).
+    radius/height = alvo da bolha e do cercado (medidos na malha, tamanho Normal).
+
+    Peças antigas (reserva, se EditableMesh não estiver liberado; no máximo 12 por bicho, sem colisão):
       { forma, tamanho, posição, cor, rotação em graus (opcional) }
       forma: "Block", "Ball", "Cylinder" ou "Wedge"; cor: chave de colors ("main", "second",
       "accent", "nose") ou "eye" (preto). Posição: chão em y = 0, frente do bicho no +Z.
@@ -47,7 +51,7 @@ AnimalsConfig.Variants = {
     { id = "normal", name = "Normal", weight = 90, luckPower = 0, incomeMultiplier = 1 },
     { id = "dourado", name = "Dourado", weight = 8, luckPower = 1, incomeMultiplier = 3,
         colors = { main = Color3.fromRGB(255, 200, 40), second = Color3.fromRGB(225, 160, 30), accent = Color3.fromRGB(255, 235, 140) },
-        reflectance = 0.25, sparkle = true },
+        reflectance = 0.25, meshMaterial = Enum.Material.Metal, sparkle = true },
     { id = "arcoiris", name = "Arco-íris", weight = 2, luckPower = 1.5, incomeMultiplier = 10, rainbow = true, sparkle = true },
 }
 
@@ -122,12 +126,268 @@ AnimalsConfig.Hunt = {
 
 -- ==================== BICHOS ====================
 local V = Vector3.new
+local V2 = Vector2.new
 
+-- ==================== MALHAS DOS BICHOS (receitas) ====================
+-- Formas simples que o Shared/AnimalMesh junta numa malha com cor por vértice (sem upload de asset).
+--   E(grupo, centro, raios, cor, rotação°?, gomos?)  elipsoide
+--   L(grupo, { pontos }, { raios }, cor, lados?)     tubo afinado (raio número, Vector2 largura/altura, 0 = ponta)
+-- Grupos (no máximo 4 peças por bicho): body, legsA, legsB, tail, ears, wingL, wingR.
+-- Patas: legsA = dianteira esquerda + traseira direita, legsB = as outras duas (trote), ou frente/trás
+-- (pulo do esquilo). pivots = ponto de giro da cauda, orelhas e asas.
+-- stride/lift = passo das patas; hop = quanto o corpo pula ao andar (1 = pulo inteiro, como o coelho);
+-- tailAmp/tailRate/tailAxis ("pitch" = cauda que sobe e desce) = como a cauda mexe.
+local function E(group, center, radii, color, rotation, segments)
+    return { "E", group, center, radii, color, rotation, segments }
+end
+local function L(group, points, radii, color, sides)
+    return { "L", group, points, radii, color, sides }
+end
+local function B(group, center, size, color, rotation)
+    return { "B", group, center, size, color, rotation }
+end
+-- Forma dos dois lados (x e −x). groups = { lado +x, lado −x } quando cada lado vai para um grupo
+local function both(list, kind, groups, a, b, c, d, e)
+    for index, side in ipairs({ 1, -1 }) do
+        local group = type(groups) == "table" and groups[index] or groups
+        if kind == "E" then
+            table.insert(list, E(group, V(a.X * side, a.Y, a.Z), b, c, d and V(d.X, d.Y * side, d.Z * side) or nil, e))
+        elseif kind == "B" then
+            table.insert(list, B(group, V(a.X * side, a.Y, a.Z), b, c, d and V(d.X, d.Y * side, d.Z * side) or nil))
+        else
+            local points = {}
+            for i, p in ipairs(a) do points[i] = V(p.X * side, p.Y, p.Z) end
+            table.insert(list, L(group, points, b, c, d))
+        end
+    end
+end
+
+local Meshes = {}
+
+-- Olhos grandes (fofos): branco, pupila e brilhinho, nos dois lados. r = raio do olho
+local function eyes(list, x, y, z, r, group)
+    group = group or "eyes"
+    both(list, "E", group, V(x, y, z), V(r, r * 1.12, r * 0.6), "white")
+    both(list, "E", group, V(x * 0.97, y - r * 0.08, z + r * 0.42), V(r * 0.58, r * 0.68, r * 0.32), "eye")
+    both(list, "E", group, V(x * 0.97 + r * 0.18, y + r * 0.28, z + r * 0.62), V(r * 0.2, r * 0.2, r * 0.1), "white")
+end
+
+-- Ponto na superfície de cima de uma elipsoide (para pôr pintas, flores e espinhos em cima)
+local function onTop(center, radii, x, z, sink)
+    local k = 1 - (x / radii.X) ^ 2 - (z / radii.Z) ^ 2
+    return V(center.X + x, center.Y + radii.Y * math.sqrt(math.max(k, 0)) - (sink or 0), center.Z + z)
+end
+
+do -- Brotinho (Comum): bolinha de folha com dois brotos na cabeça e um botão que brilha
+    local p = {
+        E("body", V(0, 0.62, 0), V(0.62, 0.58, 0.58), "main"),
+        E("body", V(0, 0.5, 0.24), V(0.42, 0.38, 0.38), "accent"),
+        E("body", V(0, 0.4, 0.555), V(0.08, 0.03, 0.03), "eye"),
+        L("ears", { V(0, 1.08, 0), V(0, 1.3, 0) }, { 0.045, 0.035 }, "second", 5),
+        E("glow", V(0, 1.34, 0), V(0.09, 0.09, 0.09), "glow"),
+    }
+    eyes(p, 0.2, 0.78, 0.44, 0.16)
+    both(p, "E", "body", V(0.37, 0.54, 0.42), V(0.11, 0.07, 0.05), "cheek")
+    both(p, "E", "body", V(0.25, 0.06, 0.12), V(0.14, 0.07, 0.18), "second")
+    both(p, "E", "body", V(0.58, 0.45, 0.1), V(0.09, 0.16, 0.1), "main", V(0, 0, 25))
+    both(p, "E", "ears", V(0.24, 1.38, 0), V(0.13, 0.38, 0.22), "leaf", V(0, 0, -40))
+    Meshes.coelho = { parts = p, hop = 1, pivots = { ears = V(0, 1.1, 0) } }
+end
+
+do -- Cogumelito (Comum): cogumelo saltitante, chapéu vermelho com pintas que brilham
+    local cap, capR = V(0, 1.18, 0), V(0.72, 0.42, 0.72)
+    local p = {
+        L("body", { V(0, 0.12, 0), V(0, 0.6, 0), V(0, 1.05, 0) }, { 0.36, 0.4, 0.34 }, "stem", 10),
+        E("body", V(0, 0.5, 0.375), V(0.07, 0.035, 0.03), "eye"),
+        E("body", cap, capR, "main"),
+        E("body", V(0, 1.04, 0), V(0.64, 0.12, 0.64), "gill"),
+    }
+    eyes(p, 0.14, 0.72, 0.33, 0.13)
+    both(p, "E", "body", V(0.25, 0.56, 0.3), V(0.08, 0.05, 0.04), "cheek")
+    both(p, "E", "body", V(0.18, 0.07, 0.08), V(0.13, 0.07, 0.17), "foot")
+    both(p, "E", "body", V(0.37, 0.5, 0.05), V(0.07, 0.14, 0.07), "stem", V(0, 0, 30))
+    for _, spot in ipairs({ { 0.35, 0.25, 0.13 }, { -0.3, 0.35, 0.11 }, { 0, -0.4, 0.13 }, { -0.42, -0.18, 0.1 }, { 0.08, 0.02, 0.1 }, { 0.42, -0.25, 0.09 } }) do
+        table.insert(p, E("glow", onTop(cap, capR, spot[1], spot[2], 0.02), V(spot[3], 0.05, spot[3]), "glow"))
+    end
+    Meshes.esquilo = { parts = p, hop = 1 }
+end
+
+do -- Corujão Sombrio (Incomum): coruja roxa que flutua, olhos amarelos que brilham, joia no peito
+    local p = {
+        E("body", V(0, 0.95, 0), V(0.55, 0.75, 0.5), "main"),
+        E("body", V(0, 0.82, 0.2), V(0.4, 0.55, 0.35), "accent"),
+        E("body", V(0, 1.65, 0.02), V(0.55, 0.45, 0.48), "main"),
+        L("body", { V(0, 1.55, 0.47), V(0, 1.42, 0.56) }, { V2(0.07, 0.06), 0 }, "beak", 6),
+        E("body", V(0, 0.3, -0.42), V(0.25, 0.1, 0.25), "wing", V(30, 0, 0)),
+        E("glow", V(0, 1.0, 0.53), V(0.1, 0.12, 0.05), "glow"),
+    }
+    both(p, "E", "body", V(0.21, 1.66, 0.33), V(0.24, 0.26, 0.13), "second")
+    both(p, "E", "eyes", V(0.21, 1.67, 0.42), V(0.14, 0.14, 0.06), "eyeglow")
+    both(p, "E", "eyes", V(0.21, 1.67, 0.465), V(0.06, 0.09, 0.03), "eye")
+    both(p, "L", "body", { V(0.32, 1.95, 0.05), V(0.45, 2.3, -0.05) }, { V2(0.11, 0.07), 0 }, "second", 6)
+    both(p, "E", "body", V(0.16, 0.08, 0.18), V(0.12, 0.07, 0.15), "beak")
+    both(p, "E", { "wingL", "wingR" }, V(0.52, 1.0, -0.05), V(0.16, 0.6, 0.4), "wing", V(0, 0, 10))
+    Meshes.coruja = { parts = p, hop = 0, float = 0.25, floatRate = 2.4, glowEyes = true,
+        pivots = { wingL = V(0.48, 1.45, -0.05), wingR = V(-0.48, 1.45, -0.05) } }
+end
+
+do -- Musgão (Incomum): bloco de musgo com olhos, pernas de pedra e flores que brilham
+    local top, topR = V(0, 1.72, 0), V(0.82, 0.3, 0.72)
+    local p = {
+        B("body", V(0, 1.05, 0), V(1.5, 1.3, 1.3), "main"),
+        E("body", top, topR, "moss"),
+        B("body", V(0, 0.42, 0), V(1.38, 0.3, 1.22), "stone"),
+        B("body", V(0, 0.8, 0.655), V(0.42, 0.08, 0.02), "eye"),
+        B("body", V(0.5, 1.45, 0.66), V(0.18, 0.32, 0.04), "moss"),
+        B("body", V(-0.48, 1.5, 0.66), V(0.14, 0.24, 0.04), "moss"),
+        B("body", V(0.76, 1.4, 0.2), V(0.04, 0.4, 0.2), "moss"),
+    }
+    eyes(p, 0.33, 1.18, 0.62, 0.21)
+    both(p, "B", "body", V(0.86, 0.9, 0.1), V(0.28, 0.55, 0.32), "main", V(0, 0, 12))
+    for _, flower in ipairs({ { 0.35, 0.2, 0.1 }, { -0.32, -0.25, 0.09 }, { 0.05, -0.1, 0.08 }, { -0.45, 0.3, 0.07 } }) do
+        table.insert(p, E("glow", onTop(top, topR, flower[1], flower[2], -0.04), V(flower[3], flower[3], flower[3]), "glow"))
+    end
+    for index, side in ipairs({ 1, -1 }) do
+        local front, back = index == 1 and "legsA" or "legsB", index == 1 and "legsB" or "legsA"
+        table.insert(p, B(front, V(0.45 * side, 0.2, 0.35), V(0.42, 0.4, 0.42), "stone"))
+        table.insert(p, B(back, V(0.45 * side, 0.2, -0.35), V(0.42, 0.4, 0.42), "stone"))
+    end
+    Meshes.javali = { parts = p, hop = 0.3, sway = 0.1, stride = 0.16, lift = 0.12 }
+end
+
+do -- Javacacto (Raro): javali de casca de cacto, espinhos e flor que brilham
+    local p = {
+        E("body", V(0, 1.15, -0.1), V(0.7, 0.68, 1.05), "main"),
+        E("body", V(0, 1.3, 0.45), V(0.72, 0.75, 0.7), "main"),
+        E("body", V(0, 0.92, 0.1), V(0.55, 0.4, 0.8), "accent"),
+        L("body", { V(0, 1.35, 0.95), V(0, 1.15, 1.5), V(0, 0.98, 1.9) }, { V2(0.5, 0.52), V2(0.38, 0.4), V2(0.24, 0.24) }, "main"),
+        E("body", V(0, 0.97, 1.95), V(0.2, 0.17, 0.08), "snout"),
+        L("tail", { V(0, 1.4, -1.1), V(0, 1.2, -1.35), V(0, 1.3, -1.5) }, { 0.06, 0.05, 0.04 }, "main", 5),
+        E("tailGlow", V(0, 1.34, -1.54), V(0.09, 0.09, 0.09), "glow2"),
+        E("glow", V(0, 2.08, 0.9), V(0.11, 0.08, 0.11), "glow2"),
+    }
+    eyes(p, 0.24, 1.45, 1.4, 0.15)
+    both(p, "E", "body", V(0.07, 0.99, 2.02), V(0.03, 0.04, 0.02), "eye")
+    both(p, "L", "body", { V(0.18, 0.95, 1.8), V(0.27, 1.2, 1.95) }, { 0.05, 0 }, "tusk", 5)
+    both(p, "L", "body", { V(0.3, 1.75, 1.15), V(0.42, 2.0, 1.05) }, { V2(0.12, 0.05), 0 }, "main", 6)
+    -- Espinhos nas costas (fileira do meio e dos lados)
+    for _, spine in ipairs({ { 0, 1.98, 0.75 }, { 0, 2.02, 0.4 }, { 0, 1.9, 0.05 }, { 0, 1.8, -0.3 }, { 0, 1.66, -0.62 } }) do
+        local base = V(spine[1], spine[2], spine[3])
+        table.insert(p, L("glow", { base, base + V(0, 0.38, -0.12) }, { 0.08, 0 }, "glow", 5))
+    end
+    for _, spine in ipairs({ { 0.42, 1.75, 0.45 }, { 0.45, 1.6, -0.05 }, { 0.4, 1.45, -0.5 } }) do
+        both(p, "L", "glow", { V(spine[1], spine[2], spine[3]), V(spine[1] + 0.22, spine[2] + 0.28, spine[3] - 0.1) }, { 0.07, 0 }, "glow", 5)
+    end
+    for index, side in ipairs({ 1, -1 }) do
+        local front, back = index == 1 and "legsA" or "legsB", index == 1 and "legsB" or "legsA"
+        table.insert(p, L(front, { V(0.38 * side, 0.9, 0.6), V(0.38 * side, 0.12, 0.65) }, { 0.2, 0.15 }, "main", 7))
+        table.insert(p, E(front, V(0.38 * side, 0.08, 0.7), V(0.16, 0.08, 0.18), "hoof"))
+        table.insert(p, L(back, { V(0.38 * side, 0.9, -0.65), V(0.38 * side, 0.12, -0.7) }, { 0.22, 0.15 }, "main", 7))
+        table.insert(p, E(back, V(0.38 * side, 0.08, -0.65), V(0.16, 0.08, 0.18), "hoof"))
+    end
+    Meshes.veado = { parts = p, hop = 0.25, stride = 0.22, lift = 0.12, pivots = { tail = V(0, 1.4, -1.1) }, tailAmp = 0.5, tailRate = 1.6 }
+end
+
+do -- Raposa-Lume (Rara): raposa azul com cauda cheia de vaga-lumes que brilham
+    local p = {
+        E("body", V(0, 1.2, -0.05), V(0.38, 0.4, 0.9), "main"),
+        E("body", V(0, 1.08, 0.62), V(0.3, 0.38, 0.32), "accent"),
+        E("body", V(0, 1.42, 0.72), V(0.34, 0.38, 0.38), "main"),
+        E("body", V(0, 1.68, 1.04), V(0.34, 0.3, 0.31), "main"),
+        E("body", V(0, 1.56, 1.18), V(0.3, 0.17, 0.22), "accent"),
+        L("body", { V(0, 1.64, 1.2), V(0, 1.57, 1.52) }, { V2(0.17, 0.15), V2(0.07, 0.07) }, "main"),
+        E("body", V(0, 1.58, 1.56), V(0.06, 0.05, 0.045), "nose"),
+        L("tail", { V(0, 1.3, -0.85), V(0, 1.15, -1.3), V(0, 1.08, -1.8), V(0, 1.28, -2.2) }, { 0.12, 0.3, 0.32, 0.15 }, "tailc", 8),
+        E("tailGlow", V(0, 1.36, -2.32), V(0.24, 0.24, 0.24), "glow"),
+        E("tailGlow", V(0.36, 1.6, -1.95), V(0.11, 0.11, 0.11), "glow"),
+        E("tailGlow", V(-0.38, 1.35, -1.75), V(0.1, 0.1, 0.1), "glow"),
+        E("tailGlow", V(0.24, 1.7, -1.45), V(0.08, 0.08, 0.08), "glow"),
+        E("tailGlow", V(-0.25, 1.75, -2.15), V(0.09, 0.09, 0.09), "glow"),
+        E("tailGlow", V(0.05, 1.05, -2.55), V(0.08, 0.08, 0.08), "glow"),
+    }
+    eyes(p, 0.16, 1.78, 1.24, 0.11)
+    both(p, "L", "body", { V(0.17, 1.88, 0.98), V(0.23, 2.2, 0.95), V(0.26, 2.42, 0.93) }, { V2(0.16, 0.07), V2(0.1, 0.05), 0 }, "main", 6)
+    both(p, "L", "body", { V(0.18, 1.92, 1.0), V(0.23, 2.2, 0.985) }, { V2(0.09, 0.03), 0 }, "accent", 6)
+    for index, side in ipairs({ 1, -1 }) do
+        local front, back = index == 1 and "legsA" or "legsB", index == 1 and "legsB" or "legsA"
+        table.insert(p, L(front, { V(0.18 * side, 1.0, 0.6), V(0.18 * side, 0.5, 0.64), V(0.18 * side, 0.06, 0.66) }, { 0.11, 0.08, 0.075 }, "second", 6))
+        table.insert(p, L(back, { V(0.2 * side, 1.05, -0.62), V(0.2 * side, 0.55, -0.78), V(0.2 * side, 0.06, -0.66) }, { 0.16, 0.09, 0.075 }, "second", 6))
+    end
+    Meshes.raposa = { parts = p, hop = 0.25, stride = 0.28, lift = 0.14, pivots = { tail = V(0, 1.3, -0.85) }, tailAmp = 0.3 }
+end
+
+do -- Lobo Cristal (Épico): lobo azul-ardósia com cristais verdes que brilham nas costas
+    local p = {
+        E("body", V(0, 1.75, -0.1), V(0.5, 0.56, 1.12), "main"),
+        E("body", V(0, 1.5, 0), V(0.36, 0.3, 0.84), "accent"),
+        E("body", V(0, 1.95, 0.74), V(0.54, 0.64, 0.56), "main"),
+        E("body", V(0, 1.66, 0.96), V(0.3, 0.42, 0.3), "accent"),
+        E("body", V(0, 2.36, 1.24), V(0.39, 0.36, 0.38), "main"),
+        L("body", { V(0, 2.32, 1.42), V(0, 2.24, 1.86) }, { V2(0.24, 0.21), V2(0.14, 0.12) }, "main"),
+        E("body", V(0, 2.14, 1.64), V(0.16, 0.1, 0.24), "accent"),
+        E("body", V(0, 2.25, 1.91), V(0.09, 0.07, 0.06), "nose"),
+        L("tail", { V(0, 1.95, -1.15), V(0, 1.55, -1.55), V(0, 1.05, -1.72) }, { 0.12, 0.22, 0.12 }, "main", 8),
+        L("tailGlow", { V(0, 1.0, -1.74), V(0, 0.7, -1.85) }, { 0.1, 0 }, "glow", 4),
+    }
+    eyes(p, 0.19, 2.46, 1.47, 0.12)
+    both(p, "L", "body", { V(0.2, 2.62, 1.15), V(0.27, 3.05, 1.12) }, { V2(0.16, 0.07), 0 }, "second", 6)
+    -- Cristais: fileira nas costas e um em cada ombro
+    table.insert(p, L("glow", { V(0, 2.62, 1.32), V(0, 2.98, 1.42) }, { 0.1, 0 }, "glow", 4))
+    for _, crystal in ipairs({ { 0, 2.42, 0.6, 0.8, 0.19 }, { 0, 2.26, 0.15, 0.7, 0.17 }, { 0, 2.18, -0.3, 0.6, 0.15 }, { 0, 2.08, -0.7, 0.48, 0.12 } }) do
+        local base = V(crystal[1], crystal[2], crystal[3])
+        table.insert(p, L("glow", { base, base + V(0, crystal[4], -0.1) }, { crystal[5], 0 }, "glow", 4))
+    end
+    both(p, "L", "glow", { V(0.38, 2.3, 0.75), V(0.72, 2.75, 0.7) }, { 0.14, 0 }, "glow", 4)
+    both(p, "L", "glow", { V(0.32, 2.05, 0.05), V(0.6, 2.45, 0) }, { 0.12, 0 }, "glow", 4)
+    for index, side in ipairs({ 1, -1 }) do
+        local front, back = index == 1 and "legsA" or "legsB", index == 1 and "legsB" or "legsA"
+        table.insert(p, L(front, { V(0.25 * side, 1.45, 0.75), V(0.25 * side, 0.7, 0.8), V(0.25 * side, 0.08, 0.8) }, { 0.16, 0.11, 0.09 }, "main", 6))
+        table.insert(p, E(front, V(0.25 * side, 0.07, 0.86), V(0.11, 0.07, 0.14), "accent"))
+        table.insert(p, L(back, { V(0.27 * side, 1.6, -0.85), V(0.27 * side, 0.85, -1.15), V(0.27 * side, 0.08, -0.95) }, { 0.23, 0.12, 0.09 }, "main", 6))
+        table.insert(p, E(back, V(0.27 * side, 0.07, -0.9), V(0.11, 0.07, 0.14), "accent"))
+    end
+    Meshes.lobo = { parts = p, hop = 0.2, stride = 0.38, lift = 0.18, pivots = { tail = V(0, 1.95, -1.15) }, tailAmp = 0.22, tailRate = 0.8 }
+end
+
+do -- Golem Ancião (Lendário): golem de pedra e raízes, musgo nos ombros, olhos e runas que brilham
+    local p = {
+        B("body", V(0, 2.5, 0), V(2.2, 1.8, 1.4), "main"),
+        B("body", V(0, 3.75, 0.25), V(1.1, 0.85, 0.95), "main"),
+        E("body", V(0, 4.2, 0.2), V(0.62, 0.18, 0.55), "moss"),
+        B("body", V(0, 3.48, 0.725), V(0.45, 0.07, 0.02), "eye"),
+        -- Runas: losango no peito e rachaduras tortas (nada de símbolo de verdade)
+        B("glow", V(0, 2.65, 0.71), V(0.36, 0.36, 0.02), "glow", V(0, 0, 45)),
+        B("glow", V(-0.5, 2.25, 0.71), V(0.42, 0.07, 0.02), "glow", V(0, 0, 32)),
+        B("glow", V(-0.78, 2.0, 0.71), V(0.24, 0.07, 0.02), "glow", V(0, 0, -20)),
+        B("glow", V(0.55, 2.2, 0.71), V(0.07, 0.4, 0.02), "glow", V(0, 0, -25)),
+        B("glow", V(0.66, 1.92, 0.71), V(0.2, 0.06, 0.02), "glow", V(0, 0, 15)),
+    }
+    both(p, "E", "eyes", V(0.25, 3.82, 0.73), V(0.14, 0.11, 0.04), "eyeglow")
+    both(p, "E", "body", V(1.15, 3.1, 0), V(0.58, 0.5, 0.58), "stone")
+    both(p, "E", "body", V(1.15, 3.52, 0), V(0.46, 0.15, 0.46), "moss")
+    both(p, "B", "body", V(1.32, 2.2, 0.1), V(0.6, 1.6, 0.65), "main", V(0, 0, 5))
+    both(p, "B", "body", V(1.38, 1.22, 0.15), V(0.78, 0.62, 0.78), "stone")
+    both(p, "L", "body", { V(0.9, 3.25, 0.72), V(1.0, 2.6, 0.74), V(0.82, 2.0, 0.72), V(0.95, 1.7, 0.6) }, { 0.08, 0.07, 0.06, 0.04 }, "root", 5)
+    both(p, "L", "body", { V(1.62, 2.9, 0.2), V(1.66, 2.2, 0.44), V(1.6, 1.6, 0.3) }, { 0.07, 0.06, 0.04 }, "root", 5)
+    for index, side in ipairs({ 1, -1 }) do
+        local leg = index == 1 and "legsA" or "legsB"
+        table.insert(p, B(leg, V(0.55 * side, 0.85, 0), V(0.75, 1.5, 0.8), "stone"))
+        table.insert(p, B(leg, V(0.55 * side, 0.16, 0.12), V(0.88, 0.32, 1.02), "main"))
+        table.insert(p, L(leg, { V(0.93 * side, 1.45, 0.42), V(0.78 * side, 0.9, 0.42), V(0.93 * side, 0.4, 0.42) }, { 0.07, 0.06, 0.04 }, "root", 5))
+    end
+    Meshes.urso = { parts = p, hop = 0.12, sway = 0.06, stride = 0.3, lift = 0.25, stepRate = 0.7, glowEyes = true }
+end
+
+-- MONSTROS DA FLORESTA (dono, 2026-12-18: o jogo virou "Dirija por Tudo e Capture Monstros").
+-- Os ids continuam os dos animais antigos (coelho = Brotinho, esquilo = Cogumelito, coruja = Corujão Sombrio,
+-- javali = Musgão, veado = Javacacto, raposa = Raposa-Lume, lobo = Lobo Cristal, urso = Golem Ancião) para não
+-- quebrar os saves (álbum salvo por id). "parts" = desenho antigo de reserva (sem EditableMesh).
 AnimalsConfig.Animals = {
     coelho = {
-        name = "Coelho", biome = "floresta", rarity = "comum", income = 1, walkSpeed = 5,
-        radius = 0.8, height = 2.0,
-        colors = { main = Color3.fromRGB(236, 230, 220), second = Color3.fromRGB(200, 188, 176), accent = Color3.fromRGB(255, 255, 255), nose = Color3.fromRGB(255, 140, 170) },
+        name = "Brotinho", biome = "floresta", rarity = "comum", income = 1, walkSpeed = 5,
+        radius = 0.7, height = 1.5, -- alvo da bolha (medido na malha)
+        colors = { main = Color3.fromRGB(120, 210, 90), second = Color3.fromRGB(70, 150, 60), accent = Color3.fromRGB(205, 240, 150), leaf = Color3.fromRGB(90, 195, 75), cheek = Color3.fromRGB(255, 140, 170), glow = Color3.fromRGB(230, 255, 120), nose = Color3.fromRGB(255, 140, 170) },
+        mesh = Meshes.coelho,
         parts = {
             { "Ball", V(1.2, 1.0, 1.4), V(0, 0.6, 0), "main" },
             { "Ball", V(0.85, 0.8, 0.85), V(0, 1.25, 0.6), "main" },
@@ -142,9 +402,10 @@ AnimalsConfig.Animals = {
         },
     },
     esquilo = {
-        name = "Esquilo", biome = "floresta", rarity = "comum", income = 1.2, walkSpeed = 6,
-        radius = 0.7, height = 1.8,
-        colors = { main = Color3.fromRGB(196, 108, 50), second = Color3.fromRGB(160, 84, 38), accent = Color3.fromRGB(246, 226, 190), nose = Color3.fromRGB(60, 40, 30) },
+        name = "Cogumelito", biome = "floresta", rarity = "comum", income = 1.2, walkSpeed = 6,
+        radius = 0.75, height = 1.65, -- alvo da bolha (medido na malha)
+        colors = { main = Color3.fromRGB(232, 62, 62), second = Color3.fromRGB(190, 40, 40), accent = Color3.fromRGB(250, 225, 200), stem = Color3.fromRGB(246, 232, 204), gill = Color3.fromRGB(250, 214, 186), foot = Color3.fromRGB(200, 150, 110), cheek = Color3.fromRGB(255, 150, 170), glow = Color3.fromRGB(215, 255, 255), nose = Color3.fromRGB(60, 40, 30) },
+        mesh = Meshes.esquilo,
         parts = {
             { "Ball", V(0.8, 0.9, 1.0), V(0, 0.5, 0), "main" },
             { "Ball", V(0.55, 0.6, 0.3), V(0, 0.48, 0.38), "accent" },
@@ -159,9 +420,10 @@ AnimalsConfig.Animals = {
         },
     },
     coruja = {
-        name = "Coruja", biome = "floresta", rarity = "incomum", income = 1, walkSpeed = 4,
-        radius = 0.8, height = 2.2,
-        colors = { main = Color3.fromRGB(140, 100, 60), second = Color3.fromRGB(105, 72, 44), accent = Color3.fromRGB(242, 232, 204), nose = Color3.fromRGB(255, 160, 40) },
+        name = "Corujão Sombrio", biome = "floresta", rarity = "incomum", income = 1, walkSpeed = 4,
+        radius = 0.8, height = 2.4, -- alvo da bolha (medido na malha)
+        colors = { main = Color3.fromRGB(122, 72, 192), second = Color3.fromRGB(62, 36, 104), accent = Color3.fromRGB(196, 166, 245), wing = Color3.fromRGB(92, 52, 152), beak = Color3.fromRGB(255, 172, 44), eyeglow = Color3.fromRGB(255, 232, 60), glow = Color3.fromRGB(110, 255, 225), nose = Color3.fromRGB(255, 172, 44) },
+        mesh = Meshes.coruja,
         parts = {
             { "Ball", V(1.1, 1.3, 1.0), V(0, 0.7, 0), "main" },
             { "Ball", V(0.8, 0.9, 0.4), V(0, 0.62, 0.36), "accent" },
@@ -178,9 +440,10 @@ AnimalsConfig.Animals = {
         },
     },
     javali = {
-        name = "Javali", biome = "floresta", rarity = "incomum", income = 1.25, walkSpeed = 5,
-        radius = 1.1, height = 2.2,
-        colors = { main = Color3.fromRGB(96, 70, 50), second = Color3.fromRGB(62, 46, 34), accent = Color3.fromRGB(245, 238, 215), nose = Color3.fromRGB(190, 122, 110) },
+        name = "Musgão", biome = "floresta", rarity = "incomum", income = 1.25, walkSpeed = 5,
+        radius = 1.0, height = 2.15, -- alvo da bolha (medido na malha)
+        colors = { main = Color3.fromRGB(84, 152, 72), second = Color3.fromRGB(60, 110, 55), moss = Color3.fromRGB(118, 200, 82), stone = Color3.fromRGB(128, 122, 112), glow = Color3.fromRGB(255, 120, 205), accent = Color3.fromRGB(118, 200, 82), nose = Color3.fromRGB(60, 60, 60) },
+        mesh = Meshes.javali,
         parts = {
             { "Block", V(1.3, 1.2, 2.0), V(0, 1.2, 0), "main" },
             { "Block", V(1.0, 0.9, 0.9), V(0, 1.25, 1.3), "main" },
@@ -197,9 +460,10 @@ AnimalsConfig.Animals = {
         },
     },
     veado = {
-        name = "Veado", biome = "floresta", rarity = "raro", income = 1, walkSpeed = 6,
-        radius = 1.4, height = 4.8,
-        colors = { main = Color3.fromRGB(178, 122, 72), second = Color3.fromRGB(128, 84, 50), accent = Color3.fromRGB(242, 232, 212), nose = Color3.fromRGB(226, 206, 170) },
+        name = "Javacacto", biome = "floresta", rarity = "raro", income = 1, walkSpeed = 6,
+        radius = 1.2, height = 2.4, -- alvo da bolha (medido na malha)
+        colors = { main = Color3.fromRGB(68, 160, 108), second = Color3.fromRGB(48, 120, 80), accent = Color3.fromRGB(150, 212, 140), snout = Color3.fromRGB(242, 140, 130), tusk = Color3.fromRGB(250, 242, 220), hoof = Color3.fromRGB(70, 90, 60), glow = Color3.fromRGB(255, 190, 60), glow2 = Color3.fromRGB(255, 110, 190), nose = Color3.fromRGB(242, 140, 130) },
+        mesh = Meshes.veado,
         parts = {
             { "Block", V(1.4, 1.3, 2.8), V(0, 2.4, 0), "main" },
             { "Block", V(0.75, 1.4, 0.8), V(0, 3.3, 1.35), "main", V(-15, 0, 0) },
@@ -216,9 +480,10 @@ AnimalsConfig.Animals = {
         },
     },
     raposa = {
-        name = "Raposa", biome = "floresta", rarity = "raro", income = 1.2, walkSpeed = 6,
-        radius = 1.0, height = 2.4,
-        colors = { main = Color3.fromRGB(238, 120, 40), second = Color3.fromRGB(64, 42, 32), accent = Color3.fromRGB(255, 250, 244), nose = Color3.fromRGB(40, 30, 24) },
+        name = "Raposa-Lume", biome = "floresta", rarity = "raro", income = 1.2, walkSpeed = 6,
+        radius = 1.0, height = 2.5, -- alvo da bolha (medido na malha)
+        colors = { main = Color3.fromRGB(62, 84, 196), second = Color3.fromRGB(30, 34, 80), accent = Color3.fromRGB(236, 232, 255), tailc = Color3.fromRGB(112, 82, 205), glow = Color3.fromRGB(222, 255, 90), nose = Color3.fromRGB(28, 24, 40) },
+        mesh = Meshes.raposa,
         parts = {
             { "Block", V(0.9, 0.8, 1.8), V(0, 1.2, 0), "main" },
             { "Block", V(0.85, 0.75, 0.75), V(0, 1.7, 1.1), "main" },
@@ -235,9 +500,10 @@ AnimalsConfig.Animals = {
         },
     },
     lobo = {
-        name = "Lobo", biome = "floresta", rarity = "epico", income = 1, walkSpeed = 7,
-        radius = 1.2, height = 3.2,
-        colors = { main = Color3.fromRGB(130, 136, 148), second = Color3.fromRGB(88, 94, 106), accent = Color3.fromRGB(214, 216, 222), nose = Color3.fromRGB(30, 30, 34) },
+        name = "Lobo Cristal", biome = "floresta", rarity = "epico", income = 1, walkSpeed = 7,
+        radius = 1.3, height = 3.1, -- alvo da bolha (medido na malha)
+        colors = { main = Color3.fromRGB(82, 98, 126), second = Color3.fromRGB(50, 60, 82), accent = Color3.fromRGB(204, 218, 232), glow = Color3.fromRGB(70, 255, 110), nose = Color3.fromRGB(26, 28, 36) },
+        mesh = Meshes.lobo,
         parts = {
             { "Block", V(1.1, 1.0, 2.2), V(0, 1.6, 0), "main" },
             { "Block", V(0.95, 0.9, 0.9), V(0, 2.2, 1.35), "main" },
@@ -254,9 +520,10 @@ AnimalsConfig.Animals = {
         },
     },
     urso = {
-        name = "Urso", biome = "floresta", rarity = "lendario", income = 1, walkSpeed = 5,
-        radius = 1.7, height = 4.0,
-        colors = { main = Color3.fromRGB(122, 76, 42), second = Color3.fromRGB(86, 52, 28), accent = Color3.fromRGB(204, 164, 112), nose = Color3.fromRGB(30, 22, 18) },
+        name = "Golem Ancião", biome = "floresta", rarity = "lendario", income = 1, walkSpeed = 5,
+        radius = 1.6, height = 4.3, -- alvo da bolha (medido na malha)
+        colors = { main = Color3.fromRGB(134, 124, 112), stone = Color3.fromRGB(108, 100, 92), moss = Color3.fromRGB(96, 168, 72), root = Color3.fromRGB(112, 76, 46), eyeglow = Color3.fromRGB(255, 172, 40), glow = Color3.fromRGB(255, 172, 40), accent = Color3.fromRGB(150, 140, 128), nose = Color3.fromRGB(30, 26, 22) },
+        mesh = Meshes.urso,
         parts = {
             { "Ball", V(2.4, 2.2, 3.0), V(0, 1.9, 0), "main" },
             { "Ball", V(1.6, 1.5, 1.5), V(0, 2.9, 1.6), "main" },
