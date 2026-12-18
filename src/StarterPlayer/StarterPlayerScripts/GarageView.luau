@@ -6,6 +6,7 @@
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = ReplicatedStorage:WaitForChild("Config")
@@ -42,23 +43,12 @@ local function freezeCharacter(frozen)
     end
 end
 
--- Controles do personagem (analógico e botão de pular no celular) desligados na garagem:
--- o personagem fica parado e eles cobriam o menu. Voltam ao sair (o carro usa os mesmos controles).
-local controlsWanted = true
+-- Analógico e botão de pular do celular escondidos na garagem: o personagem fica parado
+-- e eles cobriam o menu. Só esconde a interface de toque; os controles continuam ligados,
+-- porque o servidor senta o personagem no carro antes de o cliente sair da garagem e,
+-- com o ControlModule desligado nesse momento, o carro não recebia o acelerador.
 local function setControlsEnabled(enabled)
-    controlsWanted = enabled
-    task.spawn(function()
-        -- No começo do jogo o PlayerModule pode ainda não ter chegado
-        local playerScripts = localPlayer:WaitForChild("PlayerScripts", 10)
-        local playerModule = playerScripts and playerScripts:WaitForChild("PlayerModule", 10)
-        if not playerModule or controlsWanted ~= enabled then return end
-        local ok, controls = pcall(function()
-            return require(playerModule):GetControls()
-        end)
-        if ok and controls then
-            if enabled then controls:Enable() else controls:Disable() end
-        end
-    end)
+    GuiService.TouchControlsEnabled = enabled
 end
 
 -- Esconde o personagem só para este jogador enquanto está na garagem (ele fica atrás do carro)
