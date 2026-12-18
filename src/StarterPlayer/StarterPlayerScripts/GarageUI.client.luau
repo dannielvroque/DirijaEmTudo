@@ -140,10 +140,11 @@ local function createMenu()
 
     local layout = Instance.new("UIListLayout")
     layout.Padding = UDim.new(0, 10)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
     layout.Parent = menu
 
     ui.menu = {}
-    for _, item in ipairs(MENU) do
+    for index, item in ipairs(MENU) do
         local height = item.id == "play" and 62 or 50
         local btn, label = button(menu, item.text, item.color or C.Panel, { dims = UDim2.new(1, 0, 0, height), textSize = item.id == "play" and 28 or 20 })
         label.TextXAlignment = Enum.TextXAlignment.Left
@@ -157,6 +158,7 @@ local function createMenu()
                 selectTab(item.id)
             end
         end)
+        btn.LayoutOrder = index -- ordem fixa na lista (sem isso o UIListLayout pode embaralhar)
         ui.menu[item.id] = { button = btn, label = label }
     end
 end
@@ -242,10 +244,11 @@ local function createUpgradesPanel()
 
     local layout = Instance.new("UIListLayout")
     layout.Padding = UDim.new(0, 6)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
     layout.Parent = list
 
     ui.upgradeRows = {}
-    for _, upgradeId in ipairs(UpgradesConfig.Order) do
+    for index, upgradeId in ipairs(UpgradesConfig.Order) do
         local upgrade = UpgradesConfig.Upgrades[upgradeId]
 
         local row = Instance.new("TextButton")
@@ -253,6 +256,7 @@ local function createUpgradesPanel()
         row.Text = ""
         row.BackgroundColor3 = C.PanelLight
         row.Size = UDim2.new(1, 0, 0, 42)
+        row.LayoutOrder = index
         row.Parent = list
         UIStyle.Corner(row, 10)
         UIStyle.Border(row, 2)
@@ -335,14 +339,16 @@ local function createPaintPanel()
     local layout = Instance.new("UIGridLayout")
     layout.CellSize = UDim2.new(0, 128, 0, 108)
     layout.CellPadding = UDim2.new(0, 10, 0, 10)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
     layout.Parent = grid
 
     ui.swatches = {}
-    for _, entry in ipairs(CustomizationConfig.Colors) do
+    for index, entry in ipairs(CustomizationConfig.Colors) do
         local swatch = Instance.new("TextButton")
         swatch.AutoButtonColor = false
         swatch.Text = ""
         swatch.BackgroundColor3 = C.PanelLight
+        swatch.LayoutOrder = index
         swatch.Parent = grid
         UIStyle.Corner(swatch, 12)
         UIStyle.Border(swatch, 2)
@@ -410,6 +416,7 @@ local function createEvolution()
     local layout = Instance.new("UIListLayout")
     layout.FillDirection = Enum.FillDirection.Horizontal
     layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
     layout.Padding = UDim.new(0, 8)
     layout.Parent = row
 
@@ -418,6 +425,7 @@ local function createEvolution()
         local pillFrame = Instance.new("Frame")
         pillFrame.BackgroundColor3 = C.PanelLight
         pillFrame.Size = UDim2.new(0, 112, 1, 0)
+        pillFrame.LayoutOrder = i
         pillFrame.Parent = row
         UIStyle.Corner(pillFrame, 10)
         UIStyle.Border(pillFrame, 2)
