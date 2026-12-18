@@ -30,6 +30,34 @@
         "GlobalShadows": true
       }
     },
+    "TextChatService": {
+      "$className": "TextChatService",
+      "$ignoreUnknownInstances": true,
+      "$properties": {
+        "ChatVersion": "TextChatService",
+        "CreateDefaultTextChannels": false
+      },
+      "ChatWindowConfiguration": {
+        "$className": "ChatWindowConfiguration",
+        "$properties": { "Enabled": false }
+      },
+      "ChatInputBarConfiguration": {
+        "$className": "ChatInputBarConfiguration",
+        "$properties": { "Enabled": false }
+      },
+      "BubbleChatConfiguration": {
+        "$className": "BubbleChatConfiguration",
+        "$properties": { "Enabled": false }
+      }
+    },
+    "Chat": {
+      "$className": "Chat",
+      "$ignoreUnknownInstances": true,
+      "$properties": {
+        "LoadDefaultChat": false,
+        "BubbleChatEnabled": false
+      }
+    },
     "ReplicatedStorage": { "$path": "src/ReplicatedStorage", "$ignoreUnknownInstances": true },
     "ServerScriptService": { "$path": "src/ServerScriptService", "$ignoreUnknownInstances": true },
     "StarterPlayer": {

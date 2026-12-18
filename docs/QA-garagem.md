@@ -186,3 +186,93 @@ máximo. Em largadas acelerando reto sem virar, o jipe nível 1 capotou nas pedr
 - Salvamento no DataStore: o lugar não está publicado, então compras e pinturas só foram testadas em
   memória.
 - Outros avatares (chapéus altos, cabelos volumosos): só o avatar de teste do Studio.
+
+---
+
+# Segunda rodada — 2026-12-18 (decisões do dono)
+
+Critério: dá para notar a diferença entre o nível N e o N+1 numa tela de celular; cada compra tem
+recompensa imediata (o jipe muda, a barra e o número sobem, comemoração). O visual de cada nível
+está em `src/ReplicatedStorage/Config/JeepLookConfig.luau` (dados, não código).
+
+Verificação automática (analisador de geometria, todos os níveis de todos os upgrades sozinhos e
+combinações): **todo nível muda o modelo do jipe** (nenhum nível igual ao anterior), sem faces que
+piscam com cores diferentes, sem peças soltas e com as rodas no chão. Fotos 27 a 46.
+
+## R2.1 Matriz: o que muda no visual a cada nível
+
+Resultado de todas as linhas: **ok** (muda o modelo; conferido no analisador e, nos casos marcados
+com foto, a olho).
+
+| Nível | Motor | Pneus (raio / largura) | Suspensão (carroceria) | Tanque |
+|---|---|---|---|---|
+| 1 | bloco pequeno, 1 escapamento | 1,55 / 1,0, aro cinza | de fábrica, molas escuras | 1 galão (teto) |
+| 2 | 2 escapamentos (foto 33) | 1,65 / 1,1 | +0,18, molas escuras | 2 galões (bagageiro) |
+| 3 | escapamentos mais altos (foto 33) | 1,75 / 1,2, aro prata | +0,36, molas prata | 3 galões |
+| 4 | bloco grande + entrada de ar | 1,85 / 1,3, aro cromado | +0,54 (foto 34) | 4 galões |
+| 5 | pontas dos escapamentos acesas (âmbar) | 1,95 / 1,4 | +0,72, molas vermelhas (foto 34) | barril + 2 galões (foto 35) |
+| 6 | 3 escapamentos | 2,05 / 1,5, aro vermelho | +0,90 | 2 barris + 1 galão (foto 35) |
+| 7 | V4: 4 escapamentos | 2,15 / 1,6, aro laranja | +1,08, molas amarelas | 3 barris |
+| 8 | chama azul, escapamentos mais altos | 2,25 / 1,7 | +1,26 | anéis cromados nos barris |
+| 9 | tampa do motor cromada | 2,35 / 1,8, aro amarelo | +1,44, molas azuis | tampas acesas nos barris |
+| 10 | **motor dourado** | 2,45 / 1,9, **aro e calota dourados** | +1,62, **molas douradas** | **barris dourados** |
+
+| Nível | Blindagem | Turbo | Guincho | Iluminação |
+|---|---|---|---|---|
+| 1 | — | — | — | faróis de fábrica |
+| 2 | protetores laterais | turbina no capô (Ø 0,7) | guincho amarelo + gancho | barra de 3 luzes no teto |
+| 3 | protetores de aço (maiores) | turbina Ø 0,85 | rolo de cabo cromado | faroletes no para-choque |
+| 4 | para-choque de aço | anel vermelho | gancho grande + suporte vermelho | barra de 4 luzes |
+| 5 | quebra-mato | turbina Ø 1,0 (foto 37) | **guincho dourado** | **giroflex + barra cromada** |
+| 6 | grade no quebra-mato | anel aceso âmbar (foto 37) | — | — |
+| 7 | chapas de aço no capô (foto 36) | tubo cromado até o motor | — | — |
+| 8 | grades nas janelas (foto 36) | turbina Ø 1,15, anel azul | — | — |
+| 9 | tudo em aço claro | hélice à mostra | — | — |
+| 10 | **blindagem dourada** | **turbo dourado** | — | — |
+
+Estágios: Básico (fábrica) → **Exploração: bagageiro com carga coberta de lona** (foto 28) →
+Off-Road: snorkel (foto 29) → **Expedição: para-choque de expedição com luzes âmbar e snorkel
+cromado** (foto 30) → Máximo: faixas douradas e luz embaixo (fotos 31 e 32).
+
+Observação honesta sobre "notar no celular": as mudanças de cor pequenas (anel vermelho do turbo
+sobre o capô vermelho, molas prata no nível 3, tampa cromada do motor) aparecem bem na foto de
+perto, mas no celular com a câmera da garagem são as mais sutis. A mensagem da compra ("Motor
+nível 3: Escapamentos mais altos!") e o "No jipe: ..." do painel dizem o que mudou.
+
+## R2.2 Física (capotagem)
+
+Teste: largada com acelerador fixo, sem virar, 10 s por largada.
+
+| Situação | Antes (rodada 1) | Agora |
+|---|---|---|
+| Nível 1 | 4 de 12 | **0 de 8** (física nova da `ajuste-carro`); 0 de 12 com a direção rígida |
+| Tudo no máximo | 0 de 5 | **0 de 10** (andou 224 a 485 studs) |
+| Pneus 10 + Suspensão 10 | — | **0 de 6** |
+
+- Pneus: raio +0,10 por nível (era 0,06) e largura +0,10. Na física anterior esse raio capotava 4 de
+  6 no máximo; com a física nova (rodas esféricas que seguem o tamanho do pneu) não capotou.
+  Efeito colateral: velocidade máxima maior com pneus grandes (giro × raio no RunManager).
+- Suspensão: a carroceria sobe 0,18 por nível (só visual); o chassi que colide e o assento sobem
+  0,06 como antes. Nada no RunManager foi mexido.
+
+## R2.3 Outros itens
+
+| Item | Resultado |
+|---|---|
+| Comemoração na compra | ok: pulinho no elevador, brilho dourado, faíscas e som "UI - Level Up" (1,5 s, Creator Store); mensagem com o que mudou (foto 39) |
+| Celular: layout próprio | ok: botões do menu com ~40 pt, botão de comprar 124x52 (≈87x37 pt no Galaxy A06), lista que rola, cartão só na aba Garagem, sem logo/faixa (fotos 40, 41, 43) |
+| PC: painel não cobre o jipe | ok: a câmera gira para pôr o carro entre o painel e o cartão (fotos 38, 44) |
+| Barras do cartão | ok: normalizadas pelo valor com tudo no máximo (enchem no máximo) |
+| Galão no teto no Básico | mantido |
+| Chapa da Blindagem 8 | resolvido: virou grades nas janelas; protetores calculam o comprimento entre as rodas |
+| Chat desligado | ok: TextChatService com janela, barra e balões desligados; chat antigo sem carregar (sumiram as GUIs Chat/BubbleChat) |
+| HUD da corrida no celular | ok: resistência/combustível no canto superior esquerdo, velocímetro à direita embaixo da distância, Turbo/Guincho à esquerda do botão de pular (fotos 42, 45) |
+| Console | limpo (só os avisos externos já conhecidos: DataStore, plugin do Rojo) |
+
+## R2.4 O que não deu para verificar
+
+- Som da comemoração: carregou (IsLoaded, 1,54 s), mas não dá para ouvir pela ferramenta.
+- Celular de verdade: só o simulador (Galaxy A06 e iPhone 14). No simulador o clique pela
+  ferramenta só funcionou dando nome temporário aos botões.
+- A câmera da garagem com a janela do Studio em outros tamanhos de PC além de 1580x764 e 1296x764.
+- Capotagem com o jogador dirigindo de verdade (virando): só largadas retas automáticas.

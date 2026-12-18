@@ -15,7 +15,7 @@ local UpgradesConfig = require(Config:WaitForChild("UpgradesConfig"))
 local VehicleStats = {}
 
 -- Pneus maiores a cada nível (visual e altura do chão)
-local WHEEL_GROWTH_PER_LEVEL = 0.06
+local WHEEL_GROWTH_PER_LEVEL = 0.1
 
 function VehicleStats.GetVehicle(vehicleId)
     return VehiclesConfig.Vehicles[vehicleId]

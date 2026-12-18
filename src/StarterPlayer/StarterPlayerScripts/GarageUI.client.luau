@@ -3,23 +3,26 @@
     LocalScript que liga o cliente: interface da garagem, cena 3D (GarageView) e corrida (RunUI).
     Referências: docs/referencias-visuais/01 (identidade) e 10 (upgrades, evolução, personalização).
 
-    - Esquerda: logo e menu (Jogar, Garagem, Upgrades, Personalizar, Diária)
-    - Topo: moedas
-    - Direita: cartão do veículo (estágio, atributos, recorde)
-    - Centro-esquerda: painel de Upgrades ou de Personalização
-    - Embaixo: faixa de evolução do jipe (Básico → Máximo)
+    Dois layouts (escolhidos pelo tamanho da tela, refeitos quando ela muda):
+    - PC/tablet ("wide"): logo e menu à esquerda, painel de Upgrades/Personalização ao lado,
+      cartão do veículo à direita, faixa de evolução embaixo.
+    - Celular ("compact"): menu com botões grandes à esquerda, painel com linhas altas e lista
+      que rola, cartão só na aba Garagem, sem logo nem faixa de evolução (o estágio está no cartão).
+    Nos dois, a câmera da garagem desliza para o carro aparecer no espaço livre da tela,
+    sem ficar atrás do painel aberto.
 
     Não decide nada: pede ao servidor e mostra o estado que ele manda.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GuiService = game:GetService("GuiService")
 
 local Config = ReplicatedStorage:WaitForChild("Config")
 local UpgradesConfig = require(Config:WaitForChild("UpgradesConfig"))
 local VehiclesConfig = require(Config:WaitForChild("VehiclesConfig"))
 local CustomizationConfig = require(Config:WaitForChild("CustomizationConfig"))
-local GarageConfig = require(Config:WaitForChild("GarageConfig"))
+local JeepLookConfig = require(Config:WaitForChild("JeepLookConfig"))
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -37,6 +40,12 @@ local C = UIStyle.Colors
 local ICON_COIN = "rbxassetid://15993201893" -- imagem dentro do decal 15993201917 (Creator Store)
 local SOUND_CLICK = "rbxassetid://88442833509532"
 
+-- Layout: telas com menos que isto de altura útil (pontos) usam o layout de celular
+local COMPACT_MAX_HEIGHT = 560
+-- Tamanho de referência de cada layout (a escala encolhe a tela até caber)
+local WIDE_REFERENCE = Vector2.new(1040, 700)
+local COMPACT_REFERENCE_HEIGHT = 400
+
 local state = {
     coins = 0,
     record = 0,
@@ -44,11 +53,13 @@ local state = {
     tab = "garage",      -- "garage", "upgrades", "paint"
     selectedUpgrade = "motor",
     dailyReady = false,
+    compact = false,
 }
 
 local ui = {}
 local screenGui = nil
 local clickSound = nil
+local uiScale = nil
 
 -- ==================== HELPERS ====================
 
@@ -86,6 +97,12 @@ local function coinIcon(parent, size, pos)
     return icon
 end
 
+-- Texto curto do visual de um nível (JeepLookConfig), ou nil
+local function lookLabel(upgradeId, level)
+    local look = JeepLookConfig.Get(upgradeId, level)
+    return look and look.label or nil
+end
+
 -- ==================== TOPO E LOGO ====================
 
 local function createTop()
@@ -94,6 +111,7 @@ local function createTop()
     logo.Size = UDim2.new(0, 300, 0, 80)
     logo.Position = UDim2.new(0, 18, 0, 12)
     logo.Parent = screenGui
+    ui.logo = logo
     UIStyle.Label(logo, { text = "DIRIJA POR TUDO", size = 22, align = Enum.TextXAlignment.Left, dims = UDim2.new(1, 0, 0, 26) })
     UIStyle.Label(logo, { text = "E PEGUE ANIMAIS", size = 30, color = C.Gold, align = Enum.TextXAlignment.Left, dims = UDim2.new(1, 0, 0, 36), pos = UDim2.new(0, 0, 0, 26), strokeThickness = 3 })
 
@@ -107,6 +125,7 @@ local function createTop()
     UIStyle.Corner(coins, 23)
     UIStyle.Border(coins, 2, C.PanelEdge)
     coinIcon(coins, 32, UDim2.new(0, 10, 0.5, -16))
+    ui.coinsFrame = coins
     ui.coins = UIStyle.Label(coins, { text = "0", size = 26, align = Enum.TextXAlignment.Left, dims = UDim2.new(1, -56, 1, 0), pos = UDim2.new(0, 50, 0, 0) })
 
     ui.toast = UIStyle.Label(screenGui, { text = "", size = 20, dims = UDim2.new(0, 700, 0, 28), pos = UDim2.new(0.5, 0, 0, 66), anchor = Vector2.new(0.5, 0) })
@@ -124,29 +143,29 @@ local MENU = {
 }
 
 local refreshAll -- declarada abaixo
+local applyLayout -- declarada abaixo
 
 local function selectTab(tab)
     state.tab = tab
     refreshAll()
+    applyLayout()
 end
 
 local function createMenu()
     local menu = Instance.new("Frame")
     menu.BackgroundTransparency = 1
-    menu.Size = UDim2.new(0, 220, 0, 340)
-    menu.Position = UDim2.new(0, 18, 0.5, 0)
-    menu.AnchorPoint = Vector2.new(0, 0.5)
     menu.Parent = screenGui
+    ui.menuFrame = menu
 
     local layout = Instance.new("UIListLayout")
     layout.Padding = UDim.new(0, 10)
     layout.SortOrder = Enum.SortOrder.LayoutOrder
     layout.Parent = menu
+    ui.menuLayout = layout
 
     ui.menu = {}
     for index, item in ipairs(MENU) do
-        local height = item.id == "play" and 62 or 50
-        local btn, label = button(menu, item.text, item.color or C.Panel, { dims = UDim2.new(1, 0, 0, height), textSize = item.id == "play" and 28 or 20 })
+        local btn, label = button(menu, item.text, item.color or C.Panel, { dims = UDim2.new(1, 0, 0, 50) })
         label.TextXAlignment = Enum.TextXAlignment.Left
         label.Position = UDim2.new(0, 16, 0, 0)
         btn.MouseButton1Click:Connect(function()
@@ -159,25 +178,40 @@ local function createMenu()
             end
         end)
         btn.LayoutOrder = index -- ordem fixa na lista (sem isso o UIListLayout pode embaralhar)
-        ui.menu[item.id] = { button = btn, label = label }
+        ui.menu[item.id] = { button = btn, label = label, isPlay = item.id == "play" }
     end
 end
 
 -- ==================== CARTÃO DO VEÍCULO (DIREITA) ====================
 
 local STAT_ROWS = {
-    { key = "speed", name = "Velocidade", max = GarageConfig.statMax.speed },
-    { key = "grip", name = "Tração", max = GarageConfig.statMax.grip },
-    { key = "suspension", name = "Estabilidade", max = GarageConfig.statMax.suspension },
-    { key = "fuel", name = "Tanque", max = GarageConfig.statMax.fuel, unit = " s" },
-    { key = "durability", name = "Resistência", max = 300 },
+    { key = "speed", name = "Velocidade" },
+    { key = "grip", name = "Tração" },
+    { key = "suspension", name = "Estabilidade" },
+    { key = "fuel", name = "Tanque", unit = " s" },
+    { key = "durability", name = "Resistência" },
 }
+
+-- Valor máximo de cada stat do veículo com tudo no máximo: as barras enchem no máximo
+local maxStatsCache = {}
+local function maxStats(vehicleId)
+    if not maxStatsCache[vehicleId] then
+        local levels = {}
+        for _, upgradeId in ipairs(UpgradesConfig.Order) do
+            levels[upgradeId] = UpgradesConfig.Upgrades[upgradeId].maxLevel
+        end
+        maxStatsCache[vehicleId] = VehicleStats.Calculate(vehicleId, levels)
+    end
+    return maxStatsCache[vehicleId]
+end
 
 local function createVehicleCard()
     local card = UIStyle.Panel(screenGui, "Jipe Off-Road", nil, {
-        dims = UDim2.new(0, 300, 0, 360), pos = UDim2.new(1, -18, 0.5, 0), anchor = Vector2.new(1, 0.5),
+        dims = UDim2.new(0, 300, 0, 372), pos = UDim2.new(1, -18, 0.5, 0), anchor = Vector2.new(1, 0.5),
     })
     ui.card = card
+    ui.cardScale = Instance.new("UIScale")
+    ui.cardScale.Parent = card
 
     local tag = Instance.new("Frame")
     tag.BackgroundColor3 = C.Purple
@@ -197,7 +231,7 @@ local function createVehicleCard()
         ui.statRows[row.key] = { value = value, set = setBar, row = row }
     end
 
-    ui.record = UIStyle.Label(card, { text = "Recorde: 0 m", size = 18, color = C.Gold, dims = UDim2.new(1, 0, 0, 22), pos = UDim2.new(0, 0, 1, -76) })
+    ui.record = UIStyle.Label(card, { text = "Recorde: 0 m", size = 18, color = C.Gold, dims = UDim2.new(1, 0, 0, 22), pos = UDim2.new(0, 0, 1, -80) })
     local equipped = button(card, "EQUIPADO", C.Gold, { dims = UDim2.new(1, -40, 0, 42), pos = UDim2.new(0.5, 0, 1, -14), anchor = Vector2.new(0.5, 1), textSize = 20 })
     equipped.AutoButtonColor = false
 end
@@ -212,9 +246,11 @@ local function refreshCard()
     ui.stageLabel.Text = vehicle.stageName or "Básico"
     ui.stageTag.BackgroundColor3 = STAGE_COLORS[vehicle.stage or 1]
 
+    local maxima = maxStats(vehicle.vehicleId)
     for key, entry in pairs(ui.statRows) do
         local amount = vehicle.stats[key] or 0
-        entry.set(amount / entry.row.max)
+        local maximum = maxima[key] or amount
+        entry.set(maximum > 0 and amount / maximum or 0)
         if entry.row.unit then
             entry.value.Text = math.floor(amount) .. entry.row.unit
         else
@@ -228,19 +264,30 @@ end
 
 local function createUpgradesPanel()
     local panel = UIStyle.Panel(screenGui, "Upgrades do Veículo", C.Gold, {
-        dims = UDim2.new(0, 440, 0, 500), pos = UDim2.new(0, 256, 0.5, -16), anchor = Vector2.new(0, 0.5),
+        dims = UDim2.new(0, 440, 0, 520), pos = UDim2.new(0, 256, 0.5, 0), anchor = Vector2.new(0, 0.5),
     })
     ui.upgradesPanel = panel
+    for _, child in ipairs(panel:GetChildren()) do
+        if child:IsA("TextLabel") then ui.upgradesHeader = child end
+        if child.Name == "Accent" then ui.upgradesAccent = child end
+    end
 
     -- Detalhe do upgrade selecionado
     ui.upgradeTitle = UIStyle.Label(panel, { text = "", size = 22, color = C.Gold, align = Enum.TextXAlignment.Left, dims = UDim2.new(1, -28, 0, 26), pos = UDim2.new(0, 14, 0, 44) })
-    ui.upgradeDescription = UIStyle.Label(panel, { text = "", size = 15, color = C.Muted, wrapped = true, align = Enum.TextXAlignment.Left, dims = UDim2.new(1, -28, 0, 40), pos = UDim2.new(0, 14, 0, 70) })
+    ui.upgradeDescription = UIStyle.Label(panel, { text = "", size = 15, color = C.Muted, wrapped = true, align = Enum.TextXAlignment.Left, dims = UDim2.new(1, -28, 0, 38), pos = UDim2.new(0, 14, 0, 70) })
+    ui.upgradeNext = UIStyle.Label(panel, { text = "", size = 16, color = C.Green, truncate = true, align = Enum.TextXAlignment.Left, dims = UDim2.new(1, -28, 0, 20), pos = UDim2.new(0, 14, 0, 108) })
 
-    local list = Instance.new("Frame")
+    -- Lista que rola (no PC as 8 linhas cabem; no celular as linhas são altas e a lista rola)
+    local list = Instance.new("ScrollingFrame")
     list.BackgroundTransparency = 1
-    list.Size = UDim2.new(1, -24, 1, -128)
-    list.Position = UDim2.new(0, 12, 0, 116)
+    list.BorderSizePixel = 0
+    list.ScrollBarThickness = 6
+    list.ScrollBarImageColor3 = C.PanelEdge
+    list.ScrollingDirection = Enum.ScrollingDirection.Y
+    list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    list.CanvasSize = UDim2.new()
     list.Parent = panel
+    ui.upgradeList = list
 
     local layout = Instance.new("UIListLayout")
     layout.Padding = UDim.new(0, 6)
@@ -255,7 +302,6 @@ local function createUpgradesPanel()
         row.AutoButtonColor = false
         row.Text = ""
         row.BackgroundColor3 = C.PanelLight
-        row.Size = UDim2.new(1, 0, 0, 42)
         row.LayoutOrder = index
         row.Parent = list
         UIStyle.Corner(row, 10)
@@ -263,19 +309,15 @@ local function createUpgradesPanel()
 
         local icon = Instance.new("Frame")
         icon.BackgroundColor3 = upgrade.color
-        icon.Size = UDim2.new(0, 32, 0, 32)
-        icon.Position = UDim2.new(0, 6, 0.5, -16)
         icon.Parent = row
         UIStyle.Corner(icon, 8)
-        UIStyle.Label(icon, { text = string.sub(upgrade.name, 1, 1), size = 22, dims = UDim2.new(1, 0, 1, 0) })
+        local iconLabel = UIStyle.Label(icon, { text = string.sub(upgrade.name, 1, 1), size = 22, dims = UDim2.new(1, 0, 1, 0) })
 
-        UIStyle.Label(row, { text = upgrade.name, size = 18, align = Enum.TextXAlignment.Left, dims = UDim2.new(0, 160, 0, 20), pos = UDim2.new(0, 50, 0, 3) })
-        local levelText = UIStyle.Label(row, { text = "", size = 13, color = C.Muted, align = Enum.TextXAlignment.Left, dims = UDim2.new(0, 120, 0, 16), pos = UDim2.new(0, 168, 0, 5) })
-        local _, setLevel = UIStyle.LevelBar(row, upgrade.maxLevel, { dims = UDim2.new(0, 200, 0, 9), pos = UDim2.new(0, 50, 0, 26) })
+        local nameLabel = UIStyle.Label(row, { text = upgrade.name, size = 18, align = Enum.TextXAlignment.Left })
+        local levelText = UIStyle.Label(row, { text = "", size = 13, color = C.Muted, align = Enum.TextXAlignment.Left })
+        local levelBar, setLevel = UIStyle.LevelBar(row, upgrade.maxLevel, {})
 
-        local buy, buyLabel = button(row, "", C.Green, { dims = UDim2.new(0, 110, 0, 32), pos = UDim2.new(1, -6, 0.5, 0), anchor = Vector2.new(1, 0.5), textSize = 17 })
-        buyLabel.Position = UDim2.new(0, 26, 0, 0)
-        buyLabel.Size = UDim2.new(1, -30, 1, 0)
+        local buy, buyLabel = button(row, "", C.Green, { anchor = Vector2.new(1, 0.5), textSize = 17 })
         local buyIcon = coinIcon(buy, 20, UDim2.new(0, 6, 0.5, -10))
 
         row.MouseButton1Click:Connect(function()
@@ -288,7 +330,10 @@ local function createUpgradesPanel()
             Remotes.UpgradeVehicle:FireServer(upgradeId)
         end)
 
-        ui.upgradeRows[upgradeId] = { row = row, levelText = levelText, setLevel = setLevel, buy = buy, buyLabel = buyLabel, buyIcon = buyIcon }
+        ui.upgradeRows[upgradeId] = {
+            row = row, icon = icon, iconLabel = iconLabel, nameLabel = nameLabel, levelText = levelText,
+            levelBar = levelBar, setLevel = setLevel, buy = buy, buyLabel = buyLabel, buyIcon = buyIcon,
+        }
     end
 end
 
@@ -317,9 +362,12 @@ local function refreshUpgrades()
 
     local selected = UpgradesConfig.Upgrades[state.selectedUpgrade]
     local level = VehicleStats.GetLevel(vehicle.levels, state.selectedUpgrade)
-    local nextText = level < selected.maxLevel and ("  ·  Nível " .. level .. " → " .. (level + 1)) or "  ·  Nível máximo"
-    ui.upgradeTitle.Text = selected.name .. nextText
+    local isMax = level >= selected.maxLevel
+    ui.upgradeTitle.Text = selected.name .. (isMax and "  ·  Nível máximo" or ("  ·  Nível " .. level .. " → " .. (level + 1)))
     ui.upgradeDescription.Text = selected.description
+    local nextLabel = not isMax and lookLabel(state.selectedUpgrade, level + 1)
+    ui.upgradeNext.Text = isMax and "Tudo comprado neste upgrade!" or (nextLabel and ("No jipe: " .. nextLabel) or "")
+    ui.upgradeNext.TextColor3 = isMax and C.Gold or C.Green
 end
 
 -- ==================== PERSONALIZAÇÃO ====================
@@ -341,6 +389,7 @@ local function createPaintPanel()
     layout.CellPadding = UDim2.new(0, 10, 0, 10)
     layout.SortOrder = Enum.SortOrder.LayoutOrder
     layout.Parent = grid
+    ui.paintGrid = layout
 
     ui.swatches = {}
     for index, entry in ipairs(CustomizationConfig.Colors) do
@@ -368,7 +417,7 @@ local function createPaintPanel()
             click()
             Remotes.SetVehicleColor:FireServer(entry.id)
         end)
-        ui.swatches[entry.id] = { swatch = swatch, price = price, entry = entry }
+        ui.swatches[entry.id] = { swatch = swatch, price = price, entry = entry, color = color }
     end
 end
 
@@ -387,7 +436,7 @@ local function refreshPaint()
             item.price.TextColor3 = C.Muted
         else
             item.price.Text = Utils.FormatNumber(item.entry.price) .. " moedas"
-            item.price.TextColor3 = C.Gold
+            item.price.TextColor3 = state.coins >= item.entry.price and C.Gold or C.Muted
         end
         UIStyle.SetSelected(item.swatch, colorId == vehicle.colorId)
     end
@@ -405,6 +454,7 @@ local function createEvolution()
     strip.Parent = screenGui
     UIStyle.Corner(strip, 14)
     UIStyle.Border(strip, 2, C.PanelEdge)
+    ui.evolution = strip
 
     UIStyle.Label(strip, { text = "EVOLUÇÃO DO JIPE", size = 14, color = C.Gold, dims = UDim2.new(1, 0, 0, 16), pos = UDim2.new(0, 0, 0, 4) })
 
@@ -442,6 +492,154 @@ local function refreshEvolution()
     end
 end
 
+-- ==================== LAYOUT (PC x CELULAR) ====================
+
+-- Linhas da lista de upgrades nos dois tamanhos
+local ROW_WIDE = { height = 42, icon = 32, name = 18, level = 13, barWidth = 200, barHeight = 9, buy = Vector2.new(110, 32), buyText = 17 }
+local ROW_COMPACT = { height = 64, icon = 46, name = 22, level = 16, barWidth = 110, barHeight = 12, buy = Vector2.new(124, 52), buyText = 22 }
+
+local function layoutRows(spec)
+    for _, entry in pairs(ui.upgradeRows) do
+        entry.row.Size = UDim2.new(1, -10, 0, spec.height)
+        entry.icon.Size = UDim2.new(0, spec.icon, 0, spec.icon)
+        entry.icon.Position = UDim2.new(0, 6, 0.5, -spec.icon / 2)
+        entry.iconLabel.TextSize = spec.icon * 0.65
+        local textX = spec.icon + 14
+        entry.nameLabel.TextSize = spec.name
+        entry.nameLabel.Size = UDim2.new(0, 150, 0, spec.name + 2)
+        entry.nameLabel.Position = UDim2.new(0, textX, 0, spec.height * 0.08)
+        entry.levelText.TextSize = spec.level
+        entry.levelText.Size = UDim2.new(0, 110, 0, spec.level + 2)
+        if state.compact then
+            -- No celular o nível fica embaixo do nome, ao lado da barra
+            entry.levelText.Position = UDim2.new(0, textX + spec.barWidth + 8, 1, -(spec.barHeight + spec.level + 8))
+        else
+            entry.levelText.Position = UDim2.new(0, 168, 0, 5)
+        end
+        entry.levelBar.Size = UDim2.new(0, spec.barWidth, 0, spec.barHeight)
+        entry.levelBar.Position = UDim2.new(0, textX, 1, -(spec.barHeight + 8))
+        entry.buy.Size = UDim2.fromOffset(spec.buy.X, spec.buy.Y)
+        entry.buy.Position = UDim2.new(1, -6, 0.5, 0)
+        entry.buyLabel.TextSize = spec.buyText
+        entry.buyLabel.Position = UDim2.new(0, 26, 0, 0)
+        entry.buyLabel.Size = UDim2.new(1, -30, 1, 0)
+    end
+end
+
+-- Onde o carro aparece: no meio do espaço livre entre o que está aberto à esquerda e à direita
+local function updateFocus()
+    local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize
+    if not viewport or viewport.X <= 1 or not screenGui.Enabled then return end
+    local left = ui.menuFrame.AbsolutePosition.X + ui.menuFrame.AbsoluteSize.X
+    for _, panel in ipairs({ ui.upgradesPanel, ui.paintPanel }) do
+        if panel.Visible then
+            left = math.max(left, panel.AbsolutePosition.X + panel.AbsoluteSize.X)
+        end
+    end
+    local right = viewport.X
+    if ui.card.Visible then
+        right = ui.card.AbsolutePosition.X
+    end
+    local free = math.max(right - left, 1)
+    local center = (left + right) / 2 / viewport.X
+    -- O carro ocupa ~60% da largura da tela; se o espaço livre é menor, o campo de visão abre
+    local zoom = math.clamp(0.6 / (free / viewport.X), 1, 1.5)
+    GarageView.SetFocus(center, zoom)
+end
+
+function applyLayout()
+    local camera = workspace.CurrentCamera
+    if not camera or not screenGui then return end
+    local viewport = camera.ViewportSize
+    if viewport.X <= 1 or viewport.Y <= 1 then return end
+    local height = viewport.Y - GuiService:GetGuiInset().Y
+    local compact = height < COMPACT_MAX_HEIGHT
+    state.compact = compact
+
+    local panelOpen = state.tab == "upgrades" or state.tab == "paint"
+    if compact then
+        uiScale.Scale = math.clamp(height / COMPACT_REFERENCE_HEIGHT, 0.6, 1)
+        ui.logo.Visible = false
+        ui.evolution.Visible = false
+        ui.coinsFrame.Size = UDim2.new(0, 180, 0, 42)
+        ui.coinsFrame.Position = UDim2.new(0.5, 0, 0, 6)
+        ui.toast.Position = UDim2.new(0.5, 0, 0, 52)
+
+        ui.menuFrame.Size = UDim2.new(0, 180, 0, 62 + 4 * 54 + 4 * 6)
+        ui.menuFrame.Position = UDim2.new(0, 10, 0.5, 24)
+        ui.menuFrame.AnchorPoint = Vector2.new(0, 0.5)
+        ui.menuLayout.Padding = UDim.new(0, 6)
+        for _, item in pairs(ui.menu) do
+            item.button.Size = UDim2.new(1, 0, 0, item.isPlay and 62 or 54)
+            item.label.TextSize = item.isPlay and 28 or 22
+        end
+
+        -- Painel ocupa a faixa do meio, do topo ao rodapé; o carro fica à direita
+        ui.upgradesPanel.Size = UDim2.new(0, 420, 1, -60)
+        ui.upgradesPanel.Position = UDim2.new(0, 200, 0, 52)
+        ui.upgradesPanel.AnchorPoint = Vector2.new(0, 0)
+        ui.upgradesHeader.Visible = false
+        if ui.upgradesAccent then ui.upgradesAccent.Visible = false end
+        ui.upgradeTitle.Position = UDim2.new(0, 14, 0, 8)
+        ui.upgradeDescription.Visible = false
+        ui.upgradeNext.Position = UDim2.new(0, 14, 0, 36)
+        ui.upgradeList.Position = UDim2.new(0, 10, 0, 62)
+        ui.upgradeList.Size = UDim2.new(1, -16, 1, -70)
+        layoutRows(ROW_COMPACT)
+
+        ui.paintPanel.Size = UDim2.new(0, 420, 0, 272)
+        ui.paintPanel.Position = UDim2.new(0, 200, 0, 52)
+        ui.paintPanel.AnchorPoint = Vector2.new(0, 0)
+        ui.paintGrid.CellSize = UDim2.new(0, 124, 0, 102)
+
+        -- Cartão só na aba Garagem (com painel aberto ele tiraria o espaço do carro)
+        ui.card.Visible = not panelOpen
+        ui.card.Position = UDim2.new(1, -10, 0, 52)
+        ui.card.AnchorPoint = Vector2.new(1, 0)
+        ui.cardScale.Scale = 0.92
+    else
+        uiScale.Scale = math.clamp(math.min(viewport.X / WIDE_REFERENCE.X, height / WIDE_REFERENCE.Y), 0.6, 1)
+        ui.logo.Visible = true
+        ui.evolution.Visible = true
+        ui.coinsFrame.Size = UDim2.new(0, 200, 0, 46)
+        ui.coinsFrame.Position = UDim2.new(0.5, 0, 0, 12)
+        ui.toast.Position = UDim2.new(0.5, 0, 0, 66)
+
+        ui.menuFrame.Size = UDim2.new(0, 220, 0, 62 + 4 * 50 + 4 * 10)
+        ui.menuFrame.Position = UDim2.new(0, 18, 0.5, 0)
+        ui.menuFrame.AnchorPoint = Vector2.new(0, 0.5)
+        ui.menuLayout.Padding = UDim.new(0, 10)
+        for _, item in pairs(ui.menu) do
+            item.button.Size = UDim2.new(1, 0, 0, item.isPlay and 62 or 50)
+            item.label.TextSize = item.isPlay and 28 or 20
+        end
+
+        ui.upgradesPanel.Size = UDim2.new(0, 440, 0, 520)
+        ui.upgradesPanel.Position = UDim2.new(0, 256, 0.5, 0)
+        ui.upgradesPanel.AnchorPoint = Vector2.new(0, 0.5)
+        ui.upgradesHeader.Visible = true
+        if ui.upgradesAccent then ui.upgradesAccent.Visible = true end
+        ui.upgradeTitle.Position = UDim2.new(0, 14, 0, 44)
+        ui.upgradeDescription.Visible = true
+        ui.upgradeNext.Position = UDim2.new(0, 14, 0, 108)
+        ui.upgradeList.Position = UDim2.new(0, 12, 0, 132)
+        ui.upgradeList.Size = UDim2.new(1, -18, 1, -140)
+        layoutRows(ROW_WIDE)
+
+        ui.paintPanel.Size = UDim2.new(0, 440, 0, 300)
+        ui.paintPanel.Position = UDim2.new(0, 256, 0.5, 0)
+        ui.paintPanel.AnchorPoint = Vector2.new(0, 0.5)
+        ui.paintGrid.CellSize = UDim2.new(0, 128, 0, 108)
+
+        ui.card.Visible = true
+        ui.card.Position = UDim2.new(1, -18, 0.5, 0)
+        ui.card.AnchorPoint = Vector2.new(1, 0.5)
+        ui.cardScale.Scale = 1
+    end
+    -- Posições absolutas só ficam certas no próximo quadro
+    task.defer(updateFocus)
+end
+
 -- ==================== ATUALIZAÇÃO GERAL ====================
 
 function refreshAll()
@@ -462,18 +660,44 @@ local function showGarage(visible)
     screenGui.Enabled = visible
     if visible then
         GarageView.Show()
+        applyLayout()
     else
         GarageView.Hide()
     end
+end
+
+-- Algum upgrade subiu de nível em relação ao estado anterior? Devolve o id (ou nil)
+local function upgradedId(old, new)
+    if not old or not new or old.vehicleId ~= new.vehicleId then return nil end
+    for _, upgradeId in ipairs(UpgradesConfig.Order) do
+        if VehicleStats.GetLevel(new.levels, upgradeId) > VehicleStats.GetLevel(old.levels, upgradeId) then
+            return upgradeId
+        end
+    end
+    return nil
 end
 
 -- ==================== EVENTOS DO SERVIDOR ====================
 
 local function connectServerEvents()
     Remotes.VehicleUpdated.OnClientEvent:Connect(function(vehicle)
+        local bought = upgradedId(state.vehicle, vehicle)
+        local oldStage = state.vehicle and state.vehicle.stage or nil
         state.vehicle = vehicle
         GarageView.SetVehicle(vehicle)
         refreshAll()
+        if bought then
+            -- Comemoração: o jipe novo pula no elevador, brilha e toca o som; a mensagem diz o que mudou
+            GarageView.Celebrate()
+            local level = VehicleStats.GetLevel(vehicle.levels, bought)
+            local label = lookLabel(bought, level)
+            local name = UpgradesConfig.Upgrades[bought].name
+            if oldStage and vehicle.stage and vehicle.stage > oldStage then
+                toast("Novo estágio: " .. tostring(vehicle.stageName) .. "! " .. (JeepLookConfig.StageLabels[vehicle.stage] or ""), C.Gold)
+            else
+                toast(name .. " nível " .. level .. (label and (": " .. label) or "") .. "!", C.Gold)
+            end
+        end
     end)
 
     Remotes.DataUpdated.OnClientEvent:Connect(function(key, value)
@@ -511,9 +735,9 @@ screenGui.Name = "GarageUI"
 screenGui.ResetOnSpawn = false
 screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 screenGui.Parent = playerGui
--- Layout em pixels pensado para ~1040x700 (menu + painel + cartão lado a lado):
--- em celular a tela inteira encolhe junto, sem nada cair para fora ou se sobrepor
-UIStyle.AutoScale(screenGui, 1040, 700)
+uiScale = Instance.new("UIScale")
+uiScale.Name = "LayoutScale"
+uiScale.Parent = screenGui
 
 clickSound = Instance.new("Sound")
 clickSound.SoundId = SOUND_CLICK
@@ -537,9 +761,33 @@ RunUI.Create({
     end,
 })
 
+-- Refaz o layout quando a tela muda de tamanho (girar o celular, redimensionar a janela)
+local cameraConnection = nil
+local function watchCamera()
+    if cameraConnection then cameraConnection:Disconnect() end
+    local camera = workspace.CurrentCamera
+    if camera then
+        cameraConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(applyLayout)
+    end
+    applyLayout()
+end
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watchCamera)
+
 connectServerEvents()
 refreshAll()
 showGarage(true)
+watchCamera()
+
+-- O enquadramento usa as posições reais dos painéis, que o Roblox só calcula depois de
+-- desenhar; reconfere algumas vezes por segundo enquanto a garagem está aberta
+task.spawn(function()
+    while true do
+        task.wait(0.2)
+        if screenGui.Enabled then
+            updateFocus()
+        end
+    end
+end)
 
 -- Espera o servidor carregar os dados do jogador
 task.spawn(function()
