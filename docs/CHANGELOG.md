@@ -1,4 +1,4 @@
-# Changelog — Dirija por Tudo e Pegue Animais
+# Changelog — Dirija por Tudo e Capture Monstros
 
 Todas as mudanças notáveis do projeto serão documentadas aqui.
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/).
@@ -6,6 +6,34 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/).
 ---
 
 ## [Não lançado]
+
+### 2026-12-18 — branch `base_jogador`
+#### Adicionado
+- Captura a pé com o Lançador de Bolhas (descer do jipe, luneta, mira assistida, tela de captura com sorteio)
+- 8 monstros ferozes originais da Floresta (malhas por receita, rosnado, respiração, fuga), variantes e tamanhos
+- Renda por segundo dos monstros, $ em nota verde, renda com o jogo fechado (25%, até 2 h)
+- 6 bases por servidor em fila, funil até a largada, cercadinho, placa nome + $/s, placa de ranking no funil
+- Loja na tela (upgrades e cores) com a câmera no jipe estacionado
+- Galões de combustível na estrada ("Próximo galão X m") e bandeiras de recorde ("PASSOU O FULANO!")
+- Controles do celular: pedais ACELERAR/RÉ, arrastar para virar, DESCER
+
+#### Alterado
+- Nome: Dirija por Tudo e Capture Monstros; textos "bicho" → "monstro"
+- Sem moedas na estrada; economia reequilibrada (preços 2,3×/3,2× por nível, sorte até 2,5, repetidos 10%)
+- Tanque base 30 → 45 s e +15% por nível; serverSize do place 50 → 6
+- Vaga do jipe virada para a largada
+
+#### Removido
+- Garagem (prédio, elevador, estações, câmera) e ranking na tela
+- Manobras, combo e rampas (testados e rejeitados pelo dono)
+
+#### Corrigido
+- Jipe afundava ao voltar a sentar (o prompt Entrar sobe o personagem antes)
+- Mãos do boneco não seguravam o lançador (alvos do IK)
+- Câmera interna abaixo do painel com suspensão alta
+- Luneta com HUD por cima e olhando para o chão; aviso de lama a pé
+- HUD do celular atrás da barra do Roblox e do entalhe do iPhone
+
 
 QA da garagem (matriz completa em `docs/QA-garagem.md`, fotos em `docs/referencias-visuais/garagem-qa/`).
 

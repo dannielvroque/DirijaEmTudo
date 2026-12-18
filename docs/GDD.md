@@ -1,19 +1,48 @@
-# Dirija por Tudo e Pegue Animais — Game Design Document
+# Dirija por Tudo e Capture Monstros — Game Design Document
 
 > Documento vivo. Tudo que foi decidido com o dono do projeto fica aqui.
 > Referências visuais: [`docs/referencias-visuais/`](referencias-visuais/README.md).
 > Última atualização: 2026-12-18.
 
+## Onde estamos (2026-12-18, fim do dia)
+
+Branch de trabalho: **`base_jogador`** (no GitHub). Histórico: `mvp-garagem-mapa-aberto-floresta` → `reconhecimento` → `base_jogador`.
+
+**Pronto:**
+- Jipe com 8 upgrades visíveis (5 estágios), física refeita, câmera interna, controles próprios no celular
+  (pedais e arrastar para virar).
+- Mapa aberto da Floresta (estrada curva, rio, ponte, paredões), **galões de combustível** e **bandeiras de
+  recorde** (a sua e as dos outros, "PASSOU O FULANO!").
+- **6 bases** em fila viradas para o funil até a largada (servidor de 6, serverSize ajustado), cercadinho com
+  os monstros no tamanho sorteado, jipe estacionado virado para a largada, placa nome + $/s, **placa de ranking**
+  no funil. Garagem removida; upgrades e cores pelo botão **Loja**.
+- **Captura a pé** com o Lançador de Bolhas (duas mãos, luneta, mira assistida no celular) e tela de captura.
+- **8 monstros ferozes** da Floresta (Espinhoto, Cogumelo Tóxico, Corujão Sombrio, Rochamusgo, Javacacto,
+  Raposa-Lume, Lobo Cristal, Titã da Floresta), com raridade, variante, tamanho, rosnado e fuga.
+- Economia: renda por segundo dos monstros (sem moedas na estrada), $ em nota verde, renda offline 25% até 2 h,
+  preços reequilibrados (jipe inteiro ~$1,3 milhão).
+
+**Rejeitado pelo dono:** manobras, combo e rampas (o jipe flutuando no ar); ranking na tela.
+
+**Pendente com o dono:**
+- Game Settings › Security › **Allow Mesh / Image APIs** (sem isso os monstros aparecem como as bolinhas antigas).
+- Publicar o `DirijaEmTudo.rbxl` atualizado (File › Publish to Roblox) e testar no celular de verdade.
+- Aprovar os monstros ferozes; decidir se troca o nome na página do Roblox (dá para fazer pelo Open Cloud).
+
+**Próximas fases (ordem recomendada):** equipamentos de captura no jipe (canhão de bolha, lança-rede, laço,
+estribos…) → Índice dos monstros → missões e recomeço rápido → loja com Robux (nunca sorte) → Nova Viagem →
+próximo bioma com monstros novos. Pequenos: som do tiro e do estouro, galão um pouco mais fácil de pegar.
+
 ## Visão geral
 
 | | |
 |---|---|
-| **Nome** | Dirija por Tudo e Pegue Animais (antes: "Dirija em Tudo: Road Trip Simulator") |
+| **Nome** | Dirija por Tudo e Capture Monstros (antes: "Pegue Animais" e "Dirija em Tudo: Road Trip Simulator") |
 | **Plataforma** | Roblox (PC, celular, tablet, console) |
 | **Engine** | Roblox Studio + Rojo (código em `src/`) |
 | **Gênero** | Simulator + progressão + exploração (elementos de tycoon) |
 | **Estilo visual** | Roblox 3D, low-poly/blocado, cores vivas, cartunesco |
-| **Interação social** | Nenhuma: sem chat, sem voz, carros não colidem entre si |
+| **Interação social** | Sem interação direta (sem chat, voz, troca ou roubo); exibição passiva: 6 bases lado a lado e placa de ranking |
 
 O jogador começa com um **jipe** simples numa **garagem** e dirige por uma **estrada reta** que atravessa
 biomas cada vez mais difíceis. Cada região tem obstáculos e condições que pedem melhorias específicas.
