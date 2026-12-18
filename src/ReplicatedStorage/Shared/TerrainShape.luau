@@ -7,6 +7,8 @@
     - Estrada: plana na lateral, na altura da rota (TrackLayout.Elevation)
     - Corredor aberto: campo com ondulação suave (subidas leves), até CorridorHalf(d) de cada lado
     - Limite: paredões íngremes que o jipe não sobe, depois colinas e montanhas até o horizonte
+    - Atrás da largada (d < 0): pátio plano com o funil e as 5 bases (BasesConfig); o paredão fica
+      logo atrás do fundo das bases
     Altura devolvida = nível do terreno em relação ao chão da largada (a superfície fica ~2 acima, igual
     ao TrackSurfaceY). Rios e lamas são recortados à parte, no WorldBuilder.
 ]]
@@ -14,6 +16,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BiomesConfig = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("BiomesConfig"))
+local BasesConfig = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("BasesConfig"))
 local TrackLayout = require(script.Parent:WaitForChild("TrackLayout"))
 
 local TerrainShape = {}
@@ -39,7 +42,8 @@ local function getConfig()
         wallWidth = corridor.wallWidth or 16,
         wallHeight = corridor.wallHeight or 34,
         roll = corridor.roll or 2.5,
-        minD = -TrackLayout.BACK_LENGTH,
+        minD = BasesConfig.RowBack() - 6,           -- paredão logo atrás do fundo das bases
+        plazaHalf = BasesConfig.RowHalf() + 16,      -- pátio das bases: largo o bastante para a fila
         maxD = TrackLayout.GetLength() + 40,
         seed = TrackLayout.SEED % 997 + 0.123,
     }
@@ -49,7 +53,12 @@ end
 -- Meia largura do corredor andável numa distância (varia um pouco ao longo da pista)
 function TerrainShape.CorridorHalf(distance)
     local c = getConfig()
-    return c.half + c.halfVariation * math.noise(distance / 150, c.seed + 0.61)
+    local half = c.half + c.halfVariation * math.noise(distance / 150, c.seed + 0.61)
+    if distance < 0 then
+        -- Pátio das bases: abre até a largura da fila (e volta ao corredor normal na largada)
+        half = math.max(half, c.plazaHalf * TerrainShape.Smooth(-distance / 40))
+    end
+    return half
 end
 
 -- Quanto um ponto está fora do corredor (0 = dentro)
@@ -67,8 +76,9 @@ function TerrainShape.HeightAt(distance, lateral, x, z)
     local road = TrackLayout.Elevation(math.clamp(distance, c.minD, c.maxD))
     local al = math.abs(lateral)
     local roll = 0
-    if al > TerrainShape.ROAD_FLAT then
-        local k = smooth((al - TerrainShape.ROAD_FLAT) / 14)
+    if al > TerrainShape.ROAD_FLAT and distance > 0 then
+        -- Atrás da largada o pátio é plano; a ondulação do campo começa aos poucos depois dela
+        local k = smooth((al - TerrainShape.ROAD_FLAT) / 14) * smooth(distance / 30)
         roll = k * (c.roll * math.noise(x / 46, z / 46, seed + 0.11) + c.roll * 0.45 * math.noise(x / 19, z / 19, seed + 0.29))
     end
     local e = TerrainShape.OutsideDistance(distance, lateral)

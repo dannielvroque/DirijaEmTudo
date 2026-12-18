@@ -13,7 +13,7 @@
       inclinação (frente/lado) e o sobe-e-desce da suspensão são suavizados, para não enjoar.
     - Esconde a cabeça, o rosto e os acessórios do próprio boneco só para este jogador.
     - Stop devolve tudo como estava (CameraType Custom, FOV, cabeça visível), para a câmera
-      da garagem (GarageView, "GarageCamera") assumir sem briga.
+      da Loja (ShopCamera) ou a padrão assumir sem briga.
 ]]
 
 local Players = game:GetService("Players")
@@ -242,7 +242,7 @@ function CarCamera.Start()
     end)
 end
 
--- Fim da corrida (resultado ou garagem): devolve a câmera padrão
+-- Fim da corrida (resultado ou volta à base): devolve a câmera padrão
 function CarCamera.Stop()
     local s = session
     session = nil

@@ -55,7 +55,7 @@ local function getOrCreateFunction(name)
     return getOrCreate(name, "RemoteFunction")
 end
 
--- ==================== GARAGEM ====================
+-- ==================== LOJA DO JIPE (antes: garagem) ====================
 
 -- Cliente → Servidor: melhorar o veículo equipado
 -- Args: upgradeId (string: "motor", "pneus", "suspensao", "tanque")
@@ -145,6 +145,13 @@ Remotes.GetPlayerData = getOrCreateFunction("GetPlayerData")
 -- Servidor → Cliente: dados do jogador mudaram
 -- Args: dataKey (string), newValue (any)
 Remotes.DataUpdated = getOrCreateEvent("DataUpdated")
+
+-- ==================== BASE ====================
+-- (Base, jipe estacionado, placa e bichos expostos vão pelos atributos de Workspace.Bases.Base_N,
+-- escritos só pelo servidor; ver BaseManager e BaseView.)
+
+-- Cliente → Servidor: coletar a renda do tempo fora (o valor é do servidor; só credita uma vez)
+Remotes.ClaimOfflineIncome = getOrCreateEvent("ClaimOfflineIncome")
 
 -- ==================== DAILY ====================
 

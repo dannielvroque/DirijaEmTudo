@@ -15,6 +15,11 @@
       O DataStore não é tocado a cada pagamento: grava no salvamento automático e no fim da viagem.
 
     Até AnimalsConfig.Hunt.maxActive bichos por jogador; só existe bicho perto do jogador.
+
+    Renda com o jogo fechado (dono, 2026-12-18): ao voltar, o jogador recebe a renda do tempo fora,
+    até BasesConfig.Offline.maxSeconds a BasesConfig.Offline.rate, contada pelo os.time salvo na
+    saída (DataManager). Relógio voltando = zero. Fica pendente até o "Coletar" (ou entra sozinha
+    na saída, para nunca se perder).
 ]]
 
 local Players = game:GetService("Players")
@@ -25,6 +30,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = ReplicatedStorage:WaitForChild("Config")
 local AnimalsConfig = require(Config:WaitForChild("AnimalsConfig"))
+local BasesConfig = require(Config:WaitForChild("BasesConfig"))
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -45,6 +51,8 @@ local incomeCache = {}             -- userId -> renda por segundo (sem multiplic
 local incomeCarry = {}             -- userId -> fração de dinheiro que sobrou do último pagamento
 local surfaceY = 0
 local spots = nil                  -- lugares dos bichos com a posição no mundo
+local incomeListeners = {}         -- callback(player) quando a renda muda (placa e cercado da base)
+local pendingOffline = {}          -- userId -> { amount, seconds } da renda com o jogo fechado
 
 local function now()
     return Workspace:GetServerTimeNow()
@@ -108,6 +116,14 @@ end
 local function sendIncome(player)
     local income = (incomeCache[player.UserId] or 0) * DataManager.MoneyMultiplier(player)
     Remotes.DataUpdated:FireClient(player, "income", income)
+    for _, callback in ipairs(incomeListeners) do
+        task.spawn(callback, player)
+    end
+end
+
+-- callback(player) quando a renda do jogador muda
+function AnimalManager.OnIncomeChanged(callback)
+    table.insert(incomeListeners, callback)
 end
 
 -- Recalcula a renda do álbum salvo (quando entra ou captura um bicho)
@@ -443,12 +459,50 @@ function AnimalManager.RunCaptures(player)
     return hunt and #hunt.captures or 0
 end
 
+-- ==================== RENDA COM O JOGO FECHADO ====================
+
+-- Calcula a renda do tempo fora a partir do horário salvo na última saída. Só o servidor conta:
+-- tempo negativo (relógio voltou) não rende; acima do teto, para no teto.
+function AnimalManager.ComputeOffline(player, lastSeen)
+    pendingOffline[player.UserId] = nil
+    local offline = BasesConfig.Offline
+    if type(lastSeen) ~= "number" or lastSeen <= 0 then return nil end
+    local seconds = os.time() - lastSeen
+    if seconds < offline.minSeconds then return nil end -- inclui relógio voltando (negativo)
+    seconds = math.min(seconds, offline.maxSeconds)
+    local perSecond = (incomeCache[player.UserId] or 0) * DataManager.MoneyMultiplier(player)
+    local amount = math.floor(perSecond * seconds * offline.rate)
+    if amount <= 0 then return nil end
+    pendingOffline[player.UserId] = { amount = amount, seconds = seconds }
+    return pendingOffline[player.UserId]
+end
+
+-- Renda do tempo fora ainda não coletada (para a tela "Enquanto você estava fora")
+function AnimalManager.GetPendingOffline(player)
+    return pendingOffline[player.UserId]
+end
+
+-- Botão Coletar: credita uma vez só. Devolve o valor creditado
+function AnimalManager.ClaimOffline(player)
+    local pending = pendingOffline[player.UserId]
+    pendingOffline[player.UserId] = nil
+    if not pending then return 0 end
+    local credited = DataManager.AddIncome(player, pending.amount)
+    local data = DataManager.GetData(player)
+    if data then
+        Remotes.DataUpdated:FireClient(player, "coins", data.coins)
+    end
+    return credited
+end
+
 function AnimalManager.OnPlayerAdded(player)
     incomeCarry[player.UserId] = 0
     AnimalManager.RefreshIncome(player)
 end
 
 function AnimalManager.OnPlayerRemoving(player)
+    -- Quem saiu sem coletar não perde a renda do tempo fora: entra antes de salvar
+    AnimalManager.ClaimOffline(player)
     AnimalManager.EndRun(player)
     incomeCache[player.UserId] = nil
     incomeCarry[player.UserId] = nil

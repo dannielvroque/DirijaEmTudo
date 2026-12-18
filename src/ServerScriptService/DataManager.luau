@@ -84,6 +84,8 @@ local DEFAULT_DATA = {
 
     -- Timestamp
     lastSave = 0,
+    -- os.time() da última saída do jogo (renda com o jogo fechado; ver AnimalManager.ComputeOffline)
+    lastLogout = 0,
 }
 
 -- Cache de dados em memória (por jogador)
@@ -347,8 +349,27 @@ end
 
 -- ==================== CICLO DE VIDA ====================
 
+-- Horário da última vez que o jogador esteve no jogo (saída salva; se o servidor caiu sem salvar a
+-- saída, o último salvamento automático). Zera a saída para a mesma conta não render duas vezes.
+function DataManager.TakeLastSeen(player)
+    local data = playerCache[player.UserId]
+    if not data then return nil end
+    local lastSeen = (data.lastLogout or 0) > 0 and data.lastLogout or data.lastSave
+    data.lastLogout = 0
+    return lastSeen
+end
+
+-- Marca a saída (antes do último salvamento)
+function DataManager.MarkLogout(player)
+    local data = playerCache[player.UserId]
+    if data then
+        data.lastLogout = os.time()
+    end
+end
+
 -- Limpar cache ao sair
 function DataManager.OnPlayerLeaving(player)
+    DataManager.MarkLogout(player)
     DataManager.SavePlayerData(player)
     playerCache[player.UserId] = nil
     saveAllowed[player.UserId] = nil

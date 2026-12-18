@@ -5,7 +5,6 @@
     "$ignoreUnknownInstances": true,
     "Workspace": {
       "$className": "Workspace",
-      "$path": "src/Workspace",
       "$ignoreUnknownInstances": true,
       "$properties": {
         "ExpandedTerrain": "Enabled",
@@ -56,6 +55,13 @@
       "$properties": {
         "LoadDefaultChat": false,
         "BubbleChatEnabled": false
+      }
+    },
+    "Players": {
+      "$className": "Players",
+      "$ignoreUnknownInstances": true,
+      "$properties": {
+        "CharacterAutoLoads": false
       }
     },
     "StarterGui": {
