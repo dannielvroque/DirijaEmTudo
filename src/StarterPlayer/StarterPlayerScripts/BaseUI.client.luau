@@ -10,7 +10,7 @@
     - Esquerda: botões LOJA e DIÁRIA
     - Direita, embaixo: DIRIGIR (no celular, acima do botão de pular); também dá para andar até o
       jipe e usar o prompt "Dirigir"
-    - Canto superior direito: ranking do servidor por renda $/s (as 5 bases)
+    - Ranking do servidor por renda $/s: só na placa do funil (WorldBuilder), sem painel na tela
     - Ao voltar depois de um tempo fora: "Enquanto você estava fora: +$X" com COLETAR
 
     Loja: painel com os upgrades do jipe (UpgradesConfig) e as cores (CustomizationConfig). A câmera
@@ -207,23 +207,7 @@ local function createBaseButtons()
 end
 
 -- ==================== RANKING DO SERVIDOR ====================
--- As 5 bases por renda $/s (exibição passiva: só nome e renda, sem interação)
-
-local RANK_ROWS = BasesConfig.Count
-
-local function createRanking()
-    local panel = UIStyle.Panel(screenGui, nil, nil, { dims = UDim2.new(0, 210, 0, 34 + RANK_ROWS * 24), transparency = 0.2 })
-    ui.ranking = panel
-    panel.Name = "Ranking"
-    UIStyle.Label(panel, { text = "RANKING  $/s", size = 16, color = C.Gold, dims = UDim2.new(1, 0, 0, 22), pos = UDim2.new(0, 0, 0, 6) })
-    ui.rankRows = {}
-    for i = 1, RANK_ROWS do
-        local y = 30 + (i - 1) * 24
-        local name = UIStyle.Label(panel, { text = "", size = 15, align = Enum.TextXAlignment.Left, truncate = true, dims = UDim2.new(0.6, -10, 0, 22), pos = UDim2.new(0, 10, 0, y) })
-        local value = UIStyle.Label(panel, { text = "", size = 15, color = C.Money, align = Enum.TextXAlignment.Right, dims = UDim2.new(0.4, -10, 0, 22), pos = UDim2.new(0.6, 0, 0, y) })
-        ui.rankRows[i] = { name = name, value = value }
-    end
-end
+-- Só na placa do funil (o dono não quis ranking na tela). Exibição passiva: nome e renda $/s.
 
 local function refreshRanking()
     local root = Workspace:FindFirstChild("Bases")
@@ -238,14 +222,6 @@ local function refreshRanking()
         if a.income ~= b.income then return a.income > b.income end
         return a.name < b.name
     end)
-    -- Só as linhas usadas (com 1 jogador o painel é pequeno e não encosta no DIRIGIR)
-    ui.ranking.Size = UDim2.new(0, 210, 0, 34 + math.max(#entries, 1) * 24)
-    for i, row in ipairs(ui.rankRows) do
-        local entry = entries[i]
-        row.name.Text = entry and (i .. ". " .. entry.name) or ""
-        row.name.TextColor3 = (entry and entry.me) and C.Gold or C.Text
-        row.value.Text = entry and Utils.FormatIncome(entry.income) or ""
-    end
     -- Placa de ranking no funil (WorldBuilder monta, aqui só escreve)
     local track = Workspace:FindFirstChild("Track")
     local board = track and track:FindFirstChild("RankingBoard", true)
@@ -632,15 +608,11 @@ function applyLayout()
     ui.dailyButton.Visible = not shop
     ui.driveButton.Visible = not shop
     ui.driveHint.Visible = not shop and not touch
-    ui.ranking.Visible = not shop
     local leftX = compact and 10 or 18
     ui.shopButton.Position = UDim2.new(0, leftX, 0.5, -70)
     ui.shopButton.AnchorPoint = Vector2.new(0, 0.5)
     ui.dailyButton.Position = UDim2.new(0, leftX, 0.5, 4)
     ui.dailyButton.AnchorPoint = Vector2.new(0, 0)
-    -- Ranking: canto superior direito (abaixo da barra do Roblox)
-    ui.ranking.AnchorPoint = Vector2.new(1, 0)
-    ui.ranking.Position = UDim2.new(1, -10, 0, compact and 6 or 12)
     if touch then
         -- Celular: DIRIGIR à direita, acima do botão de pular do Roblox (canto inferior direito)
         ui.driveButton.AnchorPoint = Vector2.new(1, 1)
@@ -781,7 +753,6 @@ clickSound.Parent = screenGui
 
 createTop()
 createBaseButtons()
-createRanking()
 createShopPanel()
 createEvolution()
 createOfflinePanel()
