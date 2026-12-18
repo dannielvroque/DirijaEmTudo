@@ -281,7 +281,8 @@ local function buildCar(player, state)
     end
 
     -- Só agora leva o carro para a largada (as peças acima foram montadas com o chão em y = 0)
-    car:PivotTo(CFrame.new(TrackLayout.ToWorld(0, 0) + Vector3.new(0, surfaceY + info.groundOffset + RUN.dropHeight, 0)))
+    -- Virado no rumo da estrada (a frente do jipe é o +Z do chassi, como o +Z do referencial da pista)
+    car:PivotTo(TrackLayout.FlatFrame(0) + Vector3.new(0, surfaceY + info.groundOffset + RUN.dropHeight, 0))
 
     addStability(chassis, state.stats.suspension)
 
@@ -318,8 +319,7 @@ end
 -- O carro está em cima de uma poça de lama?
 local function inMud(position)
     local layout = TrackLayout.Generate()
-    local distance = position.Z - TrackLayout.START.Z
-    local x = position.X - TrackLayout.START.X
+    local distance, x = TrackLayout.Project(position) -- vale para as lamas da estrada e do campo
     for _, obstacle in ipairs(layout.obstacles) do
         if obstacle.type == "mud"
             and math.abs(distance - obstacle.distance) <= obstacle.length / 2
@@ -338,8 +338,7 @@ end
 -- Pega moedas perto do carro (cada moeda só uma vez por corrida)
 local function collectCoins(run, position)
     local layout = TrackLayout.Generate()
-    local distance = position.Z - TrackLayout.START.Z
-    local x = position.X - TrackLayout.START.X
+    local distance, x = TrackLayout.Project(position) -- moedas da estrada e do campo (x = lateral)
     for _, coin in ipairs(layout.coins) do
         if not run.collected[coin.id] and math.abs(coin.distance - distance) <= RUN.coinRadius then
             if math.abs(coin.x - x) <= RUN.coinRadius then
@@ -514,21 +513,30 @@ local function tickRun(run, dt)
         end
     end
 
-    -- Distância só cresce na velocidade que o carro consegue andar (teleporte não conta)
-    local progress = position.Z - TrackLayout.START.Z
+    -- Distância = maior avanço ao longo da estrada (voltar não soma). Só cresce na velocidade que o
+    -- carro consegue andar: teleporte não rende metros
+    local progress, lateral = TrackLayout.Project(position)
+    local maxStep = (run.maxLinearSpeed * 1.6 + 20) * dt + 0.5
     if progress > run.distance then
-        local maxStep = (run.maxLinearSpeed * 1.6 + 20) * dt + 0.5
         run.distance = math.min(progress, run.distance + maxStep)
     end
 
-    collectCoins(run, position)
+    -- Anti-teleporte também nas moedas: se o carro "pulou" mais do que consegue andar num quadro
+    -- (fora o guincho, que avisa em run.skipCoinCheck), as moedas desse quadro não contam
+    local jumped = run.lastPosition and (Vector3.new(position.X, 0, position.Z) - Vector3.new(run.lastPosition.X, 0, run.lastPosition.Z)).Magnitude > maxStep + 2
+    run.lastPosition = position
+    if run.skipCoinCheck then
+        run.skipCoinCheck = false
+    elseif not jumped then
+        collectCoins(run, position)
+    end
     reachCheckpoints(run)
 
     if run.distance >= run.trackLength then
         finishRun(run, "Fim da estrada! Deserto em breve")
         return
     end
-    if position.Y < surfaceY + RUN.fallBelow then
+    if position.Y < surfaceY + TrackLayout.Elevation(progress) + RUN.fallBelow then
         finishRun(run, "Caiu da estrada")
         return
     end
@@ -655,6 +663,50 @@ function RunManager.UseTurbo(player)
     return true
 end
 
+-- Lugar seguro para o guincho: chão plano perto de onde o carro estava (um pouco à frente na
+-- estrada), longe de água e de obstáculos. Se não achar, volta para a estrada. Devolve o CFrame do
+-- carro de pé e virado para a frente da estrada.
+local function winchSpot(run, position)
+    local distance, lateral = TrackLayout.Project(position)
+    local rayParams = RaycastParams.new()
+    rayParams.FilterType = Enum.RaycastFilterType.Exclude
+    rayParams.FilterDescendantsInstances = { getFolder("Runs") }
+    rayParams.IgnoreWater = false
+    local overlap = OverlapParams.new()
+    overlap.FilterType = Enum.RaycastFilterType.Exclude
+    overlap.FilterDescendantsInstances = { getFolder("Runs") }
+    overlap.RespectCanCollide = true
+
+    local function tryAt(d, x)
+        local point = TrackLayout.RoadPoint(d, x)
+        local hit = Workspace:Raycast(Vector3.new(point.X, point.Y + surfaceY + 80, point.Z), Vector3.new(0, -200, 0), rayParams)
+        if not hit or hit.Material == Enum.Material.Water or hit.Normal.Y < 0.94 then
+            return nil
+        end
+        -- Nada que colida no espaço do jipe (pedras, troncos, árvores, postes)
+        local box = CFrame.new(hit.Position + Vector3.new(0, 3, 0))
+        if #Workspace:GetPartBoundsInBox(box, Vector3.new(9, 4, 11), overlap) > 0 then
+            return nil
+        end
+        return CFrame.new(hit.Position + Vector3.new(0, run.groundOffset + RUN.winchLift, 0)) * TrackLayout.FlatFrame(d).Rotation
+    end
+
+    -- Perto de onde estava: um pouco à frente, depois em volta, aproximando da estrada
+    for _, offset in ipairs({ { 8, 0 }, { 8, -5 }, { 8, 5 }, { 14, 0 }, { 0, -8 }, { 0, 8 }, { 14, -10 }, { 14, 10 } }) do
+        local x = lateral + offset[2] - math.sign(lateral) * math.min(math.abs(lateral), 6)
+        local spot = tryAt(distance + offset[1], x)
+        if spot then return spot end
+    end
+    -- Senão, na estrada
+    for _, ahead in ipairs({ 8, 16, 24, 0 }) do
+        local x = math.clamp(lateral, -TrackLayout.LANE_HALF + 3, TrackLayout.LANE_HALF - 3)
+        local spot = tryAt(distance + ahead, x) or tryAt(distance + ahead, 0)
+        if spot then return spot end
+    end
+    local road = TrackLayout.RoadPoint(distance + 8, 0)
+    return CFrame.new(road + Vector3.new(0, surfaceY + run.groundOffset + RUN.winchLift, 0)) * TrackLayout.FlatFrame(distance + 8).Rotation
+end
+
 -- Guincho: desatola, desvira ou destrava o carro, levando-o um pouco à frente e de pé
 function RunManager.UseWinch(player)
     local run = activeRuns[player.UserId]
@@ -674,10 +726,8 @@ function RunManager.UseWinch(player)
     end
 
     run.winchLeft -= 1
-    local x = math.clamp(position.X - TrackLayout.START.X, -TrackLayout.LANE_HALF + 3, TrackLayout.LANE_HALF - 3)
-    -- O pivô do carro é o centro do chassi: soma a altura do jipe (groundOffset), senão ele nasce
-    -- enterrado no chão. De pé e virado para a frente da pista.
-    run.car:PivotTo(CFrame.new(TrackLayout.START.X + x, surfaceY + run.groundOffset + RUN.winchLift, position.Z + 8))
+    run.car:PivotTo(winchSpot(run, position))
+    run.skipCoinCheck = true
     for _, part in ipairs(run.car:GetDescendants()) do
         if part:IsA("BasePart") then
             part.AssemblyLinearVelocity = Vector3.zero

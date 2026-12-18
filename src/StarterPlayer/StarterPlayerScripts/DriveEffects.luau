@@ -27,6 +27,7 @@ local DriveEffects = {}
 local WHEELS = { "Tire_RL", "Tire_RR" }  -- só as traseiras: metade do custo, é onde o efeito aparece
 local UPDATE_EVERY = 0.05                 -- segundos entre leituras do chão
 local GROUND_MARGIN = 0.8                 -- folga abaixo da roda para contar como "no chão"
+local RAY_LIFT = 3                        -- o raio sai um pouco acima do centro da roda
 
 local localPlayer = Players.LocalPlayer
 local session = nil                       -- estado da corrida atual (nil = parado)
@@ -98,8 +99,9 @@ rayParams.IgnoreWater = false
 -- Efeito do chão embaixo de uma roda (nil = nenhum ou roda no ar)
 local function groundEffect(wheel, biomeEffects)
     local tire = wheel.part
-    local reach = wheel.radius + GROUND_MARGIN
-    local hit = Workspace:Raycast(tire.Position, Vector3.new(0, -reach, 0), rayParams)
+    -- Começa acima da roda: com a roda dentro d'água (vau), o raio precisa achar a superfície da água
+    local reach = wheel.radius + GROUND_MARGIN + RAY_LIFT
+    local hit = Workspace:Raycast(tire.Position + Vector3.new(0, RAY_LIFT, 0), Vector3.new(0, -reach, 0), rayParams)
     if not hit then return nil end
     local forced = hit.Instance:GetAttribute("DriveEffect")
     if forced then return forced end
@@ -107,7 +109,7 @@ local function groundEffect(wheel, biomeEffects)
 end
 
 local function biomeEffectsAt(position)
-    local distance = position.Z - TrackLayout.START.Z
+    local distance = TrackLayout.Project(position) -- a estrada faz curvas: distância ao longo dela
     local segment = BiomesConfig.GetSegmentAt(math.max(distance, 0))
     return (segment and segment.config.terrain and segment.config.terrain.driveEffects) or {}
 end

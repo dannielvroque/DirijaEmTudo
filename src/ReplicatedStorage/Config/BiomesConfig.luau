@@ -65,11 +65,22 @@ BiomesConfig.Biomes = {
                 mountainHeight = 120, -- montanhas ao fundo
             },
 
+            -- Mapa aberto: corredor andável em volta da estrada, limitado por paredões que o jipe não sobe
+            corridor = {
+                half = 100,          -- meia largura média (largura total ~170 a 230 studs)
+                halfVariation = 15,  -- quanto a largura varia ao longo da pista
+                wallWidth = 16,      -- em quantos studs o paredão sobe (mais curto = mais íngreme)
+                wallHeight = 34,     -- altura do paredão
+                roll = 2.5,          -- ondulação do campo fora da estrada (subidas leves)
+            },
+
             -- Efeito das rodas por material do chão (nome do Enum.Material → efeito em BiomesConfig.DriveEffects)
             driveEffects = {
-                Mud = "mud",       -- lama, trechos escuros e marcas de pneu
-                Ground = "dirt",   -- terra seca: pouquinho de poeira
-                Water = "splash",  -- água de terreno (rio)
+                Mud = "mud",          -- lama, trechos escuros e marcas de pneu
+                Ground = "dirt",      -- terra seca: pouquinho de poeira
+                Water = "splash",     -- água de terreno (rio e vau)
+                Grass = "grass",      -- campo fora da estrada: pedacinhos de grama
+                LeafyGrass = "grass",
             },
         },
 
@@ -105,34 +116,54 @@ BiomesConfig.Biomes = {
         -- (a cerca fica em 14,8). every = studs entre grupos, group = itens por grupo, spread = espalhamento
         -- do grupo. Perto da estrada só coisas baixas: o jogador precisa enxergar os obstáculos.
         decorZones = {
-            { -- perto: miudezas fora da cerca
+            { -- perto: miudezas na beira da estrada (sem colisão; o jipe passa por cima)
                 from = 17, to = 25, every = 34, group = { 2, 3 }, spread = 3, scale = { 1.2, 1.6 },
                 types = {
                     { type = "bush", weight = 3 }, { type = "fern", weight = 3 },
                     { type = "flower", weight = 2 }, { type = "mushroom", weight = 1 }, { type = "rock_small", weight = 1 },
                 },
             },
-            { -- meio: grupos de árvores
-                from = 28, to = 48, every = 46, group = { 1, 3 }, spread = 7, scale = { 0.9, 1.25 },
+            { -- campo: grupos de árvores no corredor aberto (o tronco colide: desvie)
+                from = 30, to = 80, every = 48, group = { 1, 3 }, spread = 8, scale = { 0.9, 1.25 }, solidTrunks = true,
                 types = {
                     { type = "tree_oak", weight = 3 }, { type = "tree_wide", weight = 2 },
                     { type = "tree_young", weight = 2 }, { type = "boulder", weight = 1 },
                 },
             },
-            { -- fundo: árvores grandes nas colinas (profundidade)
-                from = 60, to = 150, every = 62, group = { 2, 3 }, spread = 12, scale = { 1.1, 1.6 },
+            { -- fundo: árvores grandes no alto dos paredões e nas colinas (profundidade)
+                from = 120, to = 175, every = 62, group = { 2, 3 }, spread = 12, scale = { 1.1, 1.6 },
                 types = {
                     { type = "tree_giant", weight = 3 }, { type = "tree_pine", weight = 3 }, { type = "tree_oak", weight = 1 },
                 },
             },
         },
 
+        -- Fora da estrada (mapa aberto). x = lateral em studs (a estrada vai até 14)
+        offroad = {
+            -- Grupos de moedas em linha ou anel, alternando os lados
+            coinGroups = { start = 70, every = 90, from = 28, to = 72, size = { 5, 7 }, spacing = 4, radius = 5 },
+            -- Pedras, troncos e lama espalhados pelo campo
+            obstacles = {
+                start = 50, every = 55, from = 26, to = 76,
+                types = { { type = "rock", weight = 3 }, { type = "log", weight = 2 }, { type = "mud", weight = 3 } },
+            },
+            -- Lugares para os bichos (ainda sem bichos): perto e longe da estrada
+            animalSpots = {
+                { zone = "perto", count = 10, from = 20, to = 40 },
+                { zone = "longe", count = 10, from = 50, to = 78 },
+            },
+        },
+
+        -- Cercas de enfeite (trechos curtos, dos dois lados): largada e ponte. Não são barreira.
+        fenceSegments = { { -60, 40 }, { 664, 698 }, { 734, 768 } },
+
         -- Estruturas fixas (distância a partir do início do bioma)
         features = {
             -- Ponte de madeira sobre o rio. river: meia largura do canal, barranco, até onde o rio vai
             -- para os lados (x) e de que lado fica a cachoeira (onde o rio nasce)
             { type = "bridge", distance = 700, length = 32,
-                river = { halfWidth = 9, bank = 6, extent = 124, waterfallSide = -1 } },
+                river = { halfWidth = 9, bank = 6, extent = 124, waterfallSide = -1,
+                    ford = { x = 55, half = 10 } } }, -- vau raso: atalho fora da estrada, sem afundar
         },
 
         -- Marcos fora da estrada (não afetam obstáculos nem moedas). x = lado e distância do meio da estrada
@@ -400,6 +431,26 @@ BiomesConfig.Events = {
     ]]
 }
 
+-- ==================== ROTA (curvas, subidas e descidas) ====================
+-- Linha central da estrada: um ponto a cada `step` studs de avanço (s), a partir de `startS`.
+-- x = desvio lateral (studs), y = altura em relação à largada. Interpolada com spline suave
+-- (Catmull-Rom). Limites usados no desenho: raio mínimo ~140 studs (o jipe faz a curva só
+-- segurando A/D) e inclinação máxima ~8° na estrada (máximo aceito: 12–15°).
+-- A ponte (feature "bridge", distância 700) precisa cair num trecho reto e plano.
+-- Bioma novo na pista = mais pontos no fim da lista.
+BiomesConfig.Route = {
+    step = 125,
+    startS = -250,
+    points = {
+        { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 },          -- -250 a 125: estrada de trás e largada retas
+        { 16, 8 }, { 42, 22 }, { 16, 10 },               -- 250 a 500: curva à direita subindo o morro
+        { 0, 0 }, { 0, 0 }, { 0, 0 },                    -- 625 a 875: reta plana da ponte
+        { -30, 12 }, { -48, 26 }, { -30, 14 },           -- 1000 a 1250: curva à esquerda, morro mais alto
+        { 2, 5 }, { 18, 0 },                             -- 1375 a 1500: descida até o fim
+        { 18, 0 }, { 18, 0 }, { 18, 0 }, { 18, 0 },      -- além do fim (terreno e barreira)
+    },
+}
+
 -- ==================== PISTA ====================
 -- Uma pista reta que atravessa os biomas em ordem: quanto mais longe você dirige,
 -- mais biomas alcança. length = comprimento do trecho em studs.
@@ -470,6 +521,22 @@ BiomesConfig.DriveEffects = {
         maxRate = 40,
         minSpeed = 3,
         burst = 20,
+    },
+    -- Campo fora da estrada: pedacinhos de grama, pouco e curto
+    grass = {
+        texture = SQUARE,
+        colors = { Color3.fromRGB(110, 190, 70), Color3.fromRGB(70, 140, 45) },
+        size = { 0.45, 0.2 },
+        transparency = { 0, 0.5 },
+        lifetime = { 0.25, 0.45 },
+        speed = { 6, 10 },
+        spread = 30,
+        tilt = 40,
+        acceleration = Vector3.new(0, -50, 0),
+        drag = 1,
+        ratePerSpeed = 0.5,
+        maxRate = 12,
+        minSpeed = 6,
     },
     -- Deserto: poeira de areia (etapa 2)
     dust = {
