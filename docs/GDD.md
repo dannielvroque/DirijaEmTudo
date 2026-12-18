@@ -434,6 +434,10 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
   laterais e 1 interno (só peças, espelho claro, **sem reflexo**), painel com velocímetro de peças (ponteiro
   fixo); 15 peças sem massa, sem colisão e sem sombra, em todos os estágios e na garagem. Fotos em
   `docs/referencias-visuais/camera-interna/`.
+- **2026-12-18**: dono testou e **aprovou** a câmera interna, os retrovisores, o painel, os **escapamentos altos
+  pela coluna direita do para-brisa** (estilo jipe) e o jogo **só na horizontal** (`StarterGui.ScreenOrientation
+  = LandscapeSensor`; não haverá modo em pé). O teste em todos os celulares do simulador foi feito pelo próprio
+  dono. Tudo junto com o mapa aberto na branch `mvp-garagem-mapa-aberto-floresta`.
 
 ## Notas técnicas (aprendidas na implementação)
 
