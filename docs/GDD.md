@@ -335,6 +335,13 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
     permitida" (atualizar `CLAUDE.md` junto)
   - Mudança técnica: hoje o carro da garagem é só do cliente; no pátio, os carros passam a ser do servidor
     (visíveis para todos)
+  - **2026-12-18 (dono) — vira a base com cercadinhos e entra antes:** "Essa base com cercadinhos pode ser no
+    mesmo estilo das fotos que mandei de referência, e precisamos ter mais uns 3 ou mais jogadores juntos, para
+    ter aquela competição." Ou seja: servidor com vários jogadores (4 a 6). Cada um tem a **sua base** lado a
+    lado com as dos outros: jipe + cercadinhos com os bichos no tamanho sorteado + placa com nome e renda total
+    "$/s". Ranking do servidor por renda. Estilo blocado e colorido como nas fotos (visual nosso). Continua sem
+    chat, voz, troca, roubo ou disputa direta; carros não colidem. A regra "sem social" passa a valer como
+    "sem interação direta; exibição passiva permitida" (CLAUDE.md atualizado).
 
 ## Decisões registradas
 
