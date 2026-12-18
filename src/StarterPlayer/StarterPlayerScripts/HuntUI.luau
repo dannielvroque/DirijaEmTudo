@@ -99,7 +99,7 @@ local MUZZLE = CFrame.new(0, 0, -2.55)               -- ponta da boca, no espaç
 local GRIP = CFrame.new(0, -0.65, 0.75)              -- cabo (mão direita)
 local SUPPORT = CFrame.new(0, -0.45, -0.75)          -- apoio embaixo do cano (mão esquerda)
 
-local SCOPE_VIEW = CFrame.new(0.45, -0.45, -2.2)     -- na luneta: preso à câmera, cano subindo do canto de baixo
+local SCOPE_VIEW = CFrame.new(1.25, -1.15, -3.6)     -- na luneta: preso à câmera, só a ponta no canto de baixo
 
 local ikControls = {}
 local rootWeld = nil

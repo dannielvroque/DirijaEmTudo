@@ -39,24 +39,31 @@ src/
 │   │   ├── BiomesConfig.luau       (biomas, pista, obstáculos, cenário)
 │   │   ├── GarageConfig.luau       (exibição na garagem, refs da UI)
 │   │   ├── ShopConfig.luau / EventsConfig.luau
+│   │   ├── AnimalsConfig.luau      (bichos, raridade, variante, tamanho, sorte, renda, Lançador de Bolhas)
 │   └── Shared/                → Módulos compartilhados
 │       ├── Remotes.luau            (todos os remotes)
 │       ├── VehicleStats.luau       (stats, custos, estágio)
 │       ├── CarFactory.luau         (desenha o veículo com os upgrades)
 │       ├── TrackLayout.luau        (plano da pista com semente fixa)
-│       └── Utils.luau
+│       ├── AnimalMotion.luau       (movimento dos bichos em trechos, igual no servidor e no cliente)
+│       └── Utils.luau              (FormatMoney "$1.250", FormatIncome "+$1,2/s")
 ├── ServerScriptService/
 │   ├── GameInit.server.luau   (bootstrap, único Script)
-│   ├── DataManager.luau       (DataStore, chave User_<UserId>)
+│   ├── DataManager.luau       (DataStore, chave User_<UserId>; dinheiro no campo coins, álbum de bichos)
+│   ├── AnimalManager.luau     (bichos: sorteio, fuga, bolhas, captura e renda por segundo; só servidor)
 │   ├── GarageManager.luau     (upgrades, compra, cor)
-│   ├── RunManager.luau        (corrida: física, moedas, checkpoints, resultado)
+│   ├── RunManager.luau        (corrida: física, checkpoints, a pé/coleira, resultado)
 │   └── WorldBuilder.luau      (iluminação, garagem, estrada, cenário, obstáculos)
 ├── StarterPlayer/StarterPlayerScripts/
 │   ├── GarageUI.client.luau   (LocalScript que liga o cliente)
 │   ├── GarageView.luau        (carro em exibição e câmera da garagem)
-│   ├── RunUI.luau             (HUD, moedas, resultado)
+│   ├── RunUI.luau             (HUD, dinheiro e renda +$/s, resultado)
 │   ├── CarCamera.luau         (câmera da corrida: Atrás / Interna, tecla V)
-│   └── UIStyle.luau           (estilo visual da interface)
+│   ├── UIStyle.luau           (estilo visual da interface, nota verde de dinheiro)
+│   ├── MobileDrive.client.luau (pedais e DESCER no celular)
+│   ├── HuntUI.luau            (a pé: ATIRAR, MIRA/luneta, VOLTAR AO JIPE, coleira, lançador nas mãos)
+│   ├── AnimalView.luau        (desenha bichos e bolhas deste jogador)
+│   └── CaptureScreen.luau     (tela de captura: sorteio com a sorte, bicho girando, renda)
 └── Workspace/                 (chão da garagem, spawn, baseplate)
 ```
 
@@ -84,3 +91,4 @@ pelo MCP (`close_place` / `open_place`), sem clicar em Connect.
 - **Novo upgrade / ajustar preços e força**: `UpgradesConfig.luau`
 - **Nova cor**: `CustomizationConfig.luau`
 - **Novo evento**: `EventsConfig.luau`
+- **Novo bicho / chances / renda / tamanho**: `AnimalsConfig.luau` (nunca vender sorte com Robux)
