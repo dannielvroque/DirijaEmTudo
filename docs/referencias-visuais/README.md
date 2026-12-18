@@ -121,11 +121,11 @@ Bichos feitos por receita no próprio jogo (EditableMesh, sem asset de fora, sem
 - `30-tela-de-captura-coelho.jpg` — tela de captura com a malha no ViewportFrame
 - Vídeos (não versionados): `video-captura-coelho.mp4`, `video-raposa-andando-estrada.mp4` (scratchpad do agente)
 
-## monstros/ (2026-12-18, "Dirija por Tudo e Capture Monstros")
-Os 8 monstros da Floresta, feitos por receita no próprio jogo (EditableMesh): **nenhum asset de fora, nada a licenciar**.
-- `01` — Brotinho, Cogumelito, Corujão Sombrio e Musgão · `02` — Javacacto, Raposa-Lume, Lobo Cristal e Golem Ancião
-- `03` — Golem Ancião de frente (olhos e runas Neon) · `04` — Normal, Dourado e Arco-íris (Raposa-Lume, Corujão, Musgão)
-- `05` — tamanhos Pequeno, Normal, Grande, Gigante e Colossal (Cogumelito, escala do cercado)
-- `10`, `11`, `12` — base cheia com etiquetas pequenas sem embolar, título "E CAPTURE MONSTROS", cercado de perto
-- `20`, `21` — estrada: "MONSTRO PERTO: Brotinho" e Brotinho preso na bolha · `30` — tela de captura
-- Vídeos (não versionados, scratchpad do agente): `video-monstro-estrada-captura.mp4`, `video-cercado-monstros.mp4`
+## monstros/ (2026-12-18, monstros FEROZES: "Dirija por Tudo e Capture Monstros")
+Feitos por receita no próprio jogo (EditableMesh): **nenhum asset de fora, nada a licenciar**. Os fofos da primeira
+versão foram rejeitados pelo dono e saíram desta pasta.
+- `01a`–`08b` — cada monstro de frente (a) e de 3/4 (b): Espinhoto, Cogumelo Tóxico, Corujão Sombrio, Rochamusgo,
+  Javacacto, Raposa-Lume, Lobo Cristal e Titã da Floresta
+- `09-grupo-lado-a-lado.jpg` · `10-variantes-lobo-e-espinhoto.jpg` (Normal, Dourado e Arco-íris)
+- `11-cercado-cheio.jpg` · `20-cacada-espinhoto-na-bolha.jpg` · `30-tela-de-captura-espinhoto.jpg`
+- Vídeo (não versionado, 11 MB, scratchpad do agente): `video-rosnado-e-fuga.mp4` (Espinhoto rosna e foge)
