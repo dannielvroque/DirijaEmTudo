@@ -69,3 +69,18 @@ Também na referência: **Bagageiro** (capacidade de carga) e **Snorkel** (atrav
 - Traseira: estepe na porta e lanternas quadradas vermelhas
 
 **Fora do escopo da regra "sem social" (não reproduzir):** lista de outros jogadores na corrida.
+
+## caca-referencia/ — jogo de caça a animais que o dono mostrou (2026-12-18)
+
+Referência de **mecânica**, não de visual: o nosso jogo mantém a identidade própria (jipe, biomas, Lançador
+de Bolhas no lugar da arma real). Não copiar nomes, personagens, artes ou telas desse jogo.
+
+- `01-tela-captura-nome-raridade-renda.png` — tela de captura: nome do bicho, raridade, tamanho, renda "+$/s",
+  opção de vender e "toque para continuar".
+- `02-captura-chance-1-em-12-tamanho.png` — destaque da chance do bicho ("1 em 12") e do tamanho (GRANDE).
+- `03-sorteio-sorte-dados.png` — animação de sorteio antes da revelação, com o multiplicador de sorte à vista.
+- `04-mira-luneta-botao-fogo.png` — mira de luneta com zoom, raridade do bicho na mira, botão FOGO grande e
+  alcance máximo.
+- `05-base-com-animais-e-renda.png` — base do jogador com os bichos expostos, cada um com a renda por segundo,
+  barra com os bichos e dinheiro total com multiplicador. **Não reproduzir:** outros jogadores e as rendas deles
+  na tela, chat e voz (regra "sem social").

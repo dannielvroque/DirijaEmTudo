@@ -243,6 +243,17 @@ Ideia do dono: "tu vai andar com o carro e vai ver que apareceu algum bicho".
   dinheiro que todos os jogos usam." A moeda do jogo passa a ser **dinheiro**: ícone de nota verde e o
   símbolo **$** nos valores (ex.: $1.250, +$12/s). Os textos "moedas" viram "dinheiro" ou "$". Por dentro, o
   campo salvo continua `coins` (renomear quebraria os saves e não muda nada para o jogador).
+- **2026-12-18 (dono) — referência de caça:** o dono mostrou um jogo de caçar animais com arma ("na base tem
+  todos os animais ali, então é algo parecido com aquilo ali que eu quero fazer. Daí tem a mira e aí tem o tiro.
+  E olha como é que é a tela de captura"). Fotos em `docs/referencias-visuais/caca-referencia/`. O que entra
+  no nosso jogo, com visual próprio:
+  - **Mira com zoom (luneta)** do Lançador de Bolhas, com botão grande de atirar e a raridade do bicho na mira.
+  - **Tela de captura:** sorteio rápido com a sorte atual à vista, depois o bicho girando com nome, raridade,
+    variante, **tamanho**, chance ("1 em N") e renda "+$X/s", e o aviso "toque para continuar".
+  - **Tamanho do bicho** (ex.: Pequeno, Normal, Grande, Gigante, Colossal) como mais um multiplicador da renda,
+    sorteado no servidor, com as chances à vista.
+  - **Base/cercado com todos os bichos expostos**, cada um com a renda por segundo em cima.
+  - Fica de fora: ver outros jogadores e as rendas deles (regra "sem social"), arma realista e vender sorte.
 
 ### 2. Nova Viagem (rebirth)
 Ao chegar a um marco, o jogador pode recomeçar os upgrades em troca de um **multiplicador permanente** de
