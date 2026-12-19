@@ -439,6 +439,13 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
     ímã), que ajudam a capturar da estrada e aparecem no jipe; também estribos e afins. Nunca machucar: só
     capturar. Fase própria depois dos galões/manobras.
   - Cada bioma novo traz seus monstros (Deserto, Neve, Vulcão...): temática infinita por atualização.
+  - **2026-12-18 (dono) — dúvida sobre a direção:** "Ah sei lá, não tô gostando da ideia, parece mais do mesmo no
+    Roblox." / "Queria inventar algo inovador! Top! Legal demais!" Propostas do coordenador para fugir do
+    "captura + base com $/s" comum (aguardando escolha): (A) **Volta pra Base** — o monstro só é seu se você
+    voltar com ele no reboque-jaula antes de anoitecer (risco x recompensa, viagem de ida e volta);
+    (B) **Jipe Vivo** — monstros instalados no jipe mudam como ele anda (asas planam, garras sobem paredão,
+    casco atravessa rio); (C) **Noite na Floresta** — de noite os monstros caçam o jipe e o farol vira arma de
+    captura.
   - **2026-12-18 (dono):** "Os monstros são meio ruins, não parecem monstros furiosos e tal, capricha mais."
     Direção de arte nova (coordenador, como expert em monstros): criaturas **ferozes** de desenho animado —
     sobrancelha brava em V, olhos brilhando, presas à mostra, chifres/espinhos/garras, silhueta forte de "fera
