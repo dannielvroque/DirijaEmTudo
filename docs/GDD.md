@@ -446,6 +446,18 @@ dados de pelúcia no retrovisor, volante esportivo, bancos coloridos, adesivos n
     (B) **Jipe Vivo** — monstros instalados no jipe mudam como ele anda (asas planam, garras sobem paredão,
     casco atravessa rio); (C) **Noite na Floresta** — de noite os monstros caçam o jipe e o farol vira arma de
     captura.
+  - **Dono aprovou as três ("faz as 3, a, b e c")** — 2026-12-18. Branch `jipe-dos-monstros`. Ordem (coordenador):
+    **A primeiro** (é a base do ciclo e cria o relógio do dia), depois **B e C**. Regras que valem para as três:
+    - **A — Volta pra Base:** capturar põe o monstro no **reboque-jaula** atrás do jipe (visível, sacudindo); ele
+      só vira seu ao **cruzar a largada de volta** para o funil. Capacidade da jaula cresce com o upgrade novo
+      **Reboque**. Relógio do dia: a viagem começa de tarde e escurece aos poucos (aviso "VAI ANOITECER").
+      Capotar abre a jaula e 1 monstro foge (o mais raro primeiro não: sorteado, para não frustrar). Acabou o
+      combustível: o resgate leva de volta à base e metade da jaula foge. Desistir no meio = resgate.
+    - **B — Jipe Vivo:** monstros da coleção podem ser **instalados** no jipe (vagas por estágio), cada espécie
+      dá uma habilidade e muda o visual do jipe; data-driven por espécie.
+    - **C — Noite na Floresta:** com o relógio de A, a noite chega; de noite os monstros ficam bravos, correm atrás
+      do jipe e tentam batê-lo/virá-lo; o **farol** do jipe vira arma de captura de noite. Tudo cartunesco, sem
+      machucar o personagem.
   - **2026-12-18 (dono):** "Os monstros são meio ruins, não parecem monstros furiosos e tal, capricha mais."
     Direção de arte nova (coordenador, como expert em monstros): criaturas **ferozes** de desenho animado —
     sobrancelha brava em V, olhos brilhando, presas à mostra, chifres/espinhos/garras, silhueta forte de "fera
